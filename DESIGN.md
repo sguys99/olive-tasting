@@ -156,16 +156,22 @@ components:
 ### 3.1 서체와 로드
 
 - 한글: IBM Plex Sans KR. 영문, 숫자: Bricolage Grotesque (가변 wdth, wght)
-- 구현 로드 (`index.html`, Google Fonts, `display=swap`, preconnect 2개):
-  `https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wdth,wght@85..90,300..500&family=IBM+Plex+Sans+KR:wght@200;300;400;500&display=swap`
-  - Bricolage: 쓰는 범위만(wdth 85~90, wght 300~500). opsz 축을 빼서 132KB에서 78KB로 줄임 (12~22px에서 모양 차이 거의 없음)
-  - IBM Plex Sans KR: 600은 쓰지 않으므로 200;300;400;500만. Google Fonts가 unicode-range 조각으로 나눠 화면에 쓰인 조각만 받는다. 직접 서브셋 작업은 하지 않는다
-  - 쓰는 굵기나 폭을 늘리면 이 주소의 범위도 함께 늘린다
-- 시안(b.html)은 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 주소를 따른다
+- 구현 로드: 같은 출처의 `public/fonts/` (외부 서체 연결 없음). `scripts/fonts/build-fonts.py`가 만들고, @font-face는 생성 파일 `src/styles/webfonts.css`(번들 CSS)
+  - Bricolage(`bricolage-grotesque.woff2`, 34KB): Google Fonts latin 파일(opsz 14 고정)에서 wdth 85~90, wght 300~500만 남기고 ASCII, 문장 부호, 콘텐츠의 라틴 기호로 줄임 (78KB → 34KB). 축 범위를 줄이며 글자 폭이 1/1000em 이내로 반올림된다
+  - Tasting KR(`tasting-kr-300/400/500.woff2`, 각 32~35KB): IBM Plex Sans KR에서 ASCII, 문장 부호, ← → ↗, ①~⑳, 콘텐츠 JSON의 모든 글자, 코드가 만드는 날짜 글자만 남긴 서브셋. 400에는 입력 중 조합 자모(ㄱ~ㅣ)도 넣는다. OFL 예약 이름("Plex") 때문에 이름만 바꿨고 모양, 지표는 같다
+  - Tasting KR 200(`tasting-kr-200.woff2`, 6KB): mark-xl 전용, 숫자, A~Z, 원문자만. 그 밖의 글자를 200으로 쓰면 다음 스택의 300으로 그려진다
+  - IBM Plex Sans KR(`plex-kr/`, 300, 400, 500): Google Fonts의 unicode-range 조각 94개씩을 고치지 않고 복사(2.4MB, 받는 것은 필요한 조각만). 서브셋에 없는 글자(참석자가 입력한 이름, 메모)를 같은 모양으로 그린다. 조각 목록 `plex-kr.css`는 첫 화면을 막지 않게 `index.html`이 load 뒤에 붙인다
+  - preload: 메인(입장) 첫 화면의 Tasting KR 300, 400, 500과 Bricolage. 입장 연출 중 서체 교체가 없게 JS와 함께 받는다 (느린 4G 흉내에서 웹폰트 완료 785ms → 474ms, 첫 페인트 +100ms)
+  - 첫 화면 서체 338KB(Google CSS 52KB 별도, 출처 3개) → 134KB(출처 1개)
+  - 회차 콘텐츠를 바꾸면 `python3 scripts/fonts/build-fonts.py`를 다시 돌린다. `src/styles/webfonts.test.ts`가 서브셋에 없는 콘텐츠 글자를 잡는다
+  - 쓰는 굵기나 폭을 늘리면 스크립트의 범위와 `index.html` preload도 함께 고친다
+  - 화살표 ← → ↗: Bricolage에 ↗가 없고 Google latin 조각도 ← →를 빼서, 이전과 같이 대체 스택이 그린다(iOS, Windows는 Arial, Android는 Roboto, 둘 다 없으면 Tasting KR 300). 기기마다 모양이 다르므로 통일하려면 따로 정한다
+  - 라이선스: 두 서체 모두 SIL OFL 1.1, `public/fonts/OFL-*.txt`
+- 시안(b.html)은 Google Fonts에서 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 파일을 따른다
 - 대체 스택 (`KR-FB` = "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto")
-  - `--f-ko`: "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
-  - `--f-en`: "Bricolage Grotesque", "Bricolage Fallback Arial", "Bricolage Fallback Roboto", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
-  - `--f-mark`: "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif
+  - `--f-ko`: "Tasting KR", "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
+  - `--f-en`: "Bricolage Grotesque", "Bricolage Fallback Arial", "Bricolage Fallback Roboto", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
+  - `--f-mark`: "Tasting KR", "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif
 - 글자 밀림 방지: `* Fallback *`은 시스템 서체(local)에 웹폰트 지표를 입힌 이름이다(`src/styles/fonts.css`). size-adjust는 평균 폭 비, ascent, descent, line-gap override는 웹폰트 지표 / size-adjust. Apple SD Gothic Neo, Malgun Gothic은 폭 자료가 없어 세로 지표만 맞춘다
 - Bricolage의 폭: 숫자, 카운터, 위치 표시는 `wdth 85`, 그 외 영문(날짜 줄, 그룹 라벨, 영문 제품명, 수치)은 `wdth 90`. 정규화: b.html의 88, 92를 90으로
 

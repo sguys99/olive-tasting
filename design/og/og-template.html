@@ -9,10 +9,13 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wdth,wght@85..90,300..500&family=IBM+Plex+Sans+KR:wght@200;300;400;500&display=block" />
+<!-- 서체: 앱과 같은 public/fonts/ 파일 (DESIGN.md 3.1). 파일로 열면 상대 경로로 읽는다. document.fonts.ready 뒤에 찍는다 -->
+<link rel="stylesheet" href="../../public/fonts/plex-kr/plex-kr.css" />
 <style>
+  @font-face {
+    font-family: "Bricolage Grotesque"; font-weight: 300 500; font-stretch: 85% 90%; font-display: block;
+    src: url("../../public/fonts/bricolage-grotesque.woff2") format("woff2");
+  }
   :root {
     --bg: #1c1d14; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692; --line: #3a3b2d;
     --f-ko: "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
