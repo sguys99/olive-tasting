@@ -59,7 +59,7 @@ describe('웹폰트 서브셋', () => {
     expect(lacking, `서브셋에 없는 글자 "${lacking}". ${REBUILD}`).toBe('')
   })
 
-  it('Tasting KR 300에 화살표가 있다 (Bricolage에 없는 ↗와 대체 서체용 ← →)', () => {
+  it('Tasting KR 300에 화살표가 있다 (Arrow.tsx, font-ko 300)', () => {
     expect(missing('←→↗', face('Tasting KR', '300'))).toBe('')
   })
 

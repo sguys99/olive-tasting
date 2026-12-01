@@ -158,14 +158,14 @@ components:
 - 한글: IBM Plex Sans KR. 영문, 숫자: Bricolage Grotesque (가변 wdth, wght)
 - 구현 로드: 같은 출처의 `public/fonts/` (외부 서체 연결 없음). `scripts/fonts/build-fonts.py`가 만들고, @font-face는 생성 파일 `src/styles/webfonts.css`(번들 CSS)
   - Bricolage(`bricolage-grotesque.woff2`, 34KB): Google Fonts latin 파일(opsz 14 고정)에서 wdth 85~90, wght 300~500만 남기고 ASCII, 문장 부호, 콘텐츠의 라틴 기호로 줄임 (78KB → 34KB). 축 범위를 줄이며 글자 폭이 1/1000em 이내로 반올림된다
-  - Tasting KR(`tasting-kr-300/400/500.woff2`, 각 32~35KB): IBM Plex Sans KR에서 ASCII, 문장 부호, ← → ↗, ①~⑳, 콘텐츠 JSON의 모든 글자, 코드가 만드는 날짜 글자만 남긴 서브셋. 400에는 입력 중 조합 자모(ㄱ~ㅣ)도 넣는다. OFL 예약 이름("Plex") 때문에 이름만 바꿨고 모양, 지표는 같다
+  - Tasting KR(`tasting-kr-300/400/500.woff2`, 각 32~35KB): IBM Plex Sans KR에서 ASCII, 문장 부호, ①~⑳, 콘텐츠 JSON의 모든 글자, 코드가 만드는 날짜 글자만 남긴 서브셋. 300에는 화살표, 400에는 입력 중 조합 자모(ㄱ~ㅣ)도 넣는다. OFL 예약 이름("Plex") 때문에 이름만 바꿨고 모양, 지표는 같다
   - Tasting KR 200(`tasting-kr-200.woff2`, 6KB): mark-xl 전용, 숫자, A~Z, 원문자만. 그 밖의 글자를 200으로 쓰면 다음 스택의 300으로 그려진다
   - IBM Plex Sans KR(`plex-kr/`, 300, 400, 500): Google Fonts의 unicode-range 조각 94개씩을 고치지 않고 복사(2.4MB, 받는 것은 필요한 조각만). 서브셋에 없는 글자(참석자가 입력한 이름, 메모)를 같은 모양으로 그린다. 조각 목록 `plex-kr.css`는 첫 화면을 막지 않게 `index.html`이 load 뒤에 붙인다
   - preload: 메인(입장) 첫 화면의 Tasting KR 300, 400, 500과 Bricolage. 입장 연출 중 서체 교체가 없게 JS와 함께 받는다 (느린 4G 흉내에서 웹폰트 완료 785ms → 474ms, 첫 페인트 +100ms)
   - 첫 화면 서체 338KB(Google CSS 52KB 별도, 출처 3개) → 134KB(출처 1개)
   - 회차 콘텐츠를 바꾸면 `python3 scripts/fonts/build-fonts.py`를 다시 돌린다. `src/styles/webfonts.test.ts`가 서브셋에 없는 콘텐츠 글자를 잡는다
   - 쓰는 굵기나 폭을 늘리면 스크립트의 범위와 `index.html` preload도 함께 고친다
-  - 화살표 ← → ↗: Bricolage에 ↗가 없고 Google latin 조각도 ← →를 빼서, 이전과 같이 대체 스택이 그린다(iOS, Windows는 Arial, Android는 Roboto, 둘 다 없으면 Tasting KR 300). 기기마다 모양이 다르므로 통일하려면 따로 정한다
+  - 화살표 ← → ↗: Plex 글자로 통일(5.11). Tasting KR 300에만 넣고, Arrow 컴포넌트가 `font-ko` 300으로 그린다
   - 라이선스: 두 서체 모두 SIL OFL 1.1, `public/fonts/OFL-*.txt`
 - 시안(b.html)은 Google Fonts에서 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 파일을 따른다
 - 대체 스택 (`KR-FB` = "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto")
@@ -344,7 +344,7 @@ components:
 
 - 주요 버튼(button-primary): bg-2 면 + 1px muted 선, 56px, 좌우 20px, body 500 ink, 모서리 0. 화면당 하나, 하단 고정
 - 선 버튼(button-line): 투명 + 1px line-2 선. 상세의 구매 버튼. 호버: 선 text, 면 wash-1. 눌림: `scale(.985)`, wash-2
-- 화살표는 이동(← →)과 새 탭(↗)에만. 화살표는 Bricolage 300, 호버 시 3px 오른쪽
+- 화살표는 이동(← →)과 새 탭(↗)에만. 화살표는 IBM Plex Sans KR 300 글자(Tasting KR 300, `font-ko`, U+FE0E로 텍스트 표시), 호버 시 3px 오른쪽. Bricolage에는 ↗가 없고 영문 스택이면 기기마다 Arial, Roboto로 달라져 모든 기기에서 같은 Plex 화살표를 쓴다 (12/2 사용자 결정)
 - 텍스트 링크("제품 보기"): label text, 1px line-2 밑줄(글자 아래 9px), 호버 시 밑줄 ink, 최소 높이 44px
 - 기록 이동 링크("기록 고치기", "이 병 기록하기"): body-sm text, 1px line-2 아래 테두리
 - 토스트: 하단 고정 영역(탭, 시작 버튼 바, 이전/다음 바) 위 12px, 고정 영역이 없으면 화면 아래 16px. 좌우 gutter, bg-2 면만(선 없음. 주요 버튼과 구분, 12/1 사용자 결정), label text, 2.2초 뒤 사라짐, `role="status"`

@@ -11,8 +11,8 @@
   public/fonts/bricolage-grotesque.woff2   Bricolage Grotesque. Google Fonts가 주는 latin 파일(opsz 14 고정)에서
                                            wdth 85~90, wght 300~500만 남기고 ASCII, 문장 부호, 콘텐츠에 쓰인 라틴 기호로 줄임
   public/fonts/tasting-kr-{300,400,500}.woff2
-                                           "Tasting KR": IBM Plex Sans KR에서 ASCII, 문장 부호, 화살표, 원문자,
-                                           콘텐츠 JSON의 모든 글자만 남긴 서브셋. 400은 입력 중 조합 자모(ㄱ~ㅣ)도 포함
+                                           "Tasting KR": IBM Plex Sans KR에서 ASCII, 문장 부호, 원문자,
+                                           콘텐츠 JSON의 모든 글자만 남긴 서브셋. 300은 화살표(← → ↗), 400은 입력 중 조합 자모(ㄱ~ㅣ)도 포함
   public/fonts/tasting-kr-200.woff2        mark-xl(92px 기호) 전용: 숫자, A~Z, 원문자만
   public/fonts/plex-kr/                    "IBM Plex Sans KR" 300, 400, 500의 Google Fonts unicode-range 조각을 그대로 복사한 것과
                                            plex-kr.css. 서브셋에 없는 글자(참석자가 입력한 이름, 메모)를 같은 모양으로 그린다.
@@ -72,7 +72,7 @@ def r(a, b):
 ASCII = r(0x20, 0x7E)
 # 문장 부호: NBSP ° · × – — ‘ ’ “ ” …
 PUNCT = {0xA0, 0xB0, 0xB7, 0xD7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026}
-ARROWS = {0x2190, 0x2192, 0x2197}  # ← → ↗ (DESIGN.md 5.11). 영문 스택에서도 Bricolage에 없을 때 이 서체가 그린다
+ARROWS = {0x2190, 0x2192, 0x2197}  # ← → ↗: Arrow.tsx가 font-ko 300으로 그린다 (DESIGN.md 5.11). 300에만 넣는다
 CIRCLED = r(0x2460, 0x2473)  # ①~⑳
 JAMO = r(0x3131, 0x318E)  # 한글 호환 자모: 입력 중 조합 상태
 # 코드가 만드는 한글: Intl 날짜(formatEventDay의 "12월 8일")와 앞으로 쓸 수 있는 요일, 오전/오후
@@ -274,11 +274,11 @@ def main():
     brico_cps, brico_size = build_bricolage(faces, chars)
     print("bricolage-grotesque.woff2 %.1fKB, %d자" % (brico_size / 1024, len(brico_cps)))
 
-    ui = ASCII | PUNCT | ARROWS | CIRCLED | CODE_TEXT | chars
+    ui = ASCII | PUNCT | CIRCLED | CODE_TEXT | chars
     blocks = [face_css("Bricolage Grotesque", "300 500", "bricolage-grotesque.woff2", brico_cps, "85% 90%")]
     problems = []
     for weight in (200, 300, 400, 500):
-        want = MARK if weight == 200 else ui | (JAMO if weight == 400 else set())
+        want = MARK if weight == 200 else ui | {300: ARROWS, 400: JAMO}.get(weight, set())
         cps, size, missing = build_tasting(weight, want)
         if missing - {0xA0}:
             problems.append("IBM Plex Sans KR %d에 없는 글자: %s" % (weight, "".join(chr(c) for c in sorted(missing))))
