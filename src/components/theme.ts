@@ -1,6 +1,7 @@
 // 화면 모드 (DESIGN.md 1장, 5.3, 7.4)
 // 첫 모드는 index.html 인라인 스크립트가 <html data-theme>에 정한다. 여기서는 읽고 바꾸기만 한다
 import { useSyncExternalStore } from 'react'
+import { isMotionReduced } from '../lib/motion.ts'
 
 export type Theme = 'dark' | 'light'
 
@@ -19,17 +20,12 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function prefersStill(): boolean {
-  const root = document.documentElement
-  return root.classList.contains('is-static') || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 let fadeTimer: number | undefined
 
 /** 모드를 바꾸고 기기에 저장한다. color-scheme, theme-color 메타도 함께 갱신 */
 export function setTheme(next: Theme): void {
   const root = document.documentElement
-  if (!prefersStill()) {
+  if (!isMotionReduced()) {
     root.classList.add('theme-fade')
     window.clearTimeout(fadeTimer)
     fadeTimer = window.setTimeout(() => root.classList.remove('theme-fade'), FADE_MS)

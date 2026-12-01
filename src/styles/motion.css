@@ -1,0 +1,158 @@
+/* =========================================================
+   모션 기반 (DESIGN.md 7.1, 7.3, 7.4, 7.5)
+   - 성격은 노출: 밝기(filter)와 불투명도만 움직인다. 위치 이동은 6px 이하 보조 피드백(토스트, 화살표, 눌림)만
+   - 시간과 이징은 tokens.css의 --t-*, --ease-*만 쓴다. 라이브러리 없음
+   - 움직임 줄이기와 ?static은 base.css가 animation을 끄고 transition을 1ms(또는 없음)로 줄인다.
+     그래서 여기의 모든 연출은 연출 없이도 같은 최종 상태가 되도록 짠다
+     (keyframes는 시작값만 두고 끝은 요소 자신의 값, 지연이 있는 것만 backwards로 시작값을 미리 잡는다)
+   - 쓰는 법: 클래스 이름(fx-*)을 붙인다. 쓰이지 않는 @utility는 번들에 들어가지 않는다
+   ========================================================= */
+
+/* 일반 상태 변화 (t-fast): 색, 테두리, 밑줄, 불투명도. Tailwind transition-colors와 같은 역할에 불투명도를 더한 것 */
+@utility fx-state {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity;
+  transition-duration: var(--t-fast);
+  transition-timing-function: var(--ease-light);
+}
+
+/* 눌림 (5.11): 상태 변화 + scale(.985). 눌림만 t-press로 빠르게 */
+@utility fx-press {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, transform;
+  transition-duration: var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast),
+    var(--t-press);
+  transition-timing-function: var(--ease-light);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(var(--press-scale));
+  }
+}
+
+/* 향미 태그 눌림 (5.7): scale(.98) */
+@utility fx-press-tag {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, transform;
+  transition-duration: var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast), var(--t-fast),
+    var(--t-press);
+  transition-timing-function: var(--ease-light);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(var(--press-scale-tag));
+  }
+}
+
+/* 화살표 (5.11): 링크나 버튼(.group)에 hover하면 3px 오른쪽. 터치 기기에서는 움직이지 않는다 */
+@utility fx-nudge {
+  display: inline-block;
+  transition: transform var(--t-fast) var(--ease-out);
+
+  @media (hover: hover) {
+    :where(.group):hover & {
+      transform: translateX(var(--nudge-x));
+    }
+  }
+}
+
+/* 화면 전환 (7.4): 불투명도만. filter는 고정 바의 기준을 바꾸므로 화면 단위에 쓰지 않는다 */
+@utility view-expose {
+  animation: fade-in var(--t-view) var(--ease-light) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 영역 열림 (7.3): grid-template-rows 0fr → 1fr. 높이 애니메이션 대신
+   구조: <div class="fx-open" data-open> <div>내용</div> </div>
+   닫힌 동안 내용에 inert를 붙여 포커스와 읽기에서 빼는 것은 컴포넌트가 맡는다 */
+@utility fx-open {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t-open) var(--ease-light);
+
+  & > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &[data-open]:not([data-open="false"]) {
+    grid-template-rows: 1fr;
+  }
+}
+
+/* 토스트 (5.11, 7.1): 불투명도 + 아래에서 6px 올라오며 나타남(t-base). 사라질 때는 data-leaving으로 불투명도만(t-fast) */
+@utility fx-toast {
+  animation: toast-in var(--t-base) var(--ease-light);
+  transition: opacity var(--t-fast) var(--ease-light);
+
+  &[data-leaving] {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--toast-rise));
+  }
+}
+
+/* 저장 중 숨쉬기 (5.9, 5.14): 불투명도 .3 ↔ 1, 900ms 왕복. 앱에서 유일한 무한 반복
+   움직임 줄이기에서는 멈춘 채 불투명도 1 (문구로 상태를 알린다) */
+@utility fx-breathe {
+  animation: breathe var(--t-breathe) var(--ease-light) infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 선호 점 (5.6, 7.3): 꺼짐은 투명 + scale .3. data-on이면 불투명도(t-open ease-light)와 크기(t-light ease-out)가 따로 오른다 */
+@utility fx-dot {
+  opacity: 0;
+  transform: scale(var(--dot-from));
+  transition:
+    opacity var(--t-open) var(--ease-light),
+    transform var(--t-light) var(--ease-out);
+
+  &[data-on]:not([data-on="false"]) {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 바닥 빛 세기 (5.5, 7.3): 선호만큼 남는 타원 불투명도가 t-lamp로 바뀐다. 값은 --floor-o-* */
+@utility fx-floor {
+  transition: opacity var(--t-lamp) var(--ease-light);
+}
+
+/* 병 플레어 (7.3): 35% 지점에서 --flare 밝기로 오른 뒤 원래로. 다시 고르면 key를 바꿔 다시 재생 */
+@utility fx-flare {
+  animation: flare var(--t-lamp) var(--ease-light);
+}
+
+@keyframes flare {
+  35% {
+    filter: var(--flare);
+  }
+}
+
+/* 상세 병 점등 (7.4): 80ms 뒤 --lamp-from 밝기, 불투명도 .4에서 원래로 */
+@utility fx-lamp {
+  animation: lamp var(--t-lamp) var(--ease-light) var(--lamp-delay) backwards;
+}
+
+@keyframes lamp {
+  from {
+    filter: var(--lamp-from);
+    opacity: 0.4;
+  }
+}
