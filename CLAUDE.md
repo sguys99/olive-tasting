@@ -12,6 +12,7 @@
 - 구조: GitHub Pages(Vite + React + TypeScript + Tailwind) → Apps Script 웹 앱 → Google Sheets
 - 최우선 품질 기준: 세련되고 모던한 디자인. 동작만 하는 평범한 화면은 미완성으로 본다 (4장)
 - 화면, 제품, 사용 맥락은 `PRODUCT.md`에 요약되어 있다
+- 용어: **회차**는 시음회 한 번을 뜻한다 (예: 12/8 PICB 시음회 = 한 회차). 매달 같은 웹페이지를 쓰고 회차별로 날짜, 장소, 제품, 기록을 구분한다. 코드에서는 `event_id`, QR 주소에 넣는 식별자는 회차 코드
 
 ## 2. 문서 지도와 읽기 규칙
 
@@ -32,7 +33,7 @@
 | `PRODUCT.md` | 제품 맥락 (디자인 스킬 입력) | 디자인 작업 시 |
 | `DESIGN.md` (루트) | 확정 디자인 시스템 (선택 1 후 생성) | UI 작업 전 해당 절만 |
 | `.claude/rules/*.md` | 경로별 세부 규칙 | 해당 경로 작업 시 자동 로드. 새 파일을 만들기 전이면 직접 읽는다 |
-| `reference/` | 소개서, IR, 원본 이미지 (git 제외) | 콘텐츠 작성, 이미지 선정 시 |
+| `reference/` | 제품 소개서, 시음회 자료, 원본 이미지 (git 제외) | 먼저 `.claude/rules/reference.md` 색인에서 파일과 페이지를 고른다 |
 
 ### 2.3 basic-plan.md 절 지도
 
@@ -73,6 +74,7 @@
 | 용도 | 스킬 |
 |---|---|
 | 방향 3안 | A `/hallmark`, B `/design-taste-frontend`, C `/impeccable` (방향마다 서브에이전트 분리) |
+| 화면, 컴포넌트 구현 | `frontend-design` (자동 적용, DESIGN.md가 우선) |
 | 시안 검수 | `/impeccable critique`, `/hallmark audit <경로>` |
 | 마감 검수 | `/impeccable audit`, `/impeccable polish`, `/hallmark audit`, design-taste-frontend gate |
 | 화면 문구 | `/humanize-korean` |

@@ -21,4 +21,6 @@
 | 2026-12-01 | 데스크톱은 본문 폭 제한과 가운데 배치만. 좌측 브랜드 비주얼 2단은 다음 회차 | 참석자 전원이 휴대폰 사용 |
 | 2026-12-01 | 웹폰트는 unicode-range 분할을 제공하는 CDN 사용 (Google Fonts 또는 동적 서브셋 CDN). 직접 서브셋 작업 안 함 | 작업 비용 0, 한글 용량 문제 해결 |
 | 2026-12-01 | 시안은 GitHub Actions에서 design/mockups/를 dist/mockups/로 복사해 배포. 시안 이미지는 design/mockups/assets/에 WebP 최적화본만 둔다 | Vite 빌드에 포함되지 않고, reference/는 git 제외 |
+| 2026-12-01 | frontend-design을 프로젝트 스킬(.claude/skills/)로 설치해 화면, 컴포넌트 구현의 기본 지침으로 사용. 플러그인은 비활성 유지 | 사용자 요청. 플러그인과 함께 켜면 중복 로드 |
+| 2026-12-01 | reference/ 자료 색인을 .claude/rules/reference.md에 둔다 | 190MB PDF 등 큰 자료를 필요한 페이지만 열기 위함 |
 | 2026-12-01 | 내 기록, 하단 탭은 선택 1 결과와 DESIGN.md를 따라 시안 없이 구현하고 스크린샷으로 확인받는다 | 기존 컴포넌트의 조합이라 별도 시안의 효과가 작음 |

@@ -34,7 +34,8 @@
 - [ ] (사용자) 시트를 소유할 Google 계정 확정
 - [x] 디자인 스킬과 Playwright MCP 설치 (impeccable, hallmark, design-taste-frontend, humanize-korean)
 - [ ] 새 세션에서 점검: `/impeccable`, `/hallmark`, `/design-taste-frontend` 호출, 비활성 플러그인이 스킬 목록에서 빠졌는지, `.claude/rules/` 로드
-- [ ] (사용자) `reference/`에 원본 자료 배치, 발레리 다크 자료 보완 (basic-plan 12)
+- [x] (사용자) `reference/`에 원본 자료 배치 → 색인 `.claude/rules/reference.md`
+- [x] frontend-design 프로젝트 스킬 설치
 - [x] 템플릿 잔재 정리 (README, .env.example, shadcn MCP), `.gitignore`(`reference/`, `.env*`), Apple 분석 DESIGN.md → `reference/`
 - [x] `docs/decisions.md`, 루트 `PRODUCT.md` 작성, 문서 정합성 반영, 규칙을 `.claude/rules/`로 분리
 - [ ] 시안용 이미지 선정: 제품 6종 병 이미지, 연출컷 3~4장, 로고 → `design/mockups/assets/`에 WebP 최적화본
