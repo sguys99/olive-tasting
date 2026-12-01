@@ -38,3 +38,14 @@ export function isWriteLocked(event: Pick<TastingEvent, 'writeLockAt'>, now: num
   const t = typeof now === 'number' ? now : now.getTime()
   return t > Date.parse(event.writeLockAt)
 }
+
+/**
+ * 이번 변경으로 새로 열린 묶음 (시음 순서에서 "오일 결과가 열렸어요" 알림용)
+ * 열려 있던 묶음, 계속 잠긴 묶음은 넣지 않는다. 순서는 PRODUCT_GROUPS
+ */
+export function getNewlyUnlocked(
+  prev: Record<ProductGroup, boolean>,
+  next: Record<ProductGroup, boolean>,
+): ProductGroup[] {
+  return PRODUCT_GROUPS.filter((g) => next[g] && !prev[g])
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getEvent } from '../content/index.ts'
 import type { Rating, TastingEvent } from '../content/index.ts'
-import { getUnlockedGroups, isGroupUnlocked, isWriteLocked } from './lock.ts'
+import { getNewlyUnlocked, getUnlockedGroups, isGroupUnlocked, isWriteLocked } from './lock.ts'
 
 const event = getEvent('20261208-picb') as TastingEvent
 const allMode: TastingEvent = { ...event, resultUnlock: 'all' }
@@ -60,5 +60,15 @@ describe('쓰기 잠금', () => {
 
   it('행사 당일은 허용', () => {
     expect(isWriteLocked(event, new Date('2026-12-08T19:00:00+09:00'))).toBe(false)
+  })
+})
+
+describe('새로 열린 묶음', () => {
+  it('이번 변경으로 열린 묶음만', () => {
+    const closed = { oil: false, balsamic: false }
+    expect(getNewlyUnlocked(closed, { oil: true, balsamic: false })).toEqual(['oil'])
+    expect(getNewlyUnlocked({ oil: true, balsamic: false }, { oil: true, balsamic: true })).toEqual(['balsamic'])
+    expect(getNewlyUnlocked({ oil: true, balsamic: false }, { oil: true, balsamic: false })).toEqual([])
+    expect(getNewlyUnlocked(closed, { oil: true, balsamic: true })).toEqual(['oil', 'balsamic'])
   })
 })
