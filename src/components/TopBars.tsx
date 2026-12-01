@@ -1,0 +1,102 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { copy, fillCopy } from '../content/index.ts'
+import { SaveStatus } from './SaveStatus.tsx'
+import { ThemeToggle } from './ThemeToggle.tsx'
+
+/*
+ * 상단 바 (DESIGN.md 4.3, 5.2, 5.3)
+ * - 모드 버튼은 모든 화면 오른쪽 위 같은 자리 (gutter 안쪽 끝)
+ * - 영문 대문자 라벨(label-en)은 화면당 한 곳: 그룹명
+ * - sticky. 기기 위쪽 안전 영역만큼 내려 둔다
+ */
+
+/** 영문 그룹명 (label-en muted). 바뀌면 읽어 준다 */
+function GroupLabel({ children, live = false }: { children: ReactNode; live?: boolean }) {
+  return (
+    <span
+      lang="en"
+      aria-live={live ? 'polite' : undefined}
+      className="font-en text-label-en whitespace-nowrap text-muted uppercase wdth-en"
+    >
+      {children}
+    </span>
+  )
+}
+
+export interface TastingTopBarProps {
+  /** 영문 그룹명 (tasting.groupLabelsEn) */
+  groupLabel: string
+  /** 레일 (SymbolRail) */
+  rail: ReactNode
+  /** 진행률 (ProgressCount) */
+  progress: ReactNode
+  /** 저장 상태. 기본은 재전송 큐를 따르는 SaveStatus */
+  status?: ReactNode
+}
+
+/** 시음 순서 상단 바: 1행 그룹명 + 저장 상태, 모드 버튼(간격 16px) / 2행 기호 레일 + 진행률. 아래 1px line */
+export function TastingTopBar({ groupLabel, rail, progress, status = <SaveStatus /> }: TastingTopBarProps) {
+  return (
+    <header className="sticky top-0 z-20 border-b border-line bg-bg px-gutter pt-(--safe-t)">
+      <div className="flex h-bar-1 items-center justify-between gap-4 pt-1">
+        <GroupLabel live>{groupLabel}</GroupLabel>
+        <div className="flex items-center gap-4">
+          {status}
+          <ThemeToggle />
+        </div>
+      </div>
+      <div className="flex h-bar-2 items-center justify-between gap-4">
+        {rail}
+        {progress}
+      </div>
+    </header>
+  )
+}
+
+export interface DetailTopBarProps {
+  /** 닫기가 돌아갈 경로 (시음 순서) */
+  closeTo: string
+  /** 영문 그룹명 */
+  groupLabel: string
+  /** 1부터 */
+  index: number
+  total: number
+}
+
+/** 상세 상단 바 56px: 왼쪽 닫기("시음 순서로", X 16px), 오른쪽 그룹명 + "4 / 6" + 모드 버튼 */
+export function DetailTopBar({ closeTo, groupLabel, index, total }: DetailTopBarProps) {
+  const t = copy.ui.detailBar
+  return (
+    <header className="sticky top-0 z-20 bg-bg px-gutter pt-(--safe-t)">
+      <div className="flex h-bar-h items-center justify-between gap-4">
+        <Link
+          to={closeTo}
+          className="-ml-1 inline-flex min-h-touch min-w-touch items-center gap-3 px-1 text-body-sm text-text no-underline fx-state hover:text-ink"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className="icon-line size-icon-x flex-none"
+            style={{ strokeWidth: 'var(--icon-x-stroke)' }}
+          >
+            <path d="M2 2l12 12M14 2L2 14" />
+          </svg>
+          {t.close}
+        </Link>
+        <div className="flex items-center gap-4">
+          <p className="flex items-baseline gap-4 font-en text-meta-en whitespace-nowrap text-muted">
+            <GroupLabel>{groupLabel}</GroupLabel>
+            <span aria-hidden="true" className="wdth-num">
+              {index} / {total}
+            </span>
+            <span className="sr-only">
+              {fillCopy(t.positionSr, { index: String(index), total: String(total) })}
+            </span>
+          </p>
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+  )
+}
