@@ -54,11 +54,13 @@
 - 목표: 확정된 DESIGN.md를 코드의 단일 기준으로 만든다
 - 참조: DESIGN.md / `.claude/rules/design.md`, `.claude/rules/content.md`
 
-- [ ] 토큰 연결: 색, 서체, 간격, 반경, 모션(시간, 이징)을 CSS 변수와 Tailwind 테마에 정의. 기본 다크(OS 설정 무관) + 수동 라이트 전환, 선택은 localStorage 저장
-- [ ] 웹폰트: unicode-range 분할 CDN으로 연결, 글자 밀림 방지(font-display, 대체 서체 크기 보정), 첫 화면 전송량 보고
-- [ ] 이미지: 병 이미지 6종 정리(누끼가 없으면 배경 제거), WebP, 장당 200KB 이하, 크기 지정
+- [x] 토큰 연결: 색, 서체, 간격, 반경, 모션(시간, 이징)을 CSS 변수와 Tailwind 테마에 정의. 기본 다크(OS 설정 무관) + 수동 라이트 전환, 선택은 localStorage 저장 (12/1, 5장 컴포넌트 상수와 transition 기본값 추가)
+- [x] 웹폰트: unicode-range 분할 CDN으로 연결, 글자 밀림 방지(font-display, 대체 서체 크기 보정), 첫 화면 전송량 보고 (12/1, `src/styles/fonts.css`)
+  - 첫 화면 전송량(빈 캐시, 390x844): 다크 550KB / 라이트 580KB. HTML 2.4, JS 103, CSS 59(Google 52), 서체 338(Plex 조각 18개, Bricolage 77), 이미지 48 / 77
+  - Apple SD Gothic Neo, Malgun Gothic은 세로 지표만 보정. iPhone, Windows 실기기 확인 요청 목록에 포함
+- [x] 이미지: 병 이미지 6종 정리(누끼가 없으면 배경 제거), WebP, 장당 200KB 이하, 크기 지정 (12/1, `public/images/bottles/`, 높이 472px 여백 0, 13~26KB, 발레리 다크 sink 제거)
 - [ ] 공용 컴포넌트: 버튼, 라벨, 입력, 하단 탭, 페이지 틀, 진행률, 저장 상태, 로딩/빈 상태/오류
-- [ ] 모션 기반: 공통 전환 값(CSS 변수), `prefers-reduced-motion` 처리. 라이브러리 없이 시작
+- [x] 모션 기반: 공통 전환 값(CSS 변수), `prefers-reduced-motion` 처리. 라이브러리 없이 시작 (12/1, `src/styles/motion.css`, `src/lib/motion.ts`)
 - [ ] 문구 사전: 버튼, 안내, 오류, 빈 상태 문구를 `src/content/`에 작성 → `/humanize-korean` 검수
 
 - 완료 기준: 공용 컴포넌트가 토큰만 사용, 390x844 스크린샷 보고, `npm run check` 통과
