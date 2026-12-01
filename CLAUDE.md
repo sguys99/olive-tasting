@@ -1,162 +1,158 @@
-# CLAUDE.md
-
-Next.js 기반 풀스택 서비스를 빠르게 시작하기 위한 템플릿입니다.
-Next.js App Router + TailwindCSS v4 + shadcn/ui 구조를 기본으로 하며, Vercel AI SDK가 미리 통합되어 있습니다.
-
-## 기술 스택
-
-- **Framework**: Next.js 15 (App Router), React 19, TypeScript
-- **Styling**: TailwindCSS v4, shadcn/ui (New York, baseColor: zinc)
-- **AI/LLM**: Vercel AI SDK (`ai`, `@ai-sdk/anthropic`, `@ai-sdk/openai`)
-- **Package manager**: npm
-- **Linter/Formatter**: ESLint (next flat config), Prettier (+ prettier-plugin-tailwindcss)
-- **Test**: Vitest + React Testing Library (jsdom)
-- **Runtime**: Node.js 20+
-
-## 디렉토리 구조
-
+# VANAPLACE 시음회 웹페이지
+ 
+<!-- 사람용 메모 (Claude 컨텍스트에는 실리지 않음)
+작성: 2026-12-01 / 기준 문서: docs/basic-plan.md
+200줄 이하 유지. basic-plan의 절 번호가 바뀌면 2.3의 지도도 함께 수정.
+-->
+ 
+## 1. 프로젝트 요약
+- 무엇: 시음회 참석자가 자기 휴대폰으로 6종을 식별하고, 선호/향미/메모를 기록하고, 테이블 결과를 함께 보는 모바일 웹페이지
+- 첫 적용: 2026-12-08(화) 19:00 PICB, 12명
+- 구조: GitHub Pages(Vite + React + TypeScript + Tailwind) → Apps Script 웹 앱 → Google Sheets
+- 화면: 메인(입장) → 시음 순서 ↔ 제품 상세 / 하단 탭: 시음, 결과, 내 기록
+- 기록: 선호 3단계(매우 좋음, 좋음, 보통) + 향미 태그(최대 3개) + 한 줄 메모(60자)
+- 제품: ① 트로피코 4Drops ② 바실라키스 MG200 ③ 바실라키스 EG200 / A 발레리 다크, B 카스텔리 이오티 화이트, C 카스텔리 이오티 다크
+- 최우선 품질 기준: 세련되고 모던한 디자인. 동작만 하는 평범한 화면은 미완성으로 본다 (4장)
+## 2. 문서 지도와 읽기 규칙
+ 
+### 2.1 읽기 규칙 (컨텍스트 절약)
+- 설계 문서를 처음부터 끝까지 읽지 않는다. 아래 지도에서 필요한 절을 고르고 그 절만 읽는다
+- 방법: Grep으로 절 제목(`^##`)의 줄 번호 확인 → Read의 offset, limit으로 해당 절만 읽기
+- 이 파일에 있는 내용은 다른 문서에서 다시 찾지 않는다
+- 같은 세션에서 이미 읽은 절은 다시 읽지 않는다
+- plan.md는 상단 "진행 현황"과 현재 단계의 절만 읽는다
+- `reference/`의 PDF는 필요한 페이지만, 이미지는 파일 목록에서 고른 것만 연다
+- 여러 문서나 많은 파일을 훑어야 하면 서브에이전트에 맡기고 요약만 받는다
+- 이 파일에 `@경로` 가져오기(import)를 쓰지 않는다 (세션마다 문서 전체가 로드됨)
+### 2.2 문서 지도
+ 
+| 문서 | 내용 | 읽는 시점 |
+|---|---|---|
+| `docs/basic-plan.md` | 기본 계획 (무엇을, 왜) | 2.3의 절 지도에 따라 해당 절만 |
+| `docs/plan.md` | 상세 개발 계획, 진행 현황 | 세션 시작 시 진행 현황 + 현재 단계 |
+| `docs/DESIGN.md` | 디자인 원칙, 토큰, 컴포넌트 규칙 | UI 작업 전 해당 절만 |
+| `docs/decisions.md` | 결정 기록 (시안 선택, 질의 결과) | 질문하기 전 검색 |
+| `reference/` | 소개서, IR, 원본 이미지 (git 제외) | 콘텐츠 작성, 이미지 선정 시 |
+ 
+### 2.3 basic-plan.md 절 지도
+ 
+| 작업 | 읽을 절 |
+|---|---|
+| 이미 확정된 결정 확인 | 2 |
+| 범위, 우선순위 판단 | 1.3, 1.4, 3 |
+| 화면 구현 | 4.1~4.6 중 해당 화면 |
+| 데이터, API, 세션 저장 | 5.2, 5.3, 5.4 |
+| 디자인 시안, 원칙 | 7 |
+| 제품 콘텐츠, 자사몰 링크, 이미지 | 8 |
+| 개인정보, 동의 문구, 운영 절차 | 9 |
+| 일정, 위험 대응 | 10, 11 |
+| 미확정 사항 | 12 |
+ 
+## 3. 작업 절차
+- 문서 순서: basic-plan.md → CLAUDE.md → plan.md → 구현. plan.md 승인 전에는 구현하지 않는다
+- 세션 시작: plan.md 진행 현황 확인 → 이번 세션의 작업 범위를 한두 줄로 알리고 시작
+- 작업 단위: 한 번에 한 화면 또는 한 기능. 완료 시 검증(5.3) → 커밋 → plan.md 체크
+- 세션 종료: plan.md 진행 현황에 완료 항목, 다음 할 일, 막힌 점을 갱신
+- 문서끼리 어긋나면: 사용자 최신 지시 > decisions.md > plan.md > basic-plan.md 순으로 따르고, 어긋난 문서의 수정을 제안
+- 이 문서 체계가 스킬, 플러그인의 기본 문서 위치보다 우선한다. 새 문서 파일은 만들기 전에 확인받는다
+### 3.1 plan.md 작성 규칙
+- 상단 30줄 이내에 "진행 현황": 단계별 체크리스트, 현재 단계, 다음 할 일
+- 단계마다 독립된 절: 목표, 작업 목록, 완료 기준, 참조할 basic-plan 절 번호
+- 한 절만 읽어도 작업할 수 있게 쓰고, 절 번호는 바꾸지 않는다
+## 4. 디자인 (최우선)
+ 
+### 4.1 방향
+- 목표: 세련되고 모던한 프리미엄 라이프스타일 브랜드의 인상. 템플릿 느낌은 실패로 본다
+- 여백과 타이포로 고급스러움을 표현, 장식 최소화, 사진 중심, 절제된 모션
+- 레퍼런스: 12/8 포스터, vanaplace.com, aman.com (반영 요소는 basic-plan 7.1)
+- 톤(라이트/다크)은 시안 비교로 결정. 확정 전에는 한쪽으로 가정하지 않는다
+- 예시 HTML(시음 노트)은 흐름 참고용. 시각 디자인은 새로 설계한다
+### 4.2 시안 먼저, 선택 후 구현
+- 적용: 새 화면, 새 컴포넌트, 시각 방향이 바뀌는 변경(톤, 레이아웃 구조, 인터랙션 방식)
+- 제외: 확정된 DESIGN.md를 그대로 따르는 구현, 문구/간격 미세 조정, 버그 수정
+- 적용 여부가 애매하면 한 줄로 물어본다
+- 절차
+  1. 시안 2~3개를 `design/mockups/<주제>/`에 단독 HTML로 제작 (a.html, b.html, c.html + 비교용 index.html)
+  2. 실제 제품명, 실제 이미지, 모바일 390px 기준. 시안끼리 구조나 접근이 뚜렷이 달라야 한다 (색만 바꾼 변형 금지)
+  3. 시안별 의도와 장단점을 2~3줄로 설명하고 추천안 1개를 밝힌다
+  4. 사용자가 선택할 때까지 구현하지 않는다. 대신 고르지 않는다
+  5. 선택 결과를 decisions.md에 기록하고 DESIGN.md에 반영한 뒤 구현한다
+- 시안 순서: 톤 → 선호 선택 UI → 기록 입력 방식 → 결과 시각화 → 취향 카드 (basic-plan 7.2)
+- 시안은 실제 휴대폰에서 확인할 수 있게 제공한다 (배포 주소의 `/mockups/` 또는 같은 Wi-Fi의 dev 서버)
+### 4.3 구현 품질 기준
+- 색, 글꼴, 간격, 모션은 DESIGN.md 토큰만 사용. 토큰은 Tailwind 설정에 연결하고 임의 값은 쓰지 않는다
+- 피할 것: 기본 Tailwind 색 그대로 쓰기, 보라/파랑 그라데이션, 과한 그림자, 둥근 카드의 반복, 이모지 아이콘, UI 키트 느낌
+- 타이포: 큰 한글 헤드라인, 자간 넓은 영문 대문자 라벨, 위계는 크기와 굵기 2~3단계로 제한
+- 모바일 우선(360~430px), 한 손 조작, 터치 영역 44px 이상, 입력 글자 16px 이상
+- 한 화면에 한 가지 행동, 주요 버튼은 하단 고정
+- 어두운 식당 조명 기준: 본문 대비 4.5:1 이상, 눈부심이 적은 배경
+- 모션: 150~300ms, 의미 있는 전환에만 사용, `prefers-reduced-motion` 존중
+- 이미지: 누끼 병 이미지 우선, WebP, 장당 200KB 이하, 크기 지정으로 레이아웃 밀림 방지
+- 로딩, 빈 상태, 오류, 저장 중 상태까지 디자인한다
+- UI 변경 후 모바일 뷰포트(390x844) 화면을 직접 확인하고 보고한다 (스크린샷 도구가 있으면 사용)
+## 5. 기술 규칙
+ 
+### 5.1 스택과 구조
+- Vite + React + TypeScript(strict) + Tailwind, 해시 라우터, npm
+- 의존성 최소화. 새 라이브러리는 추가 전에 이유를 한 줄로 알린다 (번들 경량 유지)
 ```
-.
-├── src/                       # 모든 애플리케이션 소스 코드
-│   ├── app/                   # Next.js App Router
-│   │   ├── layout.tsx
-│   │   ├── page.tsx
-│   │   ├── globals.css        # Tailwind v4 엔트리 + shadcn CSS 변수
-│   │   └── api/
-│   │       ├── health/route.ts  # 헬스체크 엔드포인트
-│   │       └── chat/route.ts    # Vercel AI SDK 스트리밍 예제
-│   ├── components/
-│   │   └── ui/                # shadcn/ui 컴포넌트
-│   ├── lib/
-│   │   ├── utils.ts           # shadcn cn() 유틸
-│   │   ├── config.ts          # configs/ 로더 (JSON/텍스트/프롬프트)
-│   │   └── paths.ts           # 프로젝트 경로 상수
-│   └── __tests__/             # Vitest 테스트
-├── public/                    # 정적 자산
-├── configs/
-│   └── prompts/               # 프롬프트 템플릿
-├── data/
-│   ├── raw/
-│   ├── intermediate/
-│   └── processed/
-├── docs/                      # 문서 및 PRD 템플릿
-└── img/                       # 이미지 자산
+docs/            basic-plan.md, plan.md, DESIGN.md, decisions.md
+design/mockups/  시안 HTML
+src/content/     회차, 제품 JSON (매월 교체)
+src/api/         Apps Script 호출, 재전송 큐
+src/lib/         잠금 규칙, 집계, 입력 검증 (테스트 대상)
+src/components/  공용 UI
+src/pages/       메인, 시음, 상세, 결과, 내 기록
+apps-script/     Apps Script 코드 (Code.gs)
+public/          최적화한 이미지
+reference/       원본 자료 (git 제외)
 ```
-
-## 개발 워크플로우
-
-### 환경 설정
-
-```bash
-npm install
-
-cp .env.example .env.local
-# .env.local 에 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 입력
-```
-
-### 개발 서버
-
-```bash
-npm run dev
-# http://localhost:3000
-```
-
-### 빌드 / 실행
-
-```bash
-npm run build
-npm run start
-```
-
-### 테스트
-
-```bash
-npm test           # 1회 실행
-npm run test:watch # watch 모드
-```
-
-### 린트 / 포맷 / 타입체크
-
-```bash
-npm run lint
-npm run format
-npm run typecheck
-```
-
-### Docker
-
-```bash
-docker compose up --build
-```
-
-## 주요 경로 별칭
-
-`tsconfig.json`에 `@/*` → `./src/*` 별칭이 설정되어 있습니다.
-
-- `@/components/ui/button` → `src/components/ui/button.tsx`
-- `@/lib/utils` → `src/lib/utils.ts`
-- `@/lib/paths` → `src/lib/paths.ts`
-
-## shadcn/ui 컴포넌트 추가
-
-```bash
-npx shadcn@latest add card dialog input
-```
-
-설정(`components.json`):
-- style: `new-york`
-- baseColor: `zinc`
-- Tailwind v4 사용 → `tailwind.config`는 빈 문자열
-
-## AI SDK 사용
-
-`src/app/api/chat/route.ts`에 기본 채팅 엔드포인트가 구현되어 있습니다.
-`AI_PROVIDER` 환경 변수로 `anthropic` 또는 `openai`를 선택할 수 있습니다.
-
-```bash
-curl -X POST http://localhost:3000/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"messages":[{"role":"user","content":"hi"}]}'
-```
-
-## Claude 에이전트 목록
-
-`.claude/agents/` 에 프리셋 에이전트가 준비되어 있습니다.
-
-### Dev 에이전트
-
-| 에이전트 | 용도 |
-|---------|------|
-| `development-planner` | ROADMAP.md 작성 및 개발 계획 수립 |
-| `nextjs-app-developer` | Next.js App Router 구조 설계 및 구현 |
-| `starter-cleaner` | 스타터킷 보일러플레이트 정리 |
-| `ui-markup-specialist` | UI 컴포넌트 마크업 및 스타일링 |
-| `code-reviewer` | 코드 리뷰 |
-
-### Docs 에이전트
-
-| 에이전트 | 용도 |
-|---------|------|
-| `prd-generator` | PRD 문서 생성 |
-| `prd-validator` | PRD 기술적 타당성 검증 |
-
-> 참고: `backend-developer` 에이전트는 FastAPI/LangGraph 전용이므로 본 템플릿에서는 사용하지 않습니다.
-
-## 디자인 시스템
-
-프론트엔드 작업(페이지/컴포넌트 생성·수정, 스타일링, 레이아웃 변경 등)을 수행할 때는 반드시 [DESIGN.md](DESIGN.md)를 먼저 참고하세요.
-
-- 색상, 타이포그래피, 간격(spacing), 모서리(radius), 컴포넌트 스펙은 `DESIGN.md` 프론트매터의 토큰을 기준으로 사용합니다.
-- 인라인 hex/px 값을 새로 도입하지 말고 정의된 토큰(`{colors.*}`, `{typography.*}`, `{spacing.*}`, `{rounded.*}`, `{component.*}`)을 참조하세요.
-- "Do's and Don'ts" 섹션의 규칙(단일 액센트 컬러, 그림자 사용 제한, 라운드 규격 등)을 반드시 준수합니다.
-- 새 컴포넌트를 만들기 전에 `DESIGN.md`의 `components:` 항목에 유사한 정의가 있는지 먼저 확인하세요.
-
-## 코딩 컨벤션
-
-- TypeScript strict 모드 준수
-- Next.js App Router: 서버 컴포넌트 기본, 인터랙션이 필요한 경우에만 `"use client"`
-- 스타일: TailwindCSS 유틸리티 + shadcn/ui 프리미티브, `cn()`으로 클래스 병합
-- 경로 별칭 `@/*` 사용 (상대 경로 지양)
-- 설정 파일은 `configs/`에, 런타임 상수는 `src/lib/paths.ts`에서 관리
-- 환경 변수는 `.env.local` 사용 (git에 커밋하지 않음)
-- 커밋 전 `npm run lint && npm run typecheck && npm test` 실행 권장
+ 
+### 5.2 구현 규칙
+- 제품명, 문구, 자사몰 링크, 회차 정보는 `src/content/` JSON에만 둔다 (화면 코드에 하드코딩 금지)
+- API 호출은 `src/api/`에서만 한다. 사전 요청(preflight)이 없는 단순 요청 형식을 쓴다
+- 화면에 먼저 반영하고 백그라운드로 전송, 실패 시 자동 재시도. 기록은 localStorage에 먼저 저장한다
+- 로컬 개발은 목(mock) API로 Apps Script 없이 동작하게 한다
+- Apps Script: 쓰기는 LockService로 직렬화, 입력 길이와 회차 코드 검증, 결과 잠금은 서버에서도 확인
+- Apps Script 수정 후에는 웹 앱 재배포가 필요함을 사용자에게 알린다 (배포는 사용자가 수행)
+- 식별자는 영어, 주석/커밋 메시지/문서는 한국어
+### 5.3 검증
+- 스크립트 이름: `dev`, `typecheck`, `lint`, `test`, `build`, `check`(typecheck + lint + test + build)
+- 테스트(Vitest)는 핵심 로직만: 결과 잠금, 집계, 입력 검증, 재전송 큐. 컴포넌트 테스트는 쓰지 않는다
+- 완료 보고 전 `npm run check` 통과를 확인한다. 실패를 숨기거나 테스트를 지워서 통과시키지 않는다
+- 실기기 확인이 필요한 항목(iOS Safari, Android Chrome, 삼성 인터넷)은 확인 요청 목록으로 전달한다
+## 6. 보안과 개인정보 (공개 저장소)
+- 저장소는 공개된다. 커밋 금지: 시트 ID, Apps Script 편집 주소, 실제 참석자 이름과 전화번호, `.env*`, `reference/` 원본
+- Apps Script 실행 주소는 `VITE_API_URL` 환경 변수로 주입한다 (GitHub Actions 변수). 번들에 노출되는 값이므로 서버 검증을 전제로 설계한다
+- 전화번호는 participants 시트에만 저장한다. API 응답, 콘솔 로그, 시안, 테스트 코드에 넣지 않는다
+- 테스트 데이터는 가짜 값만 쓴다 (예: 홍길동, 010-0000-0000)
+- 제품 문구: 건강 효능을 단정하지 않고 산지, 수치, 맛 중심으로 쓴다. 소개서와 자사몰 기준이며, 없는 수치를 지어내지 않는다
+## 7. Git과 배포
+- main에 push하면 GitHub Actions가 실제 행사 주소에 바로 배포한다
+- 커밋과 push는 승인 없이 진행한다. 단, 아래를 지킨다
+  - push 전 `npm run check` 통과와 6장의 커밋 금지 항목을 확인한다
+  - 2026-12-07(월) 코드 동결 이후의 push는 반드시 사용자 승인 후 진행한다
+  - 계정명, 저장소명, 배포 경로(base)는 12/2 확정 이후 바꾸지 않는다 (QR 인쇄 후 주소 변경 불가)
+  - force push와 히스토리 재작성은 하지 않는다
+- 커밋은 한 가지 변경 단위로 작게, 메시지는 한국어로 쓴다
+- `/mockups/`는 코드 동결 때 배포 대상에서 제외한다
+## 8. 범위
+- P0 (12/4까지 동작): 메인(입장), 시음 순서, 제품 상세, 오늘의 결과, 내 기록
+- P1: 페어링/레시피 안내, 다음 회차 알림 신청
+- P2: 내 취향 카드 저장/공유 (12/5까지 P0 미완이면 다음 회차로 이월)
+- 만들지 않는 것: 결제, 장바구니, 회원가입, 인증번호, 소셜 로그인, 진행자 화면, 블라인드 모드, 만족도 조사, 쿠폰 표시
+- 요청받지 않은 기능은 추가하지 않는다. 떠오른 아이디어는 제안으로만 남긴다
+- 미확정 사항(basic-plan 12장)은 임의로 정하지 않는다. 필요하면 질문하고, 급하면 교체하기 쉬운 설정값으로 두고 `TODO(확정 필요)`로 표시해 보고한다
+## 9. 질문과 제안
+- 모호하면 추측하지 말고 질문한다. 질문은 모아서 한 번에, 선택지와 추천안을 붙인다
+- 질문 전에 decisions.md를 검색한다 (이미 정한 것을 다시 묻지 않는다)
+- 더 나은 방법이 보이면 구현 전에 제안한다: 효과, 비용, 일정 영향을 한 줄씩. 승인 전에는 반영하지 않는다
+- 일정 위험(P0 지연, 범위 증가)은 발견 즉시 알린다
+- 결정은 decisions.md에 한 줄로 기록한다: 날짜, 결정, 이유
+## 10. 문서 작성 규칙
+- Em dash 기호를 쓰지 않는다
+- 키워드 나열에 중간점 대신 쉼표, "와/과", "/"를 쓴다
+- 개조식으로 필요한 내용만 간결하게 쓴다
+- 절 번호를 유지해 부분 읽기가 가능하게 한다
+- 이 파일은 200줄 이하로 유지한다. 넘치면 경로 전용 규칙은 `.claude/rules/`(paths 지정)로, 여러 단계 절차는 스킬로 옮긴다
+ 
