@@ -1,1 +1,1 @@
-- [커밋/푸시 금지](feedback_no_auto_commit.md) — 명시적 지시 없이 git commit/push 절대 금지
+- [커밋과 push 정책](feedback_commit_push_policy.md): 커밋은 자동, push는 단계 완료 시 확인 후

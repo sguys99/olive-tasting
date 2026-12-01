@@ -1,70 +1,27 @@
-# Simple Next.js Fullstack Template
+# VANAPLACE 시음회 웹페이지
 
-Next.js 15 App Router, TailwindCSS v4, shadcn/ui, Vercel AI SDK가 미리 통합된 풀스택 스타터 템플릿입니다. 단일 Next.js 앱으로 UI와 API를 함께 개발할 수 있도록 구성되어 있습니다.
+시음회 참석자가 자기 휴대폰으로 오일, 발사믹 6종을 식별하고 선호와 향미를 기록한 뒤 테이블 결과를 함께 보는 모바일 웹페이지입니다.
 
-## 기술 스택
+- 첫 적용: 2026-12-08(화) 19:00 PICB
+- 구조: GitHub Pages(Vite + React + TypeScript + Tailwind) → Apps Script 웹 앱 → Google Sheets
 
-- **Framework**: Next.js 15 (App Router) · React 19 · TypeScript
-- **Styling**: TailwindCSS v4 · shadcn/ui (new-york / zinc)
-- **AI**: Vercel AI SDK (Anthropic / OpenAI)
-- **Testing**: Vitest · React Testing Library
-- **Tooling**: ESLint · Prettier · Docker
+## 문서
 
-## 빠른 시작
+| 문서 | 내용 |
+|---|---|
+| [docs/basic-plan.md](docs/basic-plan.md) | 기본 계획 (무엇을, 왜) |
+| [docs/plan.md](docs/plan.md) | 상세 작업 계획, 진행 현황 |
+| [docs/decisions.md](docs/decisions.md) | 결정 기록 |
+| [PRODUCT.md](PRODUCT.md) | 제품 맥락 (디자인 스킬 입력) |
+| `DESIGN.md` | 확정된 디자인 시스템 (방향 선택 후 생성) |
+
+## 시작
 
 ```bash
-# 1. 의존성 설치
 npm install
-
-# 2. 환경 변수 설정
-cp .env.example .env.local
-# .env.local 에 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 입력
-
-# 3. 개발 서버 실행
+cp .env.example .env.local   # VITE_API_URL을 비우면 목 API로 동작
 npm run dev
-```
-
-브라우저에서 [http://localhost:3000](http://localhost:3000) 접속.
-
-## 스크립트
-
-| 명령 | 설명 |
-|------|------|
-| `npm run dev` | 개발 서버 실행 |
-| `npm run build` | 프로덕션 빌드 (`output: standalone`) |
-| `npm run start` | 빌드된 앱 실행 |
-| `npm run lint` | ESLint 검사 |
-| `npm run format` | Prettier 포맷팅 |
-| `npm run typecheck` | TypeScript 타입체크 |
-| `npm test` | Vitest 1회 실행 |
-| `npm run test:watch` | Vitest watch 모드 |
-
-## 디렉토리 구조
-
-```
-.
-├── src/
-│   ├── app/            # App Router (layout, page, api/*)
-│   ├── components/ui/  # shadcn/ui 컴포넌트
-│   ├── lib/            # 유틸, 경로 상수, 설정 로더
-│   └── __tests__/      # Vitest 테스트
-├── public/             # 정적 자산
-├── configs/            # 프롬프트/설정 파일
-├── data/               # 데이터 (raw, intermediate, processed)
-├── docs/               # PRD/가이드 템플릿
-└── img/                # 이미지
-```
-
-## shadcn/ui 컴포넌트 추가
-
-```bash
-npx shadcn@latest add card input dialog
-```
-
-## Docker
-
-```bash
-docker compose up --build
+npm run check                # typecheck + lint + test + build
 ```
 
 ## 라이선스

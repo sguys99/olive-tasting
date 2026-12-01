@@ -1,52 +1,28 @@
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files
-.env
-.env*.local
-
-# typescript
+# 의존성, 빌드 산출물
+node_modules/
+dist/
+coverage/
 *.tsbuildinfo
-next-env.d.ts
 
-# IDE
+# 환경 변수 (.env.example만 커밋)
+.env*
+!.env.example
+
+# 원본 자료 (소개서, IR, 원본 이미지): 공개 저장소에 올리지 않는다
+reference/
+refs/
+
+# 스킬 실행 산출물
+.taste-skill/
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+
+# 로그, OS, IDE
+npm-debug.log*
+.DS_Store
+Thumbs.db
 .idea/
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
-
-# OS
-Thumbs.db
-
-# data artifacts (keep folder structure, ignore contents)
-/data/raw/*
-/data/intermediate/*
-/data/processed/*
-!/data/**/.gitkeep
