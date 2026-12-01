@@ -5,14 +5,14 @@
 
 ## 진행 현황
 
-- 현재 단계: 3. 디자인 시스템 반영 (2단계 12/1 완료, 하루 앞당김. 토큰 연결, 웹폰트는 2단계 대기 화면에서 앞당겨 반영)
-- 다음 할 일: (사용자) Code.gs 2026-12-01.3 교체, 배포 관리 > 새 버전(setup 재실행 불필요). 3단계 이미지, 공용 컴포넌트, 모션 기반, 문구 사전. 4단계 메인은 즉시 입장(`join` 동기 반환, `session.registration` 구독)으로 구현
+- 현재 단계: 4. 기록 카드 시안 → 선택 2 → 메인, 시음 순서 (3단계 12/1 완료, 이틀 앞당김)
+- 다음 할 일: (사용자) Code.gs 2026-12-01.3 교체, 배포 관리 > 새 버전(setup 재실행 불필요). 4단계 기록 카드 시안 2~3안(공용 컴포넌트와 `copy.json` 사용), 시안 대기 중 메인(입장) 구현: 즉시 입장(`join` 동기 반환, `session.registration` 구독), 동의 상세 펼침(DESIGN.md 5.12)
 - 막힌 점: 없음. 행사 전 시트 테스트 행 삭제(편집기에서 deleteTestData 실행). 운영팀 요청 대기: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼. 운영팀 확인: 발레리 다크 "점도 1.35"(밀도로 표기), 트로피코 idx=1 라인
 
 - [x] 0. 준비 (12/1 완료)
 - [x] 1. 방향 3안 → 선택 1 → DESIGN.md (12/1 완료)
 - [x] 2. 기반 구축과 첫 배포 (12/1 완료)
-- [ ] 3. 디자인 시스템 반영 (선택 1 직후~12/3 오전)
+- [x] 3. 디자인 시스템 반영 (12/1 완료)
 - [ ] 4. 기록 카드 시안 → 선택 2 → 메인, 시음 순서 (12/3)
 - [ ] 5. 제품 상세, 내 기록 (12/4)
 - [ ] 6. 결과 시안 → 선택 3 → 오늘의 결과 (12/3 오후~12/4)
@@ -49,23 +49,15 @@
 - 남은 일: 4단계 메인이 `src/api`를 쓴 뒤 번들에 실행 주소 포함 확인. og:image(틀은 `design/og/`)와 임시 아이콘 배포 완료, 운영팀 로고 SVG 오면 아이콘 교체
 - 결정 내역은 decisions.md 12/1 항목
 
-## 3. 디자인 시스템 반영 (선택 1 직후~12/3 오전)
+## 3. 디자인 시스템 반영 (12/1 완료)
 
-- 목표: 확정된 DESIGN.md를 코드의 단일 기준으로 만든다
-- 참조: DESIGN.md / `.claude/rules/design.md`, `.claude/rules/content.md`
-
-- [x] 토큰 연결: 색, 서체, 간격, 반경, 모션(시간, 이징)을 CSS 변수와 Tailwind 테마에 정의. 기본 다크(OS 설정 무관) + 수동 라이트 전환, 선택은 localStorage 저장 (12/1, 5장 컴포넌트 상수와 transition 기본값 추가)
-- [x] 웹폰트: unicode-range 분할 CDN으로 연결, 글자 밀림 방지(font-display, 대체 서체 크기 보정), 첫 화면 전송량 보고 (12/1, `src/styles/fonts.css`)
-  - 첫 화면 전송량(빈 캐시, 390x844): 다크 550KB / 라이트 580KB. HTML 2.4, JS 103, CSS 59(Google 52), 서체 338(Plex 조각 18개, Bricolage 77), 이미지 48 / 77
-  - Apple SD Gothic Neo, Malgun Gothic은 세로 지표만 보정. iPhone, Windows 실기기 확인 요청 목록에 포함
-- [x] 이미지: 병 이미지 6종 정리(누끼가 없으면 배경 제거), WebP, 장당 200KB 이하, 크기 지정 (12/1, `public/images/bottles/`, 높이 472px 여백 0, 13~26KB, 발레리 다크 sink 제거)
-- [x] 공용 컴포넌트: 버튼, 라벨, 입력, 하단 탭, 페이지 틀, 진행률, 저장 상태, 로딩/빈 상태/오류 (12/1, `src/components/`, 개발 서버 전용 확인 페이지 `#/kit`)
-  - 교차 검수(impeccable critique, hallmark audit) 13건 중 11건 반영, hallmark sloplint 5건은 DESIGN.md와 충돌해 수용 사유 기록(스탬프, ↗ 기호, 그룹명 대문자, 서체 수 오검출, 56px 버튼)
-  - 기록 카드(선호, 향미, 메모)와 제품 무대는 선택 2 대상이라 제외
-- [x] 모션 기반: 공통 전환 값(CSS 변수), `prefers-reduced-motion` 처리. 라이브러리 없이 시작 (12/1, `src/styles/motion.css`, `src/lib/motion.ts`)
-- [ ] 문구 사전: 버튼, 안내, 오류, 빈 상태 문구를 `src/content/`에 작성 → `/humanize-korean` 검수
-
-- 완료 기준: 공용 컴포넌트가 토큰만 사용, 390x844 스크린샷 보고, `npm run check` 통과
+- 토큰: DESIGN.md 색, 서체, 간격, 반경, 모션과 5장 컴포넌트 상수를 `src/styles/tokens.css`와 Tailwind 테마에 연결. 기본 다크 + 수동 라이트(`vp-theme`)
+- 웹폰트: Google Fonts 분할 로드 + 대체 서체 크기 보정(`fonts.css`). 첫 화면 전송량(빈 캐시) 다크 550KB / 라이트 580KB 중 서체 338KB. Apple SD Gothic Neo, Malgun Gothic은 세로 지표만 보정(실기기 확인 필요)
+- 이미지: `public/images/bottles/` 6종, 원본에서 다시 만든 누끼, 높이 472px 여백 0, 13~26KB. 발레리 다크 sink 제거(임시 누끼 유지)
+- 모션: `src/styles/motion.css`, `src/lib/motion.ts`. 라이브러리 없음, 움직임 줄이기와 `?static`도 최종 상태 같음
+- 공용 컴포넌트: `src/components/`(버튼, 링크, 입력, 번호, 동의 행, 상단 바 2종, 기호 레일과 n/6, 저장 상태, 토스트, 하단 탭, 페이지 틀, 로딩/빈 상태/오류). 확인 페이지 `#/kit`(개발 서버 전용). 교차 검수(impeccable critique, hallmark audit) 13건 모두 반영(2건은 사용자 선택), hallmark sloplint 5건은 DESIGN.md와 충돌해 기각
+- 문구 사전: P0 화면 전체 `src/content/copy.json`, humanize-korean 변경 0건. 남은 확정 필요는 `copy.json`의 `meta.pending`(결과 탭 부분 잠금 부제는 선택 3, 동의 보유 기간과 문의처는 운영팀)
+- 기록 카드(선호, 향미, 메모)와 제품 무대는 선택 2 대상이라 4단계로. 결정 내역은 decisions.md 12/1 항목
 
 ## 4. 기록 카드 시안, 선택 2, 메인과 시음 순서 (12/3)
 
