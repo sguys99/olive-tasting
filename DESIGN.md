@@ -1,0 +1,478 @@
+---
+name: VANAPLACE 시음 노트, 캔들라이트
+description: 촛불처럼 한 번에 한 병만 비춘다. 기본 다크, 수동 라이트
+colors:
+  # 다크 (기본). 키 = CSS 변수 이름 (--bg 등)
+  bg: "#1c1d14"
+  bg-2: "#25261b"
+  ink: "#f9f1e8"
+  text: "#e2d8c9"
+  muted: "#b3ae92"
+  brown: "#bba692"
+  dim: "#9b977d"
+  line: "#3a3b2d"
+  line-2: "#6f705d"
+  floor: "#4a4733"
+  shade: "#0e0f09"
+  gold: "#eaaf06"
+  warn: "#e8a184"
+  sel: "#6f705d"
+  # 라이트 (data-theme="light"). light-x가 같은 CSS 변수 --x를 덮어쓴다
+  light-bg: "#f9f1e8"
+  light-bg-2: "#f0e6d8"
+  light-stage: "#ece2d2"
+  light-ink: "#2c2d08"
+  light-text: "#3b3a1f"
+  light-muted: "#5c5a42"
+  light-brown: "#6d5e5c"
+  light-dim: "#69654f"
+  light-line: "#dcd1bf"
+  light-line-2: "#797d58"
+  light-floor: "#d8cab2"
+  light-shade: "#a4977d"
+  light-gold: "#a87700"
+  light-warn: "#a3472a"
+  light-sel: "#cccfab"
+typography:
+  display: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.875rem", fontWeight: 300, lineHeight: 1.3, letterSpacing: "-0.03em" }
+  title: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.5625rem", fontWeight: 400, lineHeight: 1.3, letterSpacing: "-0.025em" }
+  lead: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.3125rem", fontWeight: 400, lineHeight: 1.5, letterSpacing: "-0.02em" }
+  input-lg: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.1875rem", fontWeight: 400, lineHeight: 1.4, letterSpacing: "-0.01em" }
+  heading-sm: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.0625rem", fontWeight: 500, lineHeight: 1.5, letterSpacing: "-0.01em" }
+  body: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1rem", fontWeight: 400, lineHeight: 1.65, letterSpacing: "0em" }
+  body-sm: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "0.9375rem", fontWeight: 400, lineHeight: 1.5, letterSpacing: "0em" }
+  label: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "0.875rem", fontWeight: 400, lineHeight: 1.5, letterSpacing: "0em" }
+  caption: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "0.8125rem", fontWeight: 400, lineHeight: 1.5, letterSpacing: "0em" }
+  label-en: { fontFamily: "Bricolage Grotesque, Helvetica Neue, Arial, IBM Plex Sans KR, Apple SD Gothic Neo, sans-serif", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.4, letterSpacing: "0.18em" }
+  numeral: { fontFamily: "Bricolage Grotesque, Helvetica Neue, Arial, IBM Plex Sans KR, Apple SD Gothic Neo, sans-serif", fontSize: "1.375rem", fontWeight: 400, lineHeight: 1, letterSpacing: "-0.02em" }
+  metric: { fontFamily: "Bricolage Grotesque, Helvetica Neue, Arial, IBM Plex Sans KR, Apple SD Gothic Neo, sans-serif", fontSize: "1.3125rem", fontWeight: 400, lineHeight: 1.35, letterSpacing: "-0.015em" }
+  meta-en: { fontFamily: "Bricolage Grotesque, Helvetica Neue, Arial, IBM Plex Sans KR, Apple SD Gothic Neo, sans-serif", fontSize: "0.9375rem", fontWeight: 400, lineHeight: 1.45, letterSpacing: "0.02em" }
+  mark-xl: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif", fontSize: "5.75rem", fontWeight: 200, lineHeight: 1, letterSpacing: "-0.04em" }
+  mark-md: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif", fontSize: "1.25rem", fontWeight: 400, lineHeight: 1, letterSpacing: "0em" }
+  mark-sm: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif", fontSize: "1.125rem", fontWeight: 400, lineHeight: 1, letterSpacing: "0em" }
+rounded:
+  none: "0px"
+  dot: "50%"
+spacing:
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "5": "20px"
+  "6": "24px"
+  "8": "32px"
+  "10": "40px"
+  "12": "48px"
+  "16": "64px"
+  gutter: "24px"
+  tab-h: "64px"
+  bar-h: "56px"
+components:
+  button-primary: { backgroundColor: "{colors.bg-2}", textColor: "{colors.ink}", typography: "{typography.body}", rounded: "{rounded.none}", padding: "0 20px", height: "56px" }
+  button-line: { backgroundColor: "transparent", textColor: "{colors.ink}", typography: "{typography.body}", rounded: "{rounded.none}", padding: "0 20px", height: "56px" }
+  pref-cell: { textColor: "{colors.muted}", typography: "{typography.body-sm}", rounded: "{rounded.none}", height: "56px" }
+  pref-cell-selected: { backgroundColor: "{colors.bg-2}", textColor: "{colors.ink}" }
+  pref-dot: { backgroundColor: "{colors.gold}", rounded: "{rounded.dot}", size: "6px" }
+  tag-chip: { textColor: "{colors.text}", typography: "{typography.body-sm}", rounded: "{rounded.none}", height: "44px" }
+  tag-chip-selected: { backgroundColor: "{colors.bg-2}", textColor: "{colors.ink}" }
+  input-underline: { backgroundColor: "transparent", textColor: "{colors.ink}", typography: "{typography.input-lg}", rounded: "{rounded.none}", height: "52px" }
+  tab-bar: { backgroundColor: "{colors.bg}", textColor: "{colors.muted}", typography: "{typography.body-sm}", height: "64px" }
+  toast: { backgroundColor: "{colors.bg-2}", textColor: "{colors.text}", typography: "{typography.label}", rounded: "{rounded.none}", padding: "16px" }
+---
+
+# Design System: VANAPLACE 시음 노트, 캔들라이트
+
+- 출처: `design/mockups/direction/b.html`(실제 CSS)과 `b.md`. 수치는 b.html에서 뽑았고, 간격과 일부 크기는 아래 척도로 정규화했다 (차이는 각 절에 "정규화"로 표시)
+- 토큰은 위 frontmatter가 기준이다. 본문은 쓰는 곳과 이유를 설명한다. 구현 단계에서 CSS 변수(`--bg` 등)와 Tailwind 테마에 1:1로 연결한다
+- 절 번호는 유지한다. 프로젝트 문서 규칙(번호 절, 부분 읽기) 때문에 표준 8절 대신 10절을 쓰고, Elevation, Shapes는 5.1에 둔다
+
+## 1. Overview (개요)
+
+- 콘셉트: 촛불처럼 한 번에 한 병만 비춘다. 어두운 식당에서 화면이 조명 역할을 하고, 지금 맛보는 병 하나에만 빛이 고인다
+- 인상: 올리브 블랙 바탕, 아이보리 글자, 큰 한글 고딕, 병 사진 중심. 구획은 1px 괘선과 여백뿐. 카드, 그림자, 둥근 모서리 없음
+- **모드 정책**
+  - 기본 다크. OS의 다크/라이트 설정은 보지 않는다 (`prefers-color-scheme` 미사용)
+  - 라이트는 화면 오른쪽 위 "밝게" 버튼으로만 켠다. 선택은 `localStorage` 키 `vp-theme`(`"dark"` | `"light"`)에 저장, 읽기/쓰기 모두 try/catch
+  - `<head>` 인라인 스크립트가 첫 페인트 전에 `<html data-theme>`, `<meta name="color-scheme">`, `<meta name="theme-color">`(다크 #1c1d14, 라이트 #f9f1e8)를 정한다. React 마운트 뒤에 적용하면 깜박이므로 금지
+  - 구조, 서체, 모션 성격은 두 모드가 같다. 색 토큰, 메인 사진, 로고, 병 무대 처리만 다르다
+- A 에디토리얼, C 크래프트 라벨은 `design/mockups/direction/`에 보관한 참고 자료일 뿐 이 시스템의 일부가 아니다. 거기서 토큰이나 패턴을 가져오지 않는다
+
+## 2. Colors (색)
+
+### 2.1 다크 (기본, 바탕 #1c1d14 대비)
+
+| 토큰 | hex | 역할 | 대비 |
+|---|---|---|---|
+| bg | #1c1d14 | 올리브 블랙 바탕. 순흑, 청회색 금지 | |
+| bg-2 | #25261b | 선택된 칸, 주요 버튼 면, 토스트 | |
+| ink | #f9f1e8 | 제목, 선택된 값, 포커스 링 | 15.2:1 (bg-2 13.7) |
+| text | #e2d8c9 | 본문. 아이보리를 한 단계 낮춰 눈부심 감소 | 12.1:1 |
+| muted | #b3ae92 | 보조 글자, 라벨, 비선택 선호 | 7.6:1 (bg-2 6.8) |
+| brown | #bba692 | 날짜 줄, 산지, 오프라인 상태 | 7.3:1 |
+| dim | #9b977d | 잠금, placeholder, 아직 안 연 기호 | 5.8:1 (bg-2 5.2) |
+| line | #3a3b2d | 구획 괘선 (장식) | 1.5:1 |
+| line-2 | #6f705d | 입력 밑줄, 버튼 선, 강조 괘선 | 3.4:1 (bg-2 3.0) |
+| floor | #4a4733 | 병 아래 테이블에 떨어진 빛 타원 | 장식 |
+| shade | #0e0f09 | 병 바닥 접지 그림자 | 장식 |
+| gold | #eaaf06 | 오일 골드 점 | 8.6:1 |
+| warn | #e8a184 | 입력 오류, 테라코타 | 8.0:1 |
+| sel | = line-2 | 글자 선택 면 | 면 전용 |
+
+- 면 보조값: `wash-1` rgba(249, 241, 232, .04) 호버, `wash-2` rgba(249, 241, 232, .07) 눌림. 다크에서 stage는 transparent
+
+### 2.2 라이트 (수동, 바탕 #f9f1e8 대비)
+
+| 토큰 | hex | 역할 | 대비 |
+|---|---|---|---|
+| bg | #f9f1e8 | 포스터 아이보리 바탕 | |
+| bg-2 | #f0e6d8 | 선택된 칸, 주요 버튼 면 | |
+| stage | #ece2d2 | 병 무대 띠. 흰 캡, 흰 라벨이 바탕에 녹지 않게 | |
+| ink | #2c2d08 | 딥 올리브 제목, 선택 값 | 12.6:1 (stage 11.0) |
+| text | #3b3a1f | 본문 | 10.4:1 |
+| muted | #5c5a42 | 보조 글자 | 6.3:1 (bg-2 5.7, stage 5.5) |
+| brown | #6d5e5c | 브랜드 보조 브라운 | 5.5:1 (stage 4.8) |
+| dim | #69654f | 잠금, placeholder | 5.3:1 (bg-2 4.8, stage 4.6) |
+| line | #dcd1bf | 구획 괘선 (장식) | 1.4:1 |
+| line-2 | #797d58 | 올리브 선: 입력 밑줄, 버튼 선 | 3.8:1 (bg-2 3.5) |
+| floor, shade | #d8cab2, #a4977d | 빛 웅덩이 대신 병 아래 그늘, 접지 그림자 | 장식 |
+| gold | #a87700 | 짙은 황토 골드 점 (#eaaf06은 아이보리에서 1.9:1) | 3.5:1 (bg-2 3.2) |
+| warn | #a3472a | 입력 오류 | 5.4:1 (bg-2 4.9) |
+| sel | #cccfab | 세이지. 글자 선택 면 | 면 전용 |
+
+- 면 보조값: `wash-1` rgba(44, 45, 8, .04), `wash-2` rgba(44, 45, 8, .07)
+
+### 2.3 색 규칙
+
+- **The One Ember Rule.** gold는 "선택한 선호" 옆 6px 점 하나에만 쓴다 (시음 순서의 선호 칸, 상세와 내 기록의 내 선호). 버튼, 글자, 테두리, 그라데이션, 아이콘, 배경에 쓰지 않는다. 결과 화면의 "내 선택" 표시도 같은 점으로만 (TODO(확정 필요): 선택 3에서 확인)
+- **Sage Is a Surface.** 세이지 #cccfab는 면 전용(라이트의 글자 선택 면). 글자, 선, 아이콘에 쓰지 않는다 (아이보리 위 1.4:1)
+- **Olive Line.** line-2는 3:1을 넘는 경계(입력 밑줄, 버튼 선, 레일 구분선, 강조 괘선)와 큰 글자 장식에만. 본문 글자색으로 쓰지 않는다. line은 장식 괘선 전용
+- 오류는 warn 하나. 성공색(초록), 정보색(파랑)은 두지 않는다. 저장 완료는 색이 아니라 문구와 muted 점으로 알린다
+- 포커스 링: 2px solid ink, offset 3px. 밑줄 입력은 포커스 시 밑줄을 ink로 바꾸고 `box-shadow: 0 1px 0 ink`로 2px처럼 굵힌다
+- 색을 넣지 않는 것: 기호 ①②③ A B C (항상 ink 또는 dim), 그룹 구분(오일/발사믹은 색이 아니라 레일 구분선과 라벨), 진행률, 탭 아이콘, 사진 위 오버레이, 로고
+- 새 색이 필요해 보이면 기존 토큰의 투명도 변형이 아니라 이 표에 추가 제안부터 한다
+
+## 3. Typography (타이포)
+
+### 3.1 서체와 로드
+
+- 한글: IBM Plex Sans KR. 영문, 숫자: Bricolage Grotesque (가변 opsz 12~96, wdth 75~100, wght 200~700)
+- 시안 로드 (Google Fonts, `display=swap`, preconnect 2개):
+  `https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..700&family=IBM+Plex+Sans+KR:wght@200;300;400;500;600&display=swap`
+- 구현: 600은 쓰지 않으므로 IBM Plex Sans KR은 200;300;400;500만 로드. decisions.md(웹폰트)에 따라 구현 단계에서 unicode-range 분할 CDN(Google Fonts 또는 동적 서브셋 CDN)으로 바꿔도 된다. 직접 서브셋 작업은 하지 않는다
+- 대체 스택
+  - `--f-ko`: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
+  - `--f-en`: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
+  - `--f-mark`: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif
+- Bricolage의 폭: 숫자, 카운터, 위치 표시는 `wdth 85`, 그 외 영문(날짜 줄, 그룹 라벨, 영문 제품명, 수치)은 `wdth 90`. 정규화: b.html의 88, 92를 90으로
+
+### 3.2 크기 단계 (본문 16px = 1rem)
+
+| 단계 | px / rem | 행간 | 굵기 | 자간 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| mark-xl | 92 / 5.75 | 1 | 200 | -.04em | 무대 왼쪽 위 큰 기호 |
+| display | 30 / 1.875 | 1.3 | 300 (메인), 400 (상세) | -.03em | 메인 제목 3줄, 상세 제품명 |
+| title | 25 / 1.5625 | 1.3 | 400 | -.025em | 시음 순서 제품명 |
+| numeral | 22 / 1.375 | 1 | 400 | -.02em | 진행률 숫자 (en) |
+| lead | 21 / 1.3125 | 1.5 | 400 | -.02em | 상세 특징 한 줄 |
+| metric | 21 / 1.3125 | 1.35 | 400 | -.015em | 핵심 수치 값 (en) |
+| input-lg | 19 / 1.1875 | 1.4 | 400 | -.01em | 이름, 번호 입력, 내 선호 값 |
+| heading-sm | 17 / 1.0625 | 1.5 | 500 | -.01em | 입장 영역 제목. 페어링 본문은 400, 행간 1.7 |
+| body | 16 / 1 | 1.65 | 400 | 0 | 본문, 메모 입력, 버튼(500, -.005em). 이야기 단락은 행간 1.8 |
+| body-sm | 15 / .9375 | 1.5 | 400 | 0 | 선호 칸, 태그, 특징, 탭, 동의, 상세 소제목(500) |
+| meta-en | 15 / .9375 | 1.45 | 300~400 | .02em | 날짜 줄, 위치, 영문 제품명(300), 진행률 분모 |
+| label | 14 / .875 | 1.5 | 400 | 0 | 입력 라벨, 안내, 오류, 텍스트 링크, 밝게 버튼, 토스트 |
+| caption | 13 / .8125 | 1.5 | 400 | 0 | 저장 상태, 동의 보조, 수치 주석, 탭 부제 |
+| label-en | 12 / .75 | 1.4 | 500 | .18em | 영문 대문자 그룹명 (화면당 1곳) |
+
+- 정규화: 메인 제목 31px, 행간 1.32 → 30px, 1.3 (상세 30px, 1.28과 통합)
+- 위계는 크기와 굵기 2~3단계로만. 색으로 위계를 만들지 않는다 (ink > text > muted 3단계까지)
+- **The Thin-Is-Big Rule.** 300 이하 굵기는 30px 이상(display, mark-xl)에만. 작은 글자에 가는 굵기를 쓰면 어두운 조명에서 사라진다
+
+### 3.3 한글 규칙
+
+- `word-break: keep-all`, `overflow-wrap: break-word` 전역
+- 제목(h1, h2)은 `text-wrap: balance`, 단락은 `text-wrap: pretty`
+- 메인 제목은 의미 단위 줄(`span` 블록 3줄)로 끊고, 강조는 마지막 줄 500 굵기 한 곳
+- 영문이 섞인 한글 문장은 한글 서체로 둔다. 영문 서체는 숫자, 날짜, 영문 고유명, 수치에만
+- `font-feature-settings: "tnum"`은 기호와 숫자 열에만
+
+### 3.4 기호 ①②③ A B C
+
+- 서체는 항상 `--f-mark`(IBM Plex Sans KR). 엽서, 잔과 같은 형태를 지키기 위해 영문 서체로 바꾸지 않는다
+- 색은 ink(현재, 기록됨), text(기록됨 레일), dim(미기록, 비활성). 배지, 원형 테두리, 채움 면을 씌우지 않는다
+- 굵기: mark-xl만 200, 작은 기호(레일, 이동 버튼, 다음 안내)는 400
+- **Circled Digit Correction.** 원문자 ①②③은 같은 크기의 A B C보다 작아 보이므로 1.25배로 키운다
+  - mark-md: A B C 20px, ①②③ 25px (레일, 상세 이전/다음). 정규화: 레일 19/24px → 20/25px
+  - mark-sm: A B C 18px, ①②③ 22px (시음 순서의 "다음 ②" 안내)
+  - mark-xl 92px은 보정하지 않는다 (큰 크기에서는 차이가 작다)
+- 구현: 기호가 ①~⑨이면 `circled` 수정자를 붙이는 함수 하나로 처리 (`/[①-⑨]/`)
+- 레일에서 오일과 발사믹 사이는 1px x 18px line-2 세로선, 좌우 8px
+
+## 4. Layout (간격과 그리드)
+
+### 4.1 간격 척도
+
+- 4px 기반, Tailwind 기본 키와 같은 값: 1=4, 2=8, 3=12, 4=16, 5=20, 6=24, 8=32, 10=40, 12=48, 16=64 (px)
+- 이 밖의 값은 쓰지 않는다. 정규화 규칙: 가장 가까운 단계로, 같은 거리면 큰 쪽(여백 쪽)으로
+- b.html 매핑: 2→4, 6→8, 7→8, 10→12, 14→16, 18→16(입력 위, 무대 띠 아래) 또는 20(섹션 안 첫 여백, 리드 위), 22→24, 26→24, 28→32, 44→48
+  - 예: 날짜 줄 아래 18→16, 리드 위 18→20, 상세 섹션 위 괘선 뒤 18→20, 수치 행 위아래 14→16, 동의 행 14→16, 선호 위 22→24, 동의 위 26→24, 상세 특징 위 28→32, 입장 영역 위 44→48, 로고 위 28→32
+- 요소 고유 치수(병 높이, 무대 높이, 점 6px, 기록 점 5px, 체크 22px)는 간격 척도가 아니라 컴포넌트 상수로 5장에 둔다
+
+### 4.2 폭과 그리드
+
+- 페이지 좌우 여백 `gutter` 24px. 본문 최대 폭 430px, 가운데 배치. 하단 고정 바도 같은 430px 폭으로 가운데
+- 데스크톱은 폭 제한과 가운데 배치만 (2단 레이아웃 없음)
+- 그리드: 선호 3칸 균등, 향미 태그 3열 x 2행 간격 8px, 상세 수치 2열(라벨 92px, 값 1fr, 간격 12px), 이전/다음 2칸 균등
+- `html`, `body`에 `overflow-x: clip` (가로 스크롤은 시음 트랙만)
+
+### 4.3 고정 영역 높이
+
+| 영역 | 높이 |
+|---|---|
+| 시음 순서 상단 바 | 1행 44px(위 4px 포함) + 2행 52px, 아래 1px line. sticky |
+| 상세 상단 바 | 56px, sticky |
+| 시작 버튼 바 | 위 12px + 버튼 56px + 아래 16px + safe-area. 정규화: 아래 14→16 |
+| 하단 탭 | `tab-h` 64px + safe-area |
+| 상세 이전/다음 | 64px + safe-area |
+
+- 고정 바 아래 본문 여백: `calc(120px + env(safe-area-inset-bottom))`. 시음 트랙은 `calc(tab-h + 32px + safe-area)`
+- `scroll-padding-top: 100px`, `scroll-padding-bottom: 132px` (포커스 이동 시 입력이 고정 바에 가리지 않게)
+- viewport `viewport-fit=cover`, 화면 높이는 `100svh`. 하단 고정 요소는 모두 `env(safe-area-inset-bottom)`을 더한다
+
+### 4.4 터치
+
+- 터치 영역 44px 이상. 주요 행동(시작, 선호, 구매)은 56px, 이동 바는 64px
+- 텍스트 링크와 밝게 버튼처럼 글자가 작은 요소도 `min-height: 44px`로 영역을 확보한다
+- 한 화면 한 행동, 주요 버튼은 엄지 영역(하단 고정)
+
+## 5. Components (컴포넌트 규칙)
+
+### 5.1 형태와 깊이
+
+- 모서리 0. 원형은 점(선호 점 6px, 저장 점 5px)에만
+- 그림자 없음. 깊이는 bg와 bg-2 두 면, 1px 괘선, 병 아래 floor 타원과 shade 접지뿐
+- 카드 박스 없음. 구획은 위쪽 1px line 괘선 + 여백
+
+### 5.2 페이지 틀과 상단 바
+
+- 화면 전환은 해시 라우터. 화면이 바뀌면 맨 위로 스크롤
+- 메인: 위 440px 장면 사진(아래 62%부터 투명 마스크 페이드, 검정 오버레이 없음), 로고 왼쪽 위(gutter, 위 32px, 폭 112px), 밝게 버튼 오른쪽 위. 본문은 사진 위로 64px 겹친다. 날짜 줄(brown, 사이 28px x 1px line-2 선), 제목 3줄, 리드(muted, 최대 30ch)
+- 시음 순서 상단 바: 1행 영문 그룹명(label-en, "Olive oil", "Balsamic", aria-live) + 오른쪽 저장 상태와 밝게 버튼(간격 16px. 정규화 18→16), 2행 기호 레일 + 진행률
+- 상세 상단 바: 왼쪽 닫기("시음 순서로", X 16px 선 1.2), 오른쪽 그룹 라벨 + "4 / 6" 위치 + 밝게 버튼. 제목 위 eyebrow 라벨 없음
+
+### 5.3 밝게 버튼 (모드 스위치)
+
+- 세 화면 모두 오른쪽 위 같은 자리. `<button aria-pressed>`, 보이는 글자 "밝게", 읽기 이름 "밝게 보기"(sr-only " 보기"). 상태에 따라 글자를 바꾸지 않는다
+- 해 기호 15px, 선 1.1, 끝 둥글게. 꺼짐: muted 글자, 빈 원. 켜짐(라이트): ink 글자, 원 채움
+- 영역 최소 44x44, 좌우 padding 4px, 글자와 기호 간격 8px (정규화 7→8)
+- 누르면 `vp-theme` 저장 + `color-scheme`, `theme-color` 메타 갱신 + 7.4 크로스페이드
+
+### 5.4 기호 레일과 진행률
+
+- 버튼 40x48px, mark-md, 기본 dim. 기록됨(선호 선택): text + 아래 8px 위치에 12px x 1px 밑선. 현재: ink, `aria-current="true"`
+- 레일은 기록 여부만 보여 준다. 고른 선호를 레일에 표시하지 않는다 (비교는 결과, 내 기록 화면)
+- 진행률 `n/6`: 분모 meta-en 15px muted wdth 85, 분자 numeral 22px ink. 카운트업 없이 값만 바뀐다. "기록 완료" 기준은 선호 선택
+
+### 5.5 제품 무대
+
+- 시음 순서: 무대 288px, 병 높이 236px 아래 정렬(아래 24px), 기호 mark-xl 왼쪽 위(위 16px. 정규화 14→16). 상세: 무대 272px, 병 200px, 기호 위 4px (라이트 16px). 6병 같은 높이
+- **The Floor Light Rule.** 빛은 병 뒤 후광이 아니라 위에서 내려와 테이블에 떨어진 납작한 타원이다. 타원 300x52px, 바닥에서 6px, `radial-gradient(closest-side, floor 0%, floor 38%, transparent)`. 병 바닥 접지 120x12px, 바닥에서 20px, shade → transparent
+- 타원 세기 = 선호 세기 x 현재 여부: 매우 좋음 1, 좋음 .8, 보통 .62, 미기록 .5. 현재가 아닌 병은 0
+- 다크: 무대 면 없음(바탕 그대로), 빛 웅덩이. 라이트: 무대를 화면 폭 띠(stage 색, 좌우 -gutter, 아래 16px)로 깔아 옆 병의 띠와 이어지게, 웅덩이 대신 그늘
+- 현재가 아닌 병: 다크 `brightness(.32) saturate(.7)`, 불투명도 .55 / 라이트 `saturate(.45) contrast(.85)`, .42. 아래 글 영역 불투명도 .35. 현재 병만 원래 값
+
+### 5.6 선호 3단계
+
+- 3칸 균등 그리드, 높이 56px, 위아래 1px line, 칸 사이 1px line. 글자 body-sm muted, 가운데 정렬, 점과 간격 8px
+- 순서: 매우 좋음, 좋음, 보통 (왼쪽부터). 비선택 칸에 점 자리는 비워 둔다(투명, scale .3)
+- 선택: bg-2 면, ink 글자, gold 점 6px 켜짐. 눌림: wash-1
+- `role="group"` + `aria-label="① 선호"`, 각 칸 `aria-pressed`. 하나만 true. 다시 누르면 다른 값으로 바꿀 뿐 해제하지 않는다
+- 선택하면 아래 향미와 메모 영역이 열린다(7.2). 선택 해제 UI는 두지 않는다
+
+### 5.7 향미 태그 (최대 3개)
+
+- 머리줄: "어떤 향미였나요"(label muted) + 오른쪽 "n/3"(text). 아래 8px
+- 3열 x 2행, 간격 8px, 높이 44px, 1px line 테두리, body-sm text
+- 선택: ink 테두리, ink 글자, bg-2 면. 3개가 차면 비선택 태그는 dim 글자 (누르면 토스트 "향미는 3개까지 고를 수 있어요", 선택은 바뀌지 않음)
+- `role="group"` + `aria-labelledby`(머리줄), 각 태그 `aria-pressed`. 눌림 `scale(.98)`
+- 태그 목록은 묶음별 6개 (`src/content/` JSON)
+
+### 5.8 메모 (60자)
+
+- 라벨 줄: "한 줄 메모"(label muted) + 오른쪽 "n/60"(meta-en wdth 85)
+- 밑줄 입력: 높이 52px(정규화 50→52, 이름 입력과 통일), 1px line-2 밑줄, 16px ink, placeholder dim "첫맛, 끝맛, 떠오른 음식", `maxlength="60"`
+- 아래 8px에 caption muted "익명으로 결과에 공유됩니다" (`aria-describedby`로 연결). 생략 금지
+
+### 5.9 저장 상태
+
+| 상태 | 문구 | 표시 |
+|---|---|---|
+| saved | 저장됨 | caption muted, 5px muted 점 |
+| saving | 저장 중 | text 글자, text 점이 900ms 숨쉬기(불투명도 .3 ↔ 1) |
+| offline | 오프라인, 연결되면 저장 | brown 글자, 속이 빈 1px brown 점 |
+| error | TODO(확정 필요): 재전송 큐 실패 문구 | warn 글자, 속이 빈 warn 점 |
+
+- `role="status"`. 입력 뒤 saving → 응답 시 saved. 온라인 복귀 시 재전송 큐 처리 후 saved
+- 색만으로 상태를 구분하지 않는다 (문구가 항상 바뀐다)
+
+### 5.10 하단 탭
+
+- 3칸 균등: 시음, 결과, 내 기록. body-sm muted, 현재 탭 ink + 위쪽 가운데 28px x 1px ink 선, `aria-current="page"`
+- 아이콘 없음. 글자만
+- 결과 잠금: dim 글자 + 아래 caption dim 부제 "오일 3종 뒤", `aria-disabled="true"`. 누르면 토스트 "오일 3종을 모두 기록하면 결과가 열립니다". 오일 3종 완료 후 부제 "열림"
+- TODO(확정 필요): 오일 결과는 열렸고 발사믹이 잠긴 상태의 부제 문구 (선택 3에서 결과 화면과 함께)
+- 상세 화면에는 탭을 두지 않는다
+
+### 5.11 버튼과 링크
+
+- 주요 버튼(button-primary): bg-2 면 + 1px muted 선, 56px, 좌우 20px, body 500 ink, 모서리 0. 화면당 하나, 하단 고정
+- 선 버튼(button-line): 투명 + 1px line-2 선. 상세의 구매 버튼. 호버: 선 text, 면 wash-1. 눌림: `scale(.985)`, wash-2
+- 화살표는 이동(← →)과 새 탭(↗)에만. 화살표는 Bricolage 300, 호버 시 3px 오른쪽
+- 텍스트 링크("제품 보기"): label text, 1px line-2 밑줄(글자 아래 9px), 호버 시 밑줄 ink, 최소 높이 44px
+- 기록 이동 링크("기록 고치기", "이 병 기록하기"): body-sm text, 1px line-2 아래 테두리
+- 토스트: 하단 탭 위 12px, 좌우 gutter, bg-2 면 + 1px line-2 선, label text, 2.2초 뒤 사라짐, `role="status"`
+
+### 5.12 입장 폼
+
+- 밑줄 입력: 라벨(label muted) 아래 4px, 입력 52px, input-lg ink, 1px line-2 밑줄. 오류 시 밑줄 warn + 아래 8px 오류 문구(label warn)
+- 번호는 숫자만 받아 `010-0000-0000`으로 자동 하이픈, `inputmode="numeric"`, `autocomplete="tel"`
+- 동의 행: 최소 56px, 위아래 16px, 아래 1px line. 체크 22px 정사각, 1px line-2, 체크 시 ink 면 + bg 색 체크 표시. 보조 문구 caption muted
+- 제출 실패: 첫 오류로 포커스 이동 + 가운데로 스크롤, sr-only 상태 "입력하지 않은 항목이 있어요"
+
+### 5.13 제품 상세 블록
+
+- 순서: 무대 → 제품명(display 400) → 영문명(meta-en 300 muted, `lang="en"`) → 산지(brown, 앞에 24px x 1px line-2 선) → 특징 한 줄(lead ink, 위 32px) → 섹션들 → 구매 버튼(위 32px)
+- 섹션: 위 40px, 1px line 괘선, 안쪽 위 20px, 소제목 body-sm 500 muted(아래 16px). 순서: 생산자와 산지, 핵심 수치, 어울리는 음식, 내 기록
+- 이야기: body 행간 1.8 text, 아래 생산자 이름 label muted
+- 핵심 수치: 정의 목록 2열, 행마다 위아래 16px + 아래 1px line. 라벨 label muted, 값 metric ink, 기준 주석 caption muted(한글 서체). 자료에 없는 수치는 행을 만들지 않는다
+- 어울리는 음식: heading-sm 400 행간 1.7 text. 자료 없음: body muted "오늘 코스와의 페어링은 행사 당일 테이블에서 안내합니다."
+- 내 기록: gold 점 + 선호(input-lg ink), 태그(body-sm, 쉼표 구분), 메모(body text, 왼쪽 1px line-2 + 16px 들여쓰기), 링크 "기록 고치기". 기록 없음: "아직 기록 전이에요" + "이 병 기록하기"
+- 구매: 선 버튼 "바나플레이스에서 구매하기 ↗", 새 탭, `rel="noopener"`, 주소는 content JSON(utm 포함)
+- 이전/다음: 하단 고정 2칸, 64px, 칸 사이 1px line, "← ② 이전" / "다음 ④ →", 끝에서는 "처음 병", "마지막 병" + disabled(dim). `aria-label`에 기호와 제품명
+
+### 5.14 로딩, 빈 상태, 오류, 잠금
+
+- 로딩: 스피너, 스켈레톤, shimmer 금지. 레이아웃은 이미지 width/height로 미리 잡고, 데이터 대기 중에는 저장 상태 자리처럼 5px 점 숨쉬기 + caption muted "불러오는 중" (TODO(확정 필요): 문구). 병 이미지가 늦으면 기호와 바닥 빛만 먼저 보인다
+- 빈 상태: 한 줄 muted 평서문 + 할 수 있는 행동 링크 하나. 예: "아직 기록 전이에요" + "이 병 기록하기", "향미와 메모는 아직 없어요"
+- 오류: 입력 오류는 필드 아래 warn 한 줄. 서버 오류는 토스트 또는 저장 상태로 알리고 입력을 지우지 않는다. 경고 아이콘, 빨간 면 없음
+- 잠금: dim 글자 + 열리는 조건을 부제로 (5.10). 자물쇠 아이콘을 쓰지 않는다
+- 오프라인: 5.9. 입력은 계속 가능해야 한다
+
+## 6. 이미지
+
+- 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`
+- 병: 배경 없는 누끼만. 무대에서 같은 높이(시음 236px, 상세 200px)로 맞추고 `width: auto`. 테두리, 그림자 필터, 반사 효과를 더하지 않는다
+- 장면: 메인 히어로 한 곳에만. 그 밖의 화면에 장면 사진을 배경으로 깔지 않는다
+- 모드별 메인 장면
+  - 다크: `scene-pouring-dark`(860x1120), `object-position: 50% 38%`, `fetchpriority="high"`
+  - 라이트: `scene-vassilakis-table`(1600x1067), `object-position: 46% 62%`, `mix-blend-mode: multiply`로 청회색 벽을 아이보리에 물들인다. 사진 틀 배경은 bg
+  - 로고: 다크 `logo-light`, 라이트 `logo-dark`. 폭 96px 이상(메인 112px), 비율 유지, 재타이핑, 색, 그림자 금지
+  - 구현: 첫 페인트 전에 모드를 알 수 있으므로 현재 모드의 장면만 렌더한다 (시안은 두 장을 모두 받아 라이트에서 약 40KB 추가)
+- 바실라키스 MG200(232x545), EG200(228x549)은 저해상도: 표시 높이 236px을 넘기지 않는다(결과, 취향 카드에서 더 크게 쓰지 않음). TODO(확정 필요): 운영팀 고해상도 누끼
+- 발레리 다크는 임시 누끼: 아래 투명 여백 9.3%를 content JSON의 `sink: 0.093`으로 보정(`clip-path`로 잘라 내리고 같은 비율만큼 아래 여백을 음수로). 어두운 바탕에서 가장자리가 보일 수 있다. TODO(확정 필요): 정식 누끼로 교체 후 `sink` 제거
+- 대체 텍스트: 병은 "{제품명} 병", 장면은 실제 장면 묘사. 로고는 "VANAPLACE"
+- 금지: 스톡, 생성 이미지(포스터 사진 포함), 일러스트, 이모지
+
+## 7. 모션
+
+### 7.1 토큰과 성격
+
+- 성격: 노출. 밝기(`filter: brightness`)와 불투명도만 움직인다. 위치 이동은 6px 이하의 보조 피드백(토스트 6px, 화살표 3px, 눌림 scale)만
+- 이징: `ease-light` cubic-bezier(.33, 0, .2, 1) 빛이 천천히 오름 (기본), `ease-out` cubic-bezier(.19, 1, .22, 1) 점 커짐, 화살표
+- 시간 토큰
+
+| 토큰 | 값 | 쓰는 곳 |
+|---|---|---|
+| t-press | 120ms | 버튼 눌림 scale |
+| t-fast | 180ms | 색, 테두리, 링크 밑줄 등 일반 상태 변화 |
+| t-base | 240ms | 토스트 나타남 |
+| t-theme | 260ms | 모드 크로스페이드 |
+| t-open | 320ms | 향미 영역 열림, 선호 점 불투명도 |
+| t-view | 360ms | 화면 전환(불투명도 0 → 1) |
+| t-light | 460ms | 병 노출, 슬라이드 글 영역, 선호 점 크기(정규화 420→460) |
+| t-lamp | 620ms | 선호 플레어, 상세 병 점등, 바닥 빛 세기(정규화 600→620) |
+| t-enter | 1400ms | 입장 사진 노출 |
+
+- CSS transition과 keyframes만. 모션 라이브러리 없음. 결과 공개, 취향 카드도 CSS로 해결하고, 부족하면 decisions.md에 이유를 적고 1개만 도입
+- 무한 반복은 저장 중 숨쉬기(900ms alternate) 하나뿐
+
+### 7.2 연출 포인트 1: 입장 (b.html 그대로)
+
+- 첫 진입(메인, 해시 없음 또는 `#main`)에만. 화면을 한 번 건드리면(pointerdown, keydown, wheel, touchstart) 즉시 최종 상태, 4초 안전 종료
+- 사진: 방사형 마스크 반경 `--lit` 0% → 140%(가장자리 +34% 부드럽게, `@property`), 밝기 `enter-from` → `enter-mid`(45%) → 원래, scale 1.035 → 1. 1400ms ease-light. 중심 다크 54% 38%, 라이트 46% 58%
+- 출발값: 다크 `brightness(.08)` → `brightness(.7)`, 라이트 `brightness(1.3) saturate(.2)` → `brightness(1.1) saturate(.65)` (종이 위 사진이 현상되듯)
+- 제목 3줄: 350, 470, 590ms 시작(120ms 간격), 각 800ms ease-light, 흐림 3px + brown → 선명
+- 로고, 밝게 버튼, 시작 버튼: 600ms에 500ms 페이드. 날짜, 리드, 입력 영역: 750ms에 600ms 페이드
+- 시작 버튼이 0.6초에 보여 입장을 막지 않는다. `@property` 미지원 브라우저는 마스크 없이 밝기만 바뀌어도 된다
+
+### 7.3 연출 포인트 2: 선호 선택 피드백 (b.html 그대로)
+
+- 병 플레어: t-lamp ease-light, 35% 지점 `flare`(다크 `brightness(1.22)`, 라이트 `brightness(1.08) saturate(1.12)`) 후 원래로. 다시 고르면 다시 재생
+- gold 점: 불투명도 0 → 1(t-open ease-light), scale .3 → 1(t-light ease-out)
+- 바닥 빛 세기가 선호만큼 남는다(1 / .8 / .62, t-lamp ease-light)
+- 향미와 메모 영역: `grid-template-rows` 0fr → 1fr, t-open ease-light (높이 애니메이션 대신)
+
+### 7.4 연출 포인트 3, 4와 그 밖
+
+- 결과 공개(선택 3에서 확정, 방향 지침): 잠금이 풀린 첫 열람 한 번만. 제품별 분포 막대가 왼쪽에서 오른쪽으로 빛이 번지듯 드러난다(`clip-path: inset()` 또는 마스크, t-lamp ease-light, 제품 간 80ms 간격, 전체 1.2초 이내). 숫자는 카운트업 없이 처음부터 최종값. 내 선택은 gold 점 하나. 20초 갱신 때는 연출 없이 값만 t-fast로 바뀐다. TODO(확정 필요)
+- 취향 카드(P2, 선택 4에서 확정, 방향 지침): 카드가 한 번 "현상"된다. 입장과 같은 `enter-from` → 원래, 800ms ease-light. 저장 이미지에는 모션이 없다. TODO(확정 필요)
+- 화면 전환: 불투명도만 t-view ease-light. filter는 고정 바의 기준을 바꾸므로 화면 단위에 쓰지 않는다
+- 상세 병 점등: 80ms 지연 후 t-lamp ease-light, `lamp-from`(다크 `brightness(.15)`, 라이트 `brightness(1.18) saturate(.3)`) + 불투명도 .4 → 원래
+- 모드 전환: `<html>`에 `theme-fade` 클래스를 320ms 동안 붙여 background-color, color, border-color, fill, stroke만 t-theme ease-light로 바꾼다. 이미지는 즉시 교체
+- 스와이프: 트랙 `scroll-snap-type: x mandatory`, 슬라이드 100% 폭 `scroll-snap-align: center`, `scroll-snap-stop: always`, `overscroll-behavior-x: contain`, 스크롤바 숨김. 60% 이상 보이는 슬라이드가 현재(IntersectionObserver). 다른 병으로 바뀌고 세로로 60px 넘게 내려가 있으면 맨 위로 부드럽게 올린다. 레일 탭은 smooth 스크롤
+
+### 7.5 움직임 줄이기
+
+- `prefers-reduced-motion: reduce` 또는 `?static`: 입장 연출을 건너뛰고(클래스를 붙이지 않음) 모든 animation 없음, transition 1ms, smooth 스크롤 대신 즉시 이동, 모드 크로스페이드 없음, 저장 중 숨쉬기 없음(문구만)
+- 최종 상태는 연출이 있을 때와 같아야 한다 (밝기, 점, 열린 영역)
+
+## 8. 접근성
+
+- 대비 하한: 본문과 작은 글자 4.5:1, 입력 경계와 그래픽(gold 점, 밑줄) 3:1. 두 모드의 bg, bg-2, stage 모든 조합에서 2장 표의 수치로 확인. line은 장식 전용이라 정보 전달에 쓰지 않는다
+- 어두운 식당 확인: 휴대폰 밝기 30% 이하에서 dim 글자, line-2 밑줄, 현재가 아닌 병이 구분되는지 실기기로 확인 (확인 요청 목록에 포함)
+- 포커스: `:focus-visible`에 2px ink 링 + offset 3px. 밑줄 입력은 밑줄 강조로 대체. 본문 건너뛰기 링크 제공
+- 입력 글자 16px 이상(iOS 확대 방지). 이름, 번호 19px, 메모 16px
+- 밝게 버튼: `aria-pressed`, 고정 이름 "밝게 보기"
+- 선호: `role="group"` + 기호를 포함한 `aria-label`, 각 칸 `aria-pressed`. 태그: `role="group"` + `aria-labelledby`, `aria-pressed`, 개수 "n/3"을 머리줄에 텍스트로
+- 레일: `<nav aria-label="제품 순서">`, 각 기호 버튼 `aria-label="① 트로피코 4Drops"`, 현재 `aria-current`. 큰 기호는 `aria-hidden`이고 제품명 앞에 sr-only 기호
+- 저장 상태, 토스트: `role="status"`(polite). 그룹명 `aria-live="polite"`
+- 잠긴 탭: `aria-disabled="true"`(포커스는 유지해 이유를 토스트로 알린다)
+- 오류: 입력에 `aria-describedby`로 오류와 안내 연결, 제출 실패 시 첫 오류로 포커스
+
+## 9. 문구
+
+- 짧은 평서형 한글. 사용자 행동과 안내는 해요체, 정책과 사실 안내는 습니다체. 한 화면 안에서 같은 성격의 문장은 같은 어미로
+- 산지, 수치, 맛만. 효능 단정 금지. 자료에 없는 수치, 후기를 만들지 않는다
+- 버튼은 행동 그대로(동사형), 화살표는 이동과 새 탭에만
+- 화면 문구는 모두 `src/content/` JSON. 다듬을 때 `/humanize-korean`
+- b.html 실제 문구 예시
+  - 버튼: "시음 노트 시작하기", "바나플레이스에서 구매하기", "기록 고치기", "이 병 기록하기"
+  - 안내: "한 병에 두세 번 누르면 기록이 끝나요.", "다른 기기에서 내 기록을 다시 불러올 때만 씁니다.", "익명으로 결과에 공유됩니다"
+  - 오류: "이름을 적어 주세요", "번호 11자리를 확인해 주세요", "시작하려면 동의가 필요해요"
+  - 제한, 잠금: "향미는 3개까지 고를 수 있어요", "오일 3종을 모두 기록하면 결과가 열립니다"
+  - 빈 상태: "아직 기록 전이에요", "향미와 메모는 아직 없어요"
+  - 저장: "저장됨", "저장 중", "오프라인, 연결되면 저장"
+  - placeholder: "첫맛, 끝맛, 떠오른 음식"
+- 금지: 느낌표, "~해보세요!", "특별한", "완벽한" 같은 수식어, 이모지, 번역투("~를 통해", "~하는 것이 가능합니다"), 습니다체 안내의 기계적 반복, 섹션마다 붙는 영문 eyebrow
+
+## 10. Do's and Don'ts (금지 패턴)
+
+### Do
+- 한 화면에 한 병, 한 행동. 빛은 현재 병 하나에만
+- 큰 한글 제목과 넓은 여백으로 고급스러움을 만든다
+- 실제 제품명, 실제 병 이미지, 실제 수치로 채운다
+- 새 값이 필요하면 토큰을 먼저 제안하고 이 문서에 추가한 뒤 쓴다
+
+### Don't
+- 병 뒤 방사형 glow 후광, glow 테두리, 네온, 빛나는 그림자 금지. 빛은 바닥 타원뿐
+- gold를 점 외에 쓰지 않는다 (버튼, 텍스트 강조, 테두리, 그라데이션, 진행 막대, 아이콘)
+- 기호 ①②③ A B C에 원형 배지, 채움 칩, 색 구분을 씌우지 않는다
+- 카드 박스, 그림자, 둥근 모서리, 반투명 유리 효과 금지
+- 순흑(#000) 바탕, 청회색 다크, 기본 Tailwind 색, 보라/파랑 그라데이션 금지
+- 사진 위 검정 그라데이션 오버레이 금지 (아래 마스크 페이드만)
+- 스피너, 스켈레톤 shimmer, 숫자 카운트업, 모든 요소에 같은 등장 애니메이션 금지. 연출은 4곳만
+- 영문 대문자 자간 라벨은 화면당 1곳(그룹명). 날짜 줄 대문자는 포스터 표기라 예외
+- 아이콘으로 장식하지 않는다. 쓰는 아이콘은 해(밝게), X(닫기), 체크(동의), 화살표 ← → ↗뿐
+- Pretendard 단독 + Inter, Noto Sans KR 단독 조합 금지. 서체는 3.1의 두 가지만
+- 가운데 정렬 일색 금지. 본문, 제목은 왼쪽 정렬, 가운데는 선호 칸과 무대 병만
+- 다른 브랜드 로고를 붙여도 어색하지 않다면 실패로 본다
