@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-01T11:10:18.916Z",
         "reason": "브랜드 제약 2번: 12/8 포스터 아이보리 #f9f1e8, aman 크림 #f3eee7 (plan.md 1절)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/record/index.html"
+        ],
+        "createdAt": "2026-12-01T23:28:33.536Z",
+        "reason": "DESIGN.md 2.2 확정 라이트 바탕 #f9f1e8 (선택 1, 12/8 포스터 아이보리, decisions 12/1)"
       }
     ]
   }

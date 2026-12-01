@@ -245,6 +245,8 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
 }
 .toast.is-on { opacity: 1; transform: none; }
+/* 메모를 쓰는 동안(키보드) 하단 탭을 감춰 키보드 위 좁은 화면을 입력에 돌린다 */
+.is-typing .tabs { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -406,9 +408,10 @@ track.addEventListener("click", e => {
     touched();
   }
 });
-/* 열린 향미와 메모 칸이 하단 탭에 가리면 그만큼만 올린다 (병은 대부분 위에 남는다) */
+/* 열린 향미와 메모 칸이 하단 탭에 가리면 그만큼만 올린다 (병은 대부분 위에 남는다)
+   기준은 입력 아래 안내 "익명으로 결과에 공유됩니다"까지 (5.8 생략 금지, 탭에 가리지 않게) */
 function reveal(slide) {
-  const b = $(".memo input", slide).getBoundingClientRect().bottom;
+  const b = $(".memo p", slide).getBoundingClientRect().bottom;
   const limit = innerHeight - 64 - 16;
   if (b > limit) scrollBy({ top: b - limit, behavior: calm() ? "auto" : "smooth" });
 }
@@ -420,6 +423,8 @@ track.addEventListener("input", e => {
   clearTimeout(memoTimer); setSave("saving"); memoTimer = setTimeout(() => touched(500), 1000);
 });
 track.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+track.addEventListener("focusin", e => { if (e.target.matches("input")) root.classList.add("is-typing"); });
+track.addEventListener("focusout", e => { if (e.target.matches("input")) root.classList.remove("is-typing"); });
 
 /* ---------- 병 이동 ---------- */
 document.addEventListener("click", e => {
