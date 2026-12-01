@@ -1,11 +1,13 @@
 /* =========================================================
    메인 장면과 입장 연출 (DESIGN.md 5.2, 6장, 7.2)
    - 장면 사진은 아래 62%부터 투명해진다. 검정 오버레이 없음
+   - 사진 틀 바탕은 bg. 다크는 lighten, 라이트는 multiply로 합성한다
    - 입장: <html class="m-enter">일 때 한 번. index.html 인라인 스크립트가 붙이고,
      화면을 건드리거나 사진 연출이 끝나면(최대 4초) 뗀다. 최종 상태는 연출이 없을 때와 같다
    ========================================================= */
 
 .hero-photo {
+  background: var(--bg);
   -webkit-mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
   mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
 }
@@ -18,10 +20,12 @@
   transform-origin: 50% 55%;
 }
 
-/* 라이트: 밝은 연출컷. 청회색 벽을 곱하기 합성으로 아이보리에 물들인다 */
-:root[data-theme="light"] .hero-photo {
-  background: var(--bg);
+/* 다크: 밝게 합성. 사진의 순흑이 올리브 블랙(bg)으로 올라가 페이드 경계에 탁한 띠가 생기지 않는다 */
+:root:not([data-theme="light"]) .hero-photo .photo {
+  mix-blend-mode: lighten;
 }
+
+/* 라이트: 밝은 연출컷. 청회색 벽을 곱하기 합성으로 아이보리에 물들인다 */
 :root[data-theme="light"] .hero-photo .photo {
   object-position: 46% 62%;
   mix-blend-mode: multiply;

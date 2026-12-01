@@ -155,10 +155,13 @@ components:
 
 ### 3.1 서체와 로드
 
-- 한글: IBM Plex Sans KR. 영문, 숫자: Bricolage Grotesque (가변 opsz 12~96, wdth 75~100, wght 200~700)
-- 시안 로드 (Google Fonts, `display=swap`, preconnect 2개):
-  `https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..700&family=IBM+Plex+Sans+KR:wght@200;300;400;500;600&display=swap`
-- 구현: 600은 쓰지 않으므로 IBM Plex Sans KR은 200;300;400;500만 로드. decisions.md(웹폰트)에 따라 구현 단계에서 unicode-range 분할 CDN(Google Fonts 또는 동적 서브셋 CDN)으로 바꿔도 된다. 직접 서브셋 작업은 하지 않는다
+- 한글: IBM Plex Sans KR. 영문, 숫자: Bricolage Grotesque (가변 wdth, wght)
+- 구현 로드 (`index.html`, Google Fonts, `display=swap`, preconnect 2개):
+  `https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wdth,wght@85..90,300..500&family=IBM+Plex+Sans+KR:wght@200;300;400;500&display=swap`
+  - Bricolage: 쓰는 범위만(wdth 85~90, wght 300~500). opsz 축을 빼서 132KB에서 78KB로 줄임 (12~22px에서 모양 차이 거의 없음)
+  - IBM Plex Sans KR: 600은 쓰지 않으므로 200;300;400;500만. Google Fonts가 unicode-range 조각으로 나눠 화면에 쓰인 조각만 받는다. 직접 서브셋 작업은 하지 않는다
+  - 쓰는 굵기나 폭을 늘리면 이 주소의 범위도 함께 늘린다
+- 시안(b.html)은 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 주소를 따른다
 - 대체 스택
   - `--f-ko`: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
   - `--f-en`: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
@@ -366,6 +369,7 @@ components:
 - 모드별 메인 장면
   - 다크: `scene-pouring-dark`(860x1120), `object-position: 50% 38%`, `fetchpriority="high"`
   - 라이트: `scene-vassilakis-table`(1600x1067), `object-position: 46% 62%`, `mix-blend-mode: multiply`로 청회색 벽을 아이보리에 물들인다. 사진 틀 배경은 bg
+  - 합성: 두 모드 모두 사진 틀 배경은 bg. 다크는 `mix-blend-mode: lighten`(사진의 순흑이 bg로 올라가 페이드 경계의 탁한 띠가 생기지 않음), 라이트는 `multiply`
   - 로고: 다크 `logo-light`, 라이트 `logo-dark`. 폭 96px 이상(메인 112px), 비율 유지, 재타이핑, 색, 그림자 금지
   - 구현: 첫 페인트 전에 모드를 알 수 있으므로 현재 모드의 장면만 렌더한다 (시안은 두 장을 모두 받아 라이트에서 약 40KB 추가)
 - 바실라키스 MG200(232x545), EG200(228x549)은 저해상도: 표시 높이 236px을 넘기지 않는다(결과, 취향 카드에서 더 크게 쓰지 않음). TODO(확정 필요): 운영팀 고해상도 누끼
