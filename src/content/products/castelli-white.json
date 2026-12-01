@@ -28,7 +28,12 @@
     }
   ],
   "suggestedPairing": "생선과 해산물, 샐러드와 채소, 반숙란 마무리, 과일 디저트",
-  "image": "images/bottles/castelli-white.webp",
+  "image": {
+    "src": "images/bottles/castelli-white.webp",
+    "width": 142,
+    "height": 472,
+    "alt": "카스텔리 이오티 화이트 병"
+  },
   "shop": {
     "idx": 27,
     "label": null,

@@ -31,6 +31,21 @@ const CONTRACT = {
   writeLockAt: '2026-12-15T23:59:59+09:00',
 }
 
+/** public/images/bottles/*.webp 원본 바이트 (경로 → 바이트). Vite가 data URI로 넣어 준다 */
+const BOTTLE_FILES: Record<string, Uint8Array> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('/public/images/bottles/*.webp', { eager: true, query: '?inline', import: 'default' }),
+  ).map(([path, dataUri]) => [path, Uint8Array.from(atob(dataUri.split(',')[1] ?? ''), (c) => c.charCodeAt(0))]),
+)
+
+/** WebP 헤더에서 가로, 세로 (VP8X 확장 형식. 알파가 있는 WebP는 이 형식) */
+function readWebpSize(b: Uint8Array): { width: number; height: number } | undefined {
+  const tag = String.fromCharCode(...b.slice(12, 16))
+  if (tag !== 'VP8X') return undefined
+  const u24 = (i: number) => (b[i] ?? 0) | ((b[i + 1] ?? 0) << 8) | ((b[i + 2] ?? 0) << 16)
+  return { width: u24(24) + 1, height: u24(27) + 1 }
+}
+
 describe('12/8 PICB 회차', () => {
   it('제품 6종의 ID, 묶음, 기호, 순서가 계약과 일치한다', () => {
     const products = getProducts(CONTRACT.eventId)
@@ -65,6 +80,21 @@ describe('모든 회차', () => {
     // 묶음 구성과 제품의 group이 어긋나지 않는다
     for (const g of event?.groups ?? []) {
       for (const id of g.productIds) expect(getProduct(eventId, id)?.group).toBe(g.group)
+    }
+  })
+
+  it.each(listEventIds())('%s: 병 이미지가 public/images/bottles에 있고 크기, 대체 텍스트 규칙을 지킨다', (eventId) => {
+    for (const p of getProducts(eventId) ?? []) {
+      expect(p.image.src).toBe(`images/bottles/${p.id}.webp`)
+      const bytes = BOTTLE_FILES[`/public/${p.image.src}`]
+      expect(bytes, `${p.image.src} 파일 없음`).toBeDefined()
+      if (!bytes) continue
+      // DESIGN.md 6: 장당 200KB 이하
+      expect(bytes.length).toBeLessThanOrEqual(200 * 1024)
+      expect(p.image.alt).toBe(`${p.nameKo} 병`)
+      // 6병 같은 높이로 맞춘 원본 (표시 높이 최대 236px의 2배). JSON의 width, height가 실제 파일과 같다
+      expect(p.image.height).toBe(472)
+      expect(readWebpSize(bytes)).toEqual({ width: p.image.width, height: p.image.height })
     }
   })
 

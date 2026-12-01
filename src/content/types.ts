@@ -63,8 +63,11 @@ export interface Product {
   metrics: ProductMetric[]
   /** 소개서 기준 일반 추천 페어링. 회차별 코스 페어링은 TastingEvent.pairing */
   suggestedPairing: string | null
-  /** public/ 기준 상대 경로. 화면에서는 assetUrl()로 base를 붙인다 */
-  image: string
+  /**
+   * 병 누끼 (public/images/bottles/<제품 ID>.webp). 알파 경계에 꼭 맞게 잘라 여백이 없으므로
+   * 고정 높이 + width: auto로 그리면 6병의 위아래 끝이 맞는다. alt는 "{제품명} 병"
+   */
+  image: ImageAsset
   shop: ProductShop
   meta: ContentMeta
 }

@@ -27,7 +27,12 @@
     }
   ],
   "suggestedPairing": "스테이크나 로스트 위 마지막 한 방울, 버섯 리소토, 파르미지아노 레지아노, 바닐라 젤라토",
-  "image": "images/bottles/valeri-dark.webp",
+  "image": {
+    "src": "images/bottles/valeri-dark.webp",
+    "width": 151,
+    "height": 472,
+    "alt": "발레리 다크 병"
+  },
   "shop": {
     "idx": 33,
     "label": null,

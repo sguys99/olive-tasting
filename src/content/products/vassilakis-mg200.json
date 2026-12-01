@@ -29,7 +29,12 @@
     }
   ],
   "suggestedPairing": "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜",
-  "image": "images/bottles/vassilakis-mg200.webp",
+  "image": {
+    "src": "images/bottles/vassilakis-mg200.webp",
+    "width": 187,
+    "height": 472,
+    "alt": "바실라키스 MG200 병"
+  },
   "shop": {
     "idx": 4,
     "label": null,

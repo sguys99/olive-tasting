@@ -29,7 +29,12 @@
     }
   ],
   "suggestedPairing": "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림",
-  "image": "images/bottles/castelli-dark.webp",
+  "image": {
+    "src": "images/bottles/castelli-dark.webp",
+    "width": 142,
+    "height": 472,
+    "alt": "카스텔리 이오티 다크 병"
+  },
   "shop": {
     "idx": 26,
     "label": null,

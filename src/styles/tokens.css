@@ -39,10 +39,10 @@
   /* 입장 사진의 빛 중심 (7.2) */
   --enter-focus: 54% 38%;
 
-  /* 서체 (3.1) */
-  --f-ko: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
-  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
-  --f-mark: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 서체 (3.1). 웹폰트 바로 뒤의 Fallback 이름은 fonts.css의 크기 보정 대체 서체 */
+  --f-ko: "IBM Plex Sans KR", "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Bricolage Fallback Arial", "Bricolage Fallback Roboto", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "IBM Plex Sans KR", "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* Bricolage 폭 축: 숫자, 카운터, 위치는 85, 그 밖의 영문은 90 */
   --wdth-num: 85;
   --wdth-en: 90;

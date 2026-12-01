@@ -28,7 +28,12 @@
     }
   ],
   "suggestedPairing": null,
-  "image": "images/bottles/trofico-4drops.webp",
+  "image": {
+    "src": "images/bottles/trofico-4drops.webp",
+    "width": 178,
+    "height": 472,
+    "alt": "트로피코 4Drops 병"
+  },
   "shop": {
     "idx": 1,
     "label": "500ml",

@@ -29,7 +29,12 @@
     }
   ],
   "suggestedPairing": "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리",
-  "image": "images/bottles/vassilakis-eg200.webp",
+  "image": {
+    "src": "images/bottles/vassilakis-eg200.webp",
+    "width": 184,
+    "height": 472,
+    "alt": "바실라키스 EG200 병"
+  },
   "shop": {
     "idx": 3,
     "label": null,

@@ -162,10 +162,11 @@ components:
   - IBM Plex Sans KR: 600은 쓰지 않으므로 200;300;400;500만. Google Fonts가 unicode-range 조각으로 나눠 화면에 쓰인 조각만 받는다. 직접 서브셋 작업은 하지 않는다
   - 쓰는 굵기나 폭을 늘리면 이 주소의 범위도 함께 늘린다
 - 시안(b.html)은 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 주소를 따른다
-- 대체 스택
-  - `--f-ko`: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
-  - `--f-en`: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
-  - `--f-mark`: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif
+- 대체 스택 (`KR-FB` = "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto")
+  - `--f-ko`: "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif
+  - `--f-en`: "Bricolage Grotesque", "Bricolage Fallback Arial", "Bricolage Fallback Roboto", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif
+  - `--f-mark`: "IBM Plex Sans KR", KR-FB, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif
+- 글자 밀림 방지: `* Fallback *`은 시스템 서체(local)에 웹폰트 지표를 입힌 이름이다(`src/styles/fonts.css`). size-adjust는 평균 폭 비, ascent, descent, line-gap override는 웹폰트 지표 / size-adjust. Apple SD Gothic Neo, Malgun Gothic은 폭 자료가 없어 세로 지표만 맞춘다
 - Bricolage의 폭: 숫자, 카운터, 위치 표시는 `wdth 85`, 그 외 영문(날짜 줄, 그룹 라벨, 영문 제품명, 수치)은 `wdth 90`. 정규화: b.html의 88, 92를 90으로
 
 ### 3.2 크기 단계 (본문 16px = 1rem)
@@ -372,6 +373,8 @@ components:
 
 - 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`
 - 병: 배경 없는 누끼만. 무대에서 같은 높이(시음 236px, 상세 200px)로 맞추고 `width: auto`. 테두리, 그림자 필터, 반사 효과를 더하지 않는다
+  - 파일: `public/images/bottles/<제품 ID>.webp`, 알파 경계에 꼭 맞게 잘라 위아래 여백 0, 높이 472px(236px의 2배), 폭은 병마다 다름(142~187px). 경로, `width`, `height`, `alt`는 제품 JSON의 `image`
+  - 여백이 없으므로 위치 보정 없이 아래 정렬만 하면 6병의 위아래 끝이 맞는다
 - 장면: 메인 히어로 한 곳에만. 그 밖의 화면에 장면 사진을 배경으로 깔지 않는다
 - 모드별 메인 장면
   - 다크: `scene-pouring-dark`(860x1120), `object-position: 50% 38%`, `fetchpriority="high"`
