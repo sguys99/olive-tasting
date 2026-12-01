@@ -11,8 +11,8 @@
     overflow-x: clip;
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 100px;
-    scroll-padding-bottom: 132px;
+    scroll-padding-top: var(--scroll-pad-t);
+    scroll-padding-bottom: var(--scroll-pad-b);
   }
 
   body {

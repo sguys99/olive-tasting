@@ -1,5 +1,5 @@
 /* =========================================================
-   디자인 토큰: 루트 DESIGN.md frontmatter와 2, 3, 4, 7장을 1:1로 옮긴다
+   디자인 토큰: 루트 DESIGN.md frontmatter와 2, 3, 4, 5, 7장을 1:1로 옮긴다
    - 원본 값은 CSS 변수(--bg 등)에 두고, Tailwind 테마(@theme inline)는 그 변수를 가리킨다
    - 다크가 기본. 라이트는 <html data-theme="light">에서 같은 변수를 덮어쓴다 (OS 설정 미사용)
    - 값을 바꾸거나 더할 때는 DESIGN.md를 먼저 고친다
@@ -59,6 +59,17 @@
   /* 고정 바가 없는 화면의 맨 아래 여백 */
   --page-bottom: calc(32px + var(--safe-b));
 
+  /* 시음 순서 상단 바 1행(위 4px 포함), 2행 (4.3). 상세 이전/다음 바 */
+  --bar-row-1: 44px;
+  --bar-row-2: 52px;
+  --pager-h: 64px;
+  /* 고정 바 아래 본문 여백, 시음 트랙 아래 여백 (4.3) */
+  --body-bottom: calc(120px + var(--safe-b));
+  --track-bottom: calc(var(--tab-h) + 32px + var(--safe-b));
+  /* 포커스 이동 시 입력이 고정 바에 가리지 않게 (4.3) */
+  --scroll-pad-t: 100px;
+  --scroll-pad-b: 132px;
+
   /* 컴포넌트 상수 (5.2, 5.3, 6장) */
   --hero-h: 440px;
   --hero-fade-start: 62%;
@@ -67,8 +78,58 @@
   --when-rule-w: 28px;
   --icon-sun: 15px;
   --icon-stroke: 1.1;
+  /* 상세 닫기 X (5.2) */
+  --icon-x: 16px;
+  --icon-x-stroke: 1.2;
   --touch: 44px;
   --touch-lg: 56px;
+
+  /* 컴포넌트 상수 (3.4, 5.4~5.13): 간격 척도가 아닌 요소 고유 치수 */
+  --rail-sep-h: 18px; /* 레일의 오일, 발사믹 사이 세로선 */
+  --rail-btn-w: 40px;
+  --rail-btn-h: 48px;
+  --rail-mark-w: 12px; /* 기록됨 밑선 */
+  --rail-mark-y: 8px; /* 밑선 위치: 버튼 아래에서 */
+  --dot: 6px; /* 선호 점 */
+  --dot-sm: 5px; /* 저장 상태, 불러오는 중 점 */
+  --dot-from: 0.3; /* 비선택 점의 scale (5.6) */
+  --input-h: 52px; /* 밑줄 입력: 이름, 번호, 메모 */
+  --check: 22px; /* 동의 체크 상자 */
+  --tab-line-w: 28px; /* 현재 탭 위 선 */
+  --origin-rule-w: 24px; /* 상세 산지 앞 선 */
+  --metric-label-w: 92px; /* 핵심 수치 라벨 열 */
+  --toast-bottom: calc(var(--tab-h) + 12px + var(--safe-b)); /* 하단 탭 위 12px */
+
+  /* 제품 무대 (5.5): 시음 순서 / 상세 */
+  --stage-h: 288px;
+  --stage-h-detail: 272px;
+  --bottle-h: 236px;
+  --bottle-h-detail: 200px;
+  --stage-mark-top-detail: 4px; /* 라이트는 16px */
+  --text-off-o: 0.35; /* 현재가 아닌 병 아래 글 영역 */
+  /* The Floor Light Rule: 바닥 타원과 병 접지 */
+  --floor-w: 300px;
+  --floor-h: 52px;
+  --floor-y: 6px;
+  --floor-pool: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent);
+  --contact-w: 120px;
+  --contact-h: 12px;
+  --contact-y: 20px;
+  --contact-pool: radial-gradient(closest-side, var(--shade), transparent);
+  /* 타원 세기 = 선호 세기 (현재 병만. 아닌 병은 0) */
+  --floor-o-3: 1; /* 매우 좋음 */
+  --floor-o-2: 0.8; /* 좋음 */
+  --floor-o-1: 0.62; /* 보통 */
+  --floor-o-0: 0.5; /* 미기록 */
+
+  /* 움직임 보조값 (5.6, 5.7, 5.11, 7.1, 7.4) */
+  --press-scale: 0.985; /* 버튼 눌림 */
+  --press-scale-tag: 0.98; /* 향미 태그 눌림 */
+  --nudge-x: 3px; /* 화살표 hover */
+  --toast-rise: 6px; /* 토스트 나타남 이동 최대값 */
+  --lamp-delay: 80ms; /* 상세 병 점등 지연 */
+  --t-breathe: 900ms; /* 저장 중 숨쉬기 (유일한 무한 반복) */
+  --toast-hold: 2200ms; /* 토스트 표시 시간 */
 
   /* 모션 시간 (7.1). 이징은 아래 @theme static */
   --t-press: 120ms;
@@ -112,6 +173,7 @@
   --bottle-off: saturate(0.45) contrast(0.85);
   --bottle-off-o: 0.42;
   --enter-focus: 46% 58%;
+  --stage-mark-top-detail: 16px;
 }
 
 /* Tailwind 테마. 기본 팔레트, 그림자, 반경, 간격 배수를 지워 토큰 밖의 값을 쓸 수 없게 한다 */
@@ -188,10 +250,53 @@
   --spacing-tab-h: var(--tab-h);
   --spacing-touch: var(--touch);
   --spacing-touch-lg: var(--touch-lg);
+  --spacing-bar-1: var(--bar-row-1);
+  --spacing-bar-2: var(--bar-row-2);
+  --spacing-pager-h: var(--pager-h);
+  --spacing-body-bottom: var(--body-bottom);
+  --spacing-track-bottom: var(--track-bottom);
+  --spacing-toast-bottom: var(--toast-bottom);
+
+  /* 컴포넌트 상수 (5장): h-input, size-check, w-tab-line 등 */
+  --spacing-input: var(--input-h);
+  --spacing-check: var(--check);
+  --spacing-dot: var(--dot);
+  --spacing-dot-sm: var(--dot-sm);
+  --spacing-rail-w: var(--rail-btn-w);
+  --spacing-rail-h: var(--rail-btn-h);
+  --spacing-rail-mark: var(--rail-mark-w);
+  --spacing-rail-sep: var(--rail-sep-h);
+  --spacing-tab-line: var(--tab-line-w);
+  --spacing-when-rule: var(--when-rule-w);
+  --spacing-origin-rule: var(--origin-rule-w);
+  --spacing-icon-sun: var(--icon-sun);
+  --spacing-icon-x: var(--icon-x);
+  --spacing-stage: var(--stage-h);
+  --spacing-stage-detail: var(--stage-h-detail);
+  --spacing-bottle: var(--bottle-h);
+  --spacing-bottle-detail: var(--bottle-h-detail);
+  --spacing-floor-w: var(--floor-w);
+  --spacing-floor-h: var(--floor-h);
+  --spacing-contact-w: var(--contact-w);
+  --spacing-contact-h: var(--contact-h);
 
   /* 폭 (4.2) */
   --container-page: var(--page-w);
   --container-lede: 30ch;
+
+  /* 그리드 (4.2): 상세 수치 2열 */
+  --grid-template-columns-metric: var(--metric-label-w) 1fr;
+
+  /* Tailwind transition 기본값: 일반 상태 변화는 t-fast, ease-light (7.1) */
+  --default-transition-duration: var(--t-fast);
+  --default-transition-timing-function: var(--ease-light);
+}
+
+/* 행간, 자간 예외 (3.2): 이야기 단락 1.8, 페어링 본문 1.7, 버튼 -.005em */
+@theme {
+  --leading-story: 1.8;
+  --leading-pairing: 1.7;
+  --tracking-button: -0.005em;
 }
 
 /* 이징 (7.1). 시간은 :root의 --t-*를 duration-(--t-fast) 형태로 쓴다 */
@@ -272,7 +377,7 @@
   --text-label-en--letter-spacing: 0.18em;
   --text-label-en--font-weight: 500;
 
-  /* 기호 (3.4): A B C 크기. 원문자는 .mark-circled로 1.25배 */
+  /* 기호 (3.4): A B C 크기. 원문자는 아래 -circled 단계 */
   --text-mark-md: 1.25rem;
   --text-mark-md--line-height: 1;
   --text-mark-md--letter-spacing: 0em;
@@ -282,6 +387,17 @@
   --text-mark-sm--line-height: 1;
   --text-mark-sm--letter-spacing: 0em;
   --text-mark-sm--font-weight: 400;
+
+  /* Circled Digit Correction (3.4): ①②③은 같은 자리의 A B C보다 크게. md 25px, sm 22px */
+  --text-mark-md-circled: 1.5625rem;
+  --text-mark-md-circled--line-height: 1;
+  --text-mark-md-circled--letter-spacing: 0em;
+  --text-mark-md-circled--font-weight: 400;
+
+  --text-mark-sm-circled: 1.375rem;
+  --text-mark-sm-circled--line-height: 1;
+  --text-mark-sm-circled--letter-spacing: 0em;
+  --text-mark-sm-circled--font-weight: 400;
 }
 
 /* Bricolage 폭 축 */
