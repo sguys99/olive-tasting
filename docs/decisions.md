@@ -30,3 +30,4 @@
 | 2026-12-01 | 자간 넓은 영문 대문자 라벨은 브랜드 요소가 필요한 한두 곳만 허용, 섹션 eyebrow 반복 금지. hallmark 검수에서는 예외로 기록 | vanaplace.com 브랜드 요소와 hallmark, frontend-design의 AI 패턴 금지 규칙 사이 절충 |
 | 2026-12-01 | humanize-korean을 원본 v2.4.8로 갱신하고 실행 에이전트 3종을 .claude/agents/humanize/에 설치 | 기존 v2.3.2는 에이전트가 없어 실행 실패 |
 | 2026-12-01 | design-taste-frontend 검수 브라우저는 Playwright Chromium을 CHROME_PATH(.claude/settings.local.json env)로 지정 | WSL에 시스템 Chrome 없음. 기기별 경로라 커밋하지 않음 |
+| 2026-12-01 | 방향 3안의 휴대폰 확인은 claude.ai 비공개 아티팩트로 제공 (Pages 배포 전) | 사용자 선택. 저장소와 Pages 설정 변경 없음, WSL dev 서버는 같은 Wi-Fi 접속이 막힘 |
