@@ -3,7 +3,8 @@
  *
  * - 컨테이너 바인딩 스크립트 전제: 기록용 스프레드시트의 확장 프로그램 > Apps Script에 붙여넣는다
  * - 시트 ID를 코드에 넣지 않는다 (SpreadsheetApp.getActiveSpreadsheet() 사용)
- * - 처음 한 번 setup()을 실행해 시트 3종과 헤더를 만든다
+ * - 처음 한 번 setup()을 실행해 시트 3종, 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
+ * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
  * - 런타임: V8
  *
@@ -16,7 +17,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-01.1',
+  VERSION: '2026-12-01.2',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -53,7 +54,10 @@ const CONFIG = {
   },
 
   LOCK_WAIT_MS: 10000, // 쓰기 잠금 획득 대기 시간
+  ADMIN_LOCK_WAIT_MS: 30000, // 운영 함수(deleteTestData)의 잠금 대기 시간
   RESULTS_CACHE_SECONDS: 5, // results 집계 캐시 (쓰기 시 즉시 무효화)
+  IDS_CACHE_SECONDS: 300, // 토큰 확인용 참석자 id 목록 캐시 (신규 입장 시 갱신)
+  PREFORMAT_ROWS: 2000, // setup에서 서식과 체크박스를 미리 적용해 두는 시트 행 수 (1행 헤더 포함)
   TIME_ZONE: 'Asia/Seoul', // 시트 표시용 시간대 (setup에서 적용)
   DATE_FORMAT: 'yyyy-mm-dd hh:mm:ss'
 };
@@ -92,21 +96,36 @@ const COLUMN_FORMATS = {
   }
 };
 
+/** 시트별 열 위치 (0부터). 헤더 순서는 계약으로 고정 */
+const COL = Object.keys(HEADERS).reduce(function (acc, name) {
+  acc[name] = {};
+  HEADERS[name].forEach(function (h, i) {
+    acc[name][h] = i;
+  });
+  return acc;
+}, {});
+
 const TAG_SEPARATOR = ', ';
 const CLICK_TYPES = ['shop', 'share'];
+const TEST_NAME_MARK = '테스트'; // deleteTestData 대상: 이름에 이 문자열이 들어간 참석자
+const CACHE_VALUE_MAX = 90000; // CacheService 값 한도(100KB) 아래로 유지
+const ROW_GROWTH = 100; // 미리 확보한 행을 다 쓴 경우 한 번에 늘리는 행 수
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* =========================================================
- * 초기 설정
+ * 초기 설정과 운영 함수 (편집기에서 수동 실행)
  * ======================================================= */
 
 /**
- * 시트 3종을 만들고 헤더를 기록한다. 여러 번 실행해도 안전하다
+ * 시트 3종을 만들고 헤더, 열 서식, 체크박스를 적용한다. 여러 번 실행해도 안전하다
  * - 이미 있는 데이터는 지우지 않는다
  * - 헤더가 계약과 다르고 데이터가 있으면 멈추고 알린다
+ * - 서식(텍스트 '@', 일시)과 ratings.hidden 체크박스는 여기서 PREFORMAT_ROWS행까지 미리 적용한다
+ *   쓰기 경로는 값만 쓰므로, 이 버전으로 코드를 바꾼 뒤에는 setup을 한 번 다시 실행해야 한다
  */
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  resetSheetCache_();
+  const ss = spreadsheet_();
   ss.setSpreadsheetTimeZone(CONFIG.TIME_ZONE);
 
   Object.keys(HEADERS).forEach(function (name) {
@@ -131,21 +150,10 @@ function setup() {
     headerRange.setFontWeight('bold');
     sheet.setFrozenRows(1);
 
-    // 열 서식 (2행부터 시트 끝까지)
+    // 행 수를 확보하고 2행부터 시트 끝까지 서식과 체크박스를 적용 (기존 행 포함, 값은 건드리지 않음)
     const maxRows = sheet.getMaxRows();
-    if (maxRows > 1) {
-      const formats = COLUMN_FORMATS[name];
-      Object.keys(formats).forEach(function (key) {
-        const col = headers.indexOf(key) + 1;
-        sheet.getRange(2, col, maxRows - 1, 1).setNumberFormat(formats[key]);
-      });
-    }
-
-    // ratings.hidden: 데이터가 있는 행에 체크박스 적용 (빈 행에는 값을 쓰지 않아 마지막 행 계산이 흐트러지지 않음)
-    if (name === 'ratings' && sheet.getLastRow() > 1) {
-      const hiddenCol = headers.indexOf('hidden') + 1;
-      sheet.getRange(2, hiddenCol, sheet.getLastRow() - 1, 1).setDataValidation(checkboxRule_());
-    }
+    if (maxRows < CONFIG.PREFORMAT_ROWS) sheet.insertRowsAfter(maxRows, CONFIG.PREFORMAT_ROWS - maxRows);
+    applyRowFormats_(sheet, name, 2, sheet.getMaxRows() - 1);
   });
 
   // 새 스프레드시트의 기본 빈 시트(시트1, Sheet1) 정리
@@ -156,8 +164,42 @@ function setup() {
     }
   });
 
-  invalidateAllResults_();
+  invalidateAllCaches_();
   Logger.log('setup 완료: participants, ratings, clicks 시트 준비됨 (버전 ' + CONFIG.VERSION + ')');
+}
+
+/**
+ * 이름에 "테스트"가 들어간 참석자와 그 참석자의 ratings, clicks 행을 지운다
+ * - 편집기에서 수동 실행 전용 (doPost로 노출하지 않음)
+ * - 로그에는 삭제 건수만 남긴다 (이름, 전화번호는 남기지 않음)
+ */
+function deleteTestData() {
+  resetSheetCache_();
+  const counts = withLock_(function () {
+    const pTable = readColumns_('participants', 'name');
+    const c = COL.participants;
+    const ids = {};
+    const pRows = [];
+    pTable.rows.forEach(function (r, i) {
+      if (unescapeCell_(r[c.name]).normalize('NFC').indexOf(TEST_NAME_MARK) < 0) return;
+      pRows.push(i + 2);
+      const id = String(r[c.id]).trim();
+      if (id) ids[id] = true;
+    });
+
+    const rTable = readColumns_('ratings', 'participant_id');
+    const rRows = rowsWithParticipant_(rTable.rows, COL.ratings.participant_id, ids);
+    const cTable = readColumns_('clicks', 'participant_id');
+    const cRows = rowsWithParticipant_(cTable.rows, COL.clicks.participant_id, ids);
+
+    deleteRowNumbers_(pTable.sheet, 'participants', pRows);
+    deleteRowNumbers_(rTable.sheet, 'ratings', rRows);
+    deleteRowNumbers_(cTable.sheet, 'clicks', cRows);
+    return { participants: pRows.length, ratings: rRows.length, clicks: cRows.length };
+  }, CONFIG.ADMIN_LOCK_WAIT_MS);
+
+  invalidateAllCaches_();
+  Logger.log('deleteTestData 완료: participants ' + counts.participants + '행, ratings ' + counts.ratings + '행, clicks ' + counts.clicks + '행 삭제');
 }
 
 /* =========================================================
@@ -172,6 +214,7 @@ function doGet() {
 /** 본문: text/plain JSON 문자열 */
 function doPost(e) {
   let action = 'unknown';
+  resetSheetCache_();
   try {
     const raw = e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
     if (!raw || raw.length > CONFIG.LIMITS.BODY_MAX) fail_('invalid_input');
@@ -211,6 +254,7 @@ const HANDLERS = {
 
 /* =========================================================
  * 동작
+ * 원칙: 입력 검증과 토큰 확인은 잠금 밖에서, 잠금 안에서는 중복 판정에 필요한 열만 다시 읽고 값만 쓴다
  * ======================================================= */
 
 /**
@@ -225,20 +269,20 @@ function handleJoin_(req, eventId, event) {
   if (typeof req.consentSms !== 'boolean') fail_('invalid_input');
 
   // 잠금 없이 먼저 찾아본다 (복원은 쓰기가 없음)
-  let found = findParticipantByIdentity_(readTable_('participants'), eventId, name, phone);
+  const found = findParticipantByIdentity_(readColumns_('participants', 'consent_sms').rows, eventId, name, phone);
   if (found) return restoreResponse_(found, eventId, event);
 
   if (isWriteLocked_(event)) fail_('write_locked');
 
-  return withLock_(function () {
+  const id = Utilities.getUuid();
+  const outcome = withLock_(function () {
     // 연속 탭으로 같은 사람이 두 번 들어오는 경우를 막기 위해 잠금 안에서 다시 확인
-    const table = readTable_('participants');
-    found = findParticipantByIdentity_(table, eventId, name, phone);
-    if (found) return restoreResponse_(found, eventId, event);
+    const table = readColumns_('participants', 'consent_sms');
+    const again = findParticipantByIdentity_(table.rows, eventId, name, phone);
+    if (again) return { found: again };
 
-    const id = Utilities.getUuid();
     const now = new Date();
-    appendObject_(table, 'participants', {
+    writeNewRow_(table.sheet, 'participants', table.lastRow + 1, {
       id: id,
       event_id: eventId,
       name: escapeCell_(name),
@@ -247,9 +291,14 @@ function handleJoin_(req, eventId, event) {
       consent_sms: req.consentSms,
       created_at: now
     });
-    invalidateResults_(eventId);
-    return { ok: true, token: id, consentSms: req.consentSms, restored: false, ratings: [] };
+    return { ids: participantIdsOf_(table.rows, eventId).concat(id) };
   });
+
+  // 복원 응답 조립(ratings 읽기)과 캐시 갱신은 잠금을 푼 뒤에 한다
+  if (outcome.found) return restoreResponse_(outcome.found, eventId, event);
+  invalidateResults_(eventId);
+  putParticipantIds_(eventId, outcome.ids);
+  return { ok: true, token: id, consentSms: req.consentSms, restored: false, ratings: [] };
 }
 
 /** saveRating: 참석자 x 제품당 1행 upsert. hidden은 기존 값 유지(신규 false) */
@@ -260,16 +309,17 @@ function handleSaveRating_(req, eventId, event) {
   if (rating !== 1 && rating !== 2 && rating !== 3) fail_('invalid_input');
   const tags = cleanTags_(req.tags, product.group);
   const memo = cleanMemo_(req.memo);
+  const tagText = tags.join(TAG_SEPARATOR);
+  const memoText = escapeCell_(memo);
 
   if (isWriteLocked_(event)) fail_('write_locked');
-  requireParticipant_(readTable_('participants'), token, eventId);
+  requireParticipantId_(token, eventId);
 
-  return withLock_(function () {
-    const table = readTable_('ratings');
-    const c = table.col;
+  const updatedAt = withLock_(function () {
+    // 같은 참석자 x 제품의 중복 행을 막기 위해 ratings는 잠금 안에서 읽는다
+    const table = readColumns_('ratings', 'updated_at');
+    const c = COL.ratings;
     const now = new Date();
-    const tagText = tags.join(TAG_SEPARATOR);
-    const memoText = escapeCell_(memo);
 
     let rowIndex = -1;
     for (let i = 0; i < table.rows.length; i++) {
@@ -281,14 +331,11 @@ function handleSaveRating_(req, eventId, event) {
     }
 
     if (rowIndex >= 0) {
-      const rowNumber = rowIndex + 2;
-      const sheet = table.sheet;
-      sheet.getRange(rowNumber, c.rating + 1).setValue(rating);
-      sheet.getRange(rowNumber, c.tags + 1).setValue(tagText);
-      sheet.getRange(rowNumber, c.memo + 1).setValue(memoText);
-      sheet.getRange(rowNumber, c.updated_at + 1).setValue(now);
+      // rating부터 updated_at까지 연속 열을 한 번에 쓴다. hidden은 방금 읽은 값을 그대로 다시 쓴다
+      const hidden = table.rows[rowIndex][c.hidden];
+      table.sheet.getRange(rowIndex + 2, c.rating + 1, 1, c.updated_at - c.rating + 1).setValues([[rating, tagText, memoText, hidden, now]]);
     } else {
-      const rowNumber = appendObject_(table, 'ratings', {
+      writeNewRow_(table.sheet, 'ratings', table.lastRow + 1, {
         participant_id: token,
         event_id: eventId,
         product_id: product.id,
@@ -298,12 +345,12 @@ function handleSaveRating_(req, eventId, event) {
         hidden: false,
         updated_at: now
       });
-      table.sheet.getRange(rowNumber, c.hidden + 1).setDataValidation(checkboxRule_());
     }
-
-    invalidateResults_(eventId);
-    return { ok: true, updatedAt: now.toISOString() };
+    return now;
   });
+
+  invalidateResults_(eventId);
+  return { ok: true, updatedAt: updatedAt.toISOString() };
 }
 
 /** results: 열람 가능한 묶음의 집계와 익명 메모 */
@@ -312,7 +359,9 @@ function handleResults_(req, eventId, event) {
 
   let snapshot = getSnapshot_(eventId, event, true);
   if (!snapshot.ids[token]) {
-    // 방금 입장한 참석자가 캐시에 없을 수 있으므로 한 번은 새로 읽어 확인
+    // 캐시된 스냅숏에 없으면: 방금 입장한 참석자일 수 있다
+    // 참석자 id만 가볍게 확인하고, 참석자일 때만 전체를 다시 계산한다 (잘못된 토큰에 전체 재계산을 하지 않음)
+    if (!snapshot.fromCache || !isParticipant_(token, eventId)) fail_('invalid_token');
     snapshot = getSnapshot_(eventId, event, false);
     if (!snapshot.ids[token]) fail_('invalid_token');
   }
@@ -359,9 +408,11 @@ function handleUpdateProfile_(req, eventId, event) {
   if (isWriteLocked_(event)) fail_('write_locked');
 
   return withLock_(function () {
-    const table = readTable_('participants');
-    const rowIndex = requireParticipant_(table, token, eventId);
-    table.sheet.getRange(rowIndex + 2, table.col.consent_sms + 1).setValue(req.consentSms);
+    // 행 번호가 필요하므로 잠금 안에서 id, event_id 두 열만 읽는다
+    const table = readColumns_('participants', 'event_id');
+    const rowIndex = findParticipantRow_(table.rows, token, eventId);
+    if (rowIndex < 0) fail_('invalid_token');
+    table.sheet.getRange(rowIndex + 2, COL.participants.consent_sms + 1).setValue(req.consentSms);
     return { ok: true };
   });
 }
@@ -371,11 +422,11 @@ function handleLogClick_(req, eventId, event) {
   const token = cleanToken_(req.token);
   const product = findProduct_(event, req.productId);
   if (CLICK_TYPES.indexOf(req.type) < 0) fail_('invalid_input');
-  requireParticipant_(readTable_('participants'), token, eventId);
+  requireParticipantId_(token, eventId);
 
   return withLock_(function () {
-    const table = readTable_('clicks');
-    appendObject_(table, 'clicks', {
+    const sheet = getSheet_('clicks');
+    writeNewRow_(sheet, 'clicks', Math.max(1, sheet.getLastRow()) + 1, {
       participant_id: token,
       event_id: eventId,
       product_id: product.id,
@@ -394,6 +445,7 @@ function handleLogClick_(req, eventId, event) {
  * 회차 집계 스냅숏. 쓰기(join 신규, saveRating) 때 즉시 무효화하고, 그 외에는 짧게 캐시한다
  * - 운영팀의 hidden 변경은 캐시 시간(RESULTS_CACHE_SECONDS) 안에 반영된다
  * - 캐시에는 이름과 전화번호를 넣지 않는다 (참석자 id와 집계만)
+ * - 캐시에서 꺼낸 경우 fromCache = true (응답에는 쓰지 않음)
  */
 function getSnapshot_(eventId, event, useCache) {
   const cache = CacheService.getScriptCache();
@@ -402,7 +454,9 @@ function getSnapshot_(eventId, event, useCache) {
     const cached = cache.get(key);
     if (cached) {
       try {
-        return JSON.parse(cached);
+        const parsed = JSON.parse(cached);
+        parsed.fromCache = true;
+        return parsed;
       } catch (ignore) {
         // 손상된 캐시는 무시하고 새로 계산
       }
@@ -411,20 +465,18 @@ function getSnapshot_(eventId, event, useCache) {
 
   const snapshot = buildSnapshot_(eventId, event);
   const text = JSON.stringify(snapshot);
-  if (text.length < 90000) cache.put(key, text, CONFIG.RESULTS_CACHE_SECONDS);
+  if (text.length < CACHE_VALUE_MAX) cache.put(key, text, CONFIG.RESULTS_CACHE_SECONDS);
+  putParticipantIds_(eventId, Object.keys(snapshot.ids));
   return snapshot;
 }
 
 function buildSnapshot_(eventId, event) {
-  const pTable = readTable_('participants');
+  const pTable = readColumns_('participants', 'event_id');
   const ids = {};
   let participantCount = 0;
-  pTable.rows.forEach(function (r) {
-    const id = String(r[pTable.col.id]).trim();
-    if (id && String(r[pTable.col.event_id]) === eventId && !ids[id]) {
-      ids[id] = 1;
-      participantCount++;
-    }
+  participantIdsOf_(pTable.rows, eventId).forEach(function (id) {
+    ids[id] = 1;
+    participantCount++;
   });
 
   const productById = {};
@@ -438,8 +490,8 @@ function buildSnapshot_(eventId, event) {
   const tagCounts = {};
   const rated = {};
 
-  const rTable = readTable_('ratings');
-  const c = rTable.col;
+  const rTable = readColumns_('ratings', 'updated_at');
+  const c = COL.ratings;
   rTable.rows.forEach(function (r) {
     const pid = String(r[c.participant_id]).trim();
     const productId = String(r[c.product_id]).trim();
@@ -504,22 +556,71 @@ function resultsCacheKey_(eventId) {
   return 'results:' + CONFIG.VERSION + ':' + eventId;
 }
 
+function idsCacheKey_(eventId) {
+  return 'ids:' + CONFIG.VERSION + ':' + eventId;
+}
+
 function invalidateResults_(eventId) {
   CacheService.getScriptCache().remove(resultsCacheKey_(eventId));
 }
 
-function invalidateAllResults_() {
-  CacheService.getScriptCache().removeAll(Object.keys(CONFIG.EVENTS).map(resultsCacheKey_));
+/** setup, deleteTestData 뒤에 모든 회차의 집계와 참석자 id 캐시를 비운다 */
+function invalidateAllCaches_() {
+  const eventIds = Object.keys(CONFIG.EVENTS);
+  CacheService.getScriptCache().removeAll(eventIds.map(resultsCacheKey_).concat(eventIds.map(idsCacheKey_)));
 }
 
 /* =========================================================
  * 참석자, 기록 조회
  * ======================================================= */
 
-function findParticipantByIdentity_(table, eventId, name, phone) {
-  const c = table.col;
-  for (let i = 0; i < table.rows.length; i++) {
-    const r = table.rows[i];
+/**
+ * 참석자 id 목록 캐시 (토큰 확인용, 이름과 전화번호 없음)
+ * - "있다"는 판단에만 쓴다. 캐시에 없으면 시트에서 다시 읽으므로 방금 입장한 참석자도 통과한다
+ * - 시트에서 참석자 행을 직접 지운 경우 IDS_CACHE_SECONDS 동안 남을 수 있다 (deleteTestData, setup은 즉시 비움)
+ */
+function isParticipant_(token, eventId) {
+  const cached = CacheService.getScriptCache().get(idsCacheKey_(eventId));
+  if (cached) {
+    try {
+      if (JSON.parse(cached).indexOf(token) >= 0) return true;
+    } catch (ignore) {
+      // 손상된 캐시는 무시하고 시트에서 확인
+    }
+  }
+  const ids = participantIdsOf_(readColumns_('participants', 'event_id').rows, eventId);
+  putParticipantIds_(eventId, ids);
+  return ids.indexOf(token) >= 0;
+}
+
+function requireParticipantId_(token, eventId) {
+  if (!isParticipant_(token, eventId)) fail_('invalid_token');
+}
+
+function putParticipantIds_(eventId, ids) {
+  const text = JSON.stringify(ids);
+  if (text.length < CACHE_VALUE_MAX) CacheService.getScriptCache().put(idsCacheKey_(eventId), text, CONFIG.IDS_CACHE_SECONDS);
+}
+
+/** 해당 회차 참석자 id 목록 (중복, 빈 값 제외) */
+function participantIdsOf_(rows, eventId) {
+  const c = COL.participants;
+  const seen = {};
+  const ids = [];
+  rows.forEach(function (r) {
+    const id = String(r[c.id]).trim();
+    if (id && String(r[c.event_id]) === eventId && !seen[id]) {
+      seen[id] = true;
+      ids.push(id);
+    }
+  });
+  return ids;
+}
+
+function findParticipantByIdentity_(rows, eventId, name, phone) {
+  const c = COL.participants;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
     if (
       String(r[c.event_id]) === eventId &&
       unescapeCell_(r[c.name]).trim() === name &&
@@ -532,25 +633,24 @@ function findParticipantByIdentity_(table, eventId, name, phone) {
   return null;
 }
 
-/** 토큰이 해당 회차의 참석자인지 확인하고 데이터 행 인덱스(0부터)를 돌려준다 */
-function requireParticipant_(table, token, eventId) {
-  const c = table.col;
-  for (let i = 0; i < table.rows.length; i++) {
-    const r = table.rows[i];
-    if (String(r[c.id]).trim() === token && String(r[c.event_id]) === eventId) return i;
+/** 토큰에 해당하는 참석자의 데이터 행 인덱스(0부터). 없으면 -1 */
+function findParticipantRow_(rows, token, eventId) {
+  const c = COL.participants;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][c.id]).trim() === token && String(rows[i][c.event_id]) === eventId) return i;
   }
-  return fail_('invalid_token');
+  return -1;
 }
 
 function restoreResponse_(participant, eventId, event) {
-  const table = readTable_('ratings');
-  const c = table.col;
+  const rows = readColumns_('ratings', 'updated_at').rows;
+  const c = COL.ratings;
   const order = {};
   event.products.forEach(function (p, i) {
     order[p.id] = i;
   });
 
-  const ratings = table.rows
+  const ratings = rows
     .filter(function (r) {
       return String(r[c.participant_id]).trim() === participant.id && String(r[c.event_id]) === eventId && order[String(r[c.product_id])] !== undefined;
     })
@@ -574,63 +674,133 @@ function restoreResponse_(participant, eventId, event) {
   return { ok: true, token: participant.id, consentSms: participant.consentSms, restored: true, ratings: ratings };
 }
 
+/** 데이터 행 중 참석자 id가 ids에 있는 행의 시트 행 번호 목록 */
+function rowsWithParticipant_(rows, colIndex, ids) {
+  const out = [];
+  rows.forEach(function (r, i) {
+    if (ids[String(r[colIndex]).trim()]) out.push(i + 2);
+  });
+  return out;
+}
+
 /* =========================================================
  * 시트 입출력
  * ======================================================= */
 
+/** 한 번의 실행 안에서 스프레드시트와 시트 객체를 다시 찾지 않도록 보관한다 (doPost, setup 시작 시 초기화) */
+let sheetCache_ = {};
+
+function resetSheetCache_() {
+  sheetCache_ = {};
+}
+
+function spreadsheet_() {
+  return sheetCache_.__ss || (sheetCache_.__ss = SpreadsheetApp.getActiveSpreadsheet());
+}
+
 function getSheet_(name) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (sheetCache_[name]) return sheetCache_[name];
+  const sheet = spreadsheet_().getSheetByName(name);
   if (!sheet) throw new Error('sheet_missing:' + name + ' (setup을 실행했는지 확인)');
-  return sheet;
+  return (sheetCache_[name] = sheet);
 }
 
-/** 시트 전체를 한 번에 읽고 헤더 이름으로 열 위치를 찾는다 */
-function readTable_(name) {
+/**
+ * 1열부터 lastKey 열까지만 1행(헤더)과 데이터를 한 번에 읽는다
+ * - 헤더 순서는 계약으로 고정되어 있으므로 읽은 열의 헤더가 다르면 오류로 멈춘다 (잘못된 열에 쓰지 않도록)
+ * - lastRow는 시트의 마지막 데이터 행 (새 행은 lastRow + 1에 쓴다)
+ */
+function readColumns_(name, lastKey) {
   const sheet = getSheet_(name);
-  const values = sheet.getDataRange().getValues();
-  const header = (values[0] || []).map(function (h) {
-    return String(h).trim();
-  });
-  const col = {};
-  header.forEach(function (h, i) {
-    if (h && col[h] === undefined) col[h] = i;
-  });
-  HEADERS[name].forEach(function (h) {
-    if (col[h] === undefined) throw new Error('header_missing:' + name + '.' + h);
-  });
-  return { sheet: sheet, header: header, col: col, rows: values.slice(1) };
+  const headers = HEADERS[name];
+  const width = headers.indexOf(lastKey) + 1;
+  const lastRow = Math.max(1, sheet.getLastRow());
+  const values = sheet.getRange(1, 1, lastRow, width).getValues();
+  for (let i = 0; i < width; i++) {
+    if (String(values[0][i]).trim() !== headers[i]) {
+      throw new Error('header_mismatch:' + name + '.' + headers[i] + ' (1행 헤더 이름과 순서 확인)');
+    }
+  }
+  return { sheet: sheet, lastRow: lastRow, rows: values.slice(1) };
 }
 
-/** 마지막 행 다음에 한 행을 쓴다. 쓰기 잠금 안에서만 호출한다. 기록한 행 번호를 돌려준다 */
-function appendObject_(table, name, obj) {
-  const sheet = table.sheet;
-  const rowNumber = sheet.getLastRow() + 1;
-  if (rowNumber > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100);
+/**
+ * 지정한 행에 한 행을 값만 쓴다. 쓰기 잠금 안에서만 호출한다
+ * - 서식(텍스트 '@', 일시)과 체크박스는 setup에서 미리 적용되어 있다
+ */
+function writeNewRow_(sheet, name, rowNumber, obj) {
+  ensureRowCapacity_(sheet, name, rowNumber);
+  const values = HEADERS[name].map(function (key) {
+    return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : '';
+  });
+  sheet.getRange(rowNumber, 1, 1, values.length).setValues([values]);
+}
 
-  const width = table.header.length;
-  const values = [];
-  for (let i = 0; i < width; i++) {
-    const key = table.header[i];
-    values.push(Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : '');
-  }
+/**
+ * setup이 확보한 행을 거의 다 쓴 경우에만 시트 크기를 확인하고, 모자라면 행을 늘려 같은 서식을 적용한다
+ * - 절반 이하에서는 확인하지 않는다 (운영팀이 일부 행을 지워 행 수가 줄어도 여유가 있음)
+ */
+function ensureRowCapacity_(sheet, name, rowNumber) {
+  if (rowNumber <= CONFIG.PREFORMAT_ROWS / 2) return;
+  const maxRows = sheet.getMaxRows();
+  if (rowNumber > maxRows) addFormattedRows_(sheet, name, Math.max(ROW_GROWTH, rowNumber - maxRows));
+}
 
-  // 텍스트 서식을 먼저 지정해 전화번호 앞자리 0과 숫자처럼 보이는 이름, 메모를 보존
+/** 시트 끝에 행을 추가하고 서식, 체크박스를 적용한다 */
+function addFormattedRows_(sheet, name, count) {
+  const maxRows = sheet.getMaxRows();
+  sheet.insertRowsAfter(maxRows, count);
+  applyRowFormats_(sheet, name, maxRows + 1, count);
+}
+
+/** startRow부터 numRows행에 열별 서식과 ratings.hidden 체크박스를 적용한다 (값은 바꾸지 않음) */
+function applyRowFormats_(sheet, name, startRow, numRows) {
+  if (numRows < 1) return;
+  const headers = HEADERS[name];
   const formats = COLUMN_FORMATS[name];
   Object.keys(formats).forEach(function (key) {
-    sheet.getRange(rowNumber, table.col[key] + 1).setNumberFormat(formats[key]);
+    sheet.getRange(startRow, headers.indexOf(key) + 1, numRows, 1).setNumberFormat(formats[key]);
   });
-  sheet.getRange(rowNumber, 1, 1, width).setValues([values]);
-  return rowNumber;
+  if (name === 'ratings') {
+    sheet.getRange(startRow, headers.indexOf('hidden') + 1, numRows, 1).setDataValidation(checkboxRule_());
+  }
+}
+
+/** 시트 행 번호 목록을 아래에서부터 연속 구간 단위로 지운다. 지운 뒤에도 PREFORMAT_ROWS행을 유지한다 */
+function deleteRowNumbers_(sheet, name, rowNumbers) {
+  if (!rowNumbers.length) return;
+  // 서식이 적용된 행 수를 유지하고, 고정 행 외 모든 행을 지우는 오류를 피하기 위해 먼저 늘려 둔다
+  const shortage = CONFIG.PREFORMAT_ROWS + rowNumbers.length - sheet.getMaxRows();
+  if (shortage > 0) addFormattedRows_(sheet, name, shortage);
+
+  const sorted = rowNumbers.slice().sort(function (a, b) {
+    return b - a;
+  });
+  let i = 0;
+  while (i < sorted.length) {
+    const end = sorted[i];
+    let start = end;
+    while (i + 1 < sorted.length && sorted[i + 1] === start - 1) {
+      i++;
+      start--;
+    }
+    sheet.deleteRows(start, end - start + 1);
+    i++;
+  }
 }
 
 function checkboxRule_() {
   return SpreadsheetApp.newDataValidation().requireCheckbox().build();
 }
 
-/** 쓰기 직렬화. 대기 시간 안에 잠금을 못 얻으면 busy */
-function withLock_(fn) {
+/**
+ * 쓰기 직렬화. 대기 시간 안에 잠금을 못 얻으면 busy
+ * - flush는 유지한다: 잠금을 풀기 전에 쓰기를 확정해야 다음 요청이 잠금 안에서 최신 행을 읽는다
+ *   (빼면 join 중복 등록, 같은 참석자 x 제품 중복 행이 생길 수 있음. 확정 비용은 어차피 실행 끝에 치르는 비용)
+ */
+function withLock_(fn, waitMs) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(CONFIG.LOCK_WAIT_MS)) fail_('busy');
+  if (!lock.tryLock(waitMs || CONFIG.LOCK_WAIT_MS)) fail_('busy');
   try {
     const result = fn();
     SpreadsheetApp.flush();
