@@ -1,0 +1,50 @@
+{
+  "id": "vassilakis-mg200",
+  "symbol": "②",
+  "group": "oil",
+  "nameKo": "바실라키스 MG200",
+  "nameEn": "Vassilakis MG200 My Olive Oil",
+  "producer": "바실라키스 가문 (Vassilakis)",
+  "origin": "크레타 미라벨로, 그리스",
+  "tagline": "부드럽고 둥근, 매일 곁에 두는 맛",
+  "story": "1865년 크레타 북동부 미라벨로 계곡에 이 지역 최초의 석조 올리브 압착소를 세운 바실라키스 가문이 다섯 세대째 같은 땅을 지키고 있습니다. 석회암 토양과 해양성 기후에서 자란 코로네이키 품종을 손으로 수확합니다. MG200은 열매가 초록에서 보라로 물드는 시기에 거둬 쓴맛과 매운맛이 덜하고 질감이 부드럽습니다.",
+  "metrics": [
+    {
+      "label": "산도",
+      "value": "0.29%",
+      "note": "국제 기준 0.8% 이하"
+    },
+    {
+      "label": "폴리페놀",
+      "value": "844 mg/kg"
+    },
+    {
+      "label": "과산화물가",
+      "value": "5.9",
+      "note": "국제 기준 20 이하"
+    },
+    {
+      "label": "수확",
+      "value": "중기 수확 (Mid Harvest)"
+    }
+  ],
+  "suggestedPairing": "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜",
+  "image": "images/bottles/vassilakis-mg200.webp",
+  "shop": {
+    "idx": 4,
+    "label": null,
+    "extra": []
+  },
+  "meta": {
+    "sources": [
+      "바실라키스_소개서.pdf p4",
+      "바실라키스_소개서.pdf p7",
+      "바실라키스_소개서.pdf p8",
+      "바실라키스_소개서.pdf p21",
+      "바실라키스_소개서.pdf p22",
+      "바실라키스_소개서.pdf p23",
+      "바실라키스_소개서.pdf p25"
+    ],
+    "pending": []
+  }
+}

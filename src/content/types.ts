@@ -1,0 +1,133 @@
+// 콘텐츠 타입. JSON 원본(src/content/**/*.json)의 형태와 화면에서 쓰는 형태를 정의한다
+// ID와 값은 API 계약, apps-script/Code.gs의 CONFIG와 같아야 한다
+
+/** 제품 묶음. 결과 잠금과 향미 태그 목록의 단위 */
+export type ProductGroup = 'oil' | 'balsamic'
+
+/** 선호 3단계. 3 매우 좋음, 2 좋음, 1 보통 */
+export type Rating = 1 | 2 | 3
+
+export type OilFlavorTag = '풀향' | '과일향' | '고소함' | '쓴맛' | '매운맛' | '부드러움'
+export type BalsamicFlavorTag = '단맛' | '산미' | '과일향' | '숙성향' | '진한 점도' | '산뜻함'
+/** 향미 태그. 한국어 라벨 문자열을 그대로 저장한다 */
+export type FlavorTag = OilFlavorTag | BalsamicFlavorTag
+
+/** 제품 ID (예: trofico-4drops). 회차가 바뀌어도 같은 제품은 같은 ID를 쓴다 */
+export type ProductId = string
+
+/** 결과 잠금 방식. group은 묶음 3종 완료 시 그 묶음, all은 6종 완료 시 전체 */
+export type ResultUnlock = 'group' | 'all'
+
+/**
+ * 화면에 노출하지 않는 관리용 정보
+ * - sources: 문구, 수치의 출처 (소개서 페이지 등)
+ * - pending: 운영팀 확인이 필요한 항목 (TODO(확정 필요))
+ */
+export interface ContentMeta {
+  sources: string[]
+  pending: string[]
+}
+
+export interface ProductMetric {
+  label: string
+  value: string
+  /** 기준값 등 보조 설명 */
+  note?: string
+}
+
+export interface ShopLink {
+  /** 자사몰 상품 번호 (shop_view/?idx=N) */
+  idx: number
+  /** 용량 등 링크 구분 표기. 링크가 하나면 null */
+  label: string | null
+}
+
+export interface ProductShop extends ShopLink {
+  /** 보조 링크 (예: 다른 용량) */
+  extra: ShopLink[]
+}
+
+export interface Product {
+  id: ProductId
+  /** 시음 기호: ①②③ 또는 A, B, C */
+  symbol: string
+  group: ProductGroup
+  nameKo: string
+  nameEn: string
+  producer: string
+  origin: string
+  /** 한 줄 특징 */
+  tagline: string
+  /** 생산자, 산지, 맛 이야기 (습니다체) */
+  story: string
+  metrics: ProductMetric[]
+  /** 소개서 기준 일반 추천 페어링. 회차별 코스 페어링은 TastingEvent.pairing */
+  suggestedPairing: string | null
+  /** public/ 기준 상대 경로. 화면에서는 assetUrl()로 base를 붙인다 */
+  image: string
+  shop: ProductShop
+  meta: ContentMeta
+}
+
+export interface EventGroup {
+  group: ProductGroup
+  /** 시음 순서대로 나열한 제품 ID */
+  productIds: ProductId[]
+}
+
+/** 회차별 제품 페어링, 집에서 해볼 요리 (운영팀 제공) */
+export interface EventProductPairing {
+  course: string | null
+  recipe: string | null
+}
+
+/** 회차 JSON 원본 형태 */
+export interface EventData {
+  /** 회차 코드. QR 주소 #/e/<eventId> */
+  eventId: string
+  title: string
+  eyebrow: string
+  subtitle: string
+  /** 시작 일시 (ISO 8601, KST) */
+  startsAt: string
+  /** 화면용 날짜 표기 */
+  dateLabel: string
+  venue: { name: string }
+  guests: number
+  /** 시음 순서. 묶음 순서대로, 묶음 안은 제품 순서대로 */
+  groups: EventGroup[]
+  /** 이 일시 이후 신규 입장, 기록 저장, 동의 변경 잠금 (ISO 8601, KST) */
+  writeLockAt: string
+  resultUnlock: ResultUnlock
+  /** 자사몰 링크 utm_campaign 값 */
+  utmCampaign: string
+  /** 운영팀 제공 전이면 null */
+  pairing: Record<ProductId, EventProductPairing> | null
+  meta: ContentMeta
+}
+
+/** 화면에서 쓰는 회차. order는 groups를 펼친 시음 순서 */
+export interface TastingEvent extends EventData {
+  order: ProductId[]
+}
+
+export interface RatingOption {
+  value: Rating
+  label: string
+}
+
+/** 회차와 무관한 공통 시음 콘텐츠 (tasting.json) */
+export interface TastingContent {
+  groupLabels: Record<ProductGroup, string>
+  flavorTags: {
+    oil: OilFlavorTag[]
+    balsamic: BalsamicFlavorTag[]
+  }
+  /** 높은 값부터 */
+  ratings: RatingOption[]
+  shop: {
+    baseUrl: string
+    utmSource: string
+    utmMedium: string
+  }
+}

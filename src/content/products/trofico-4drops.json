@@ -1,0 +1,54 @@
+{
+  "id": "trofico-4drops",
+  "symbol": "①",
+  "group": "oil",
+  "nameKo": "트로피코 4Drops",
+  "nameEn": "Trofico 4Drops Extra Virgin Olive Oil",
+  "producer": "Trofico S.A. (탐포스 가문)",
+  "origin": "크레타, 펠로폰네소스, 북부, 중부 블렌딩, 그리스",
+  "tagline": "풀 내음 뒤로 번지는 은은한 과일 향",
+  "story": "1952년 그리스 아그리니오에서 탐포스 가문이 시작한 올리브 회사로, 지금은 3대째가 이끌고 있습니다. 크레타, 펠로폰네소스, 그리스 북부와 중부, 네 지역에서 자란 올리브를 한 병에 블렌딩합니다. 손으로 수확해 27도 이하의 낮은 온도에서 천천히 압착합니다.",
+  "metrics": [
+    {
+      "label": "산도",
+      "value": "0.5% 이하",
+      "note": "엑스트라 버진 기준 0.8% 이하"
+    },
+    {
+      "label": "원료",
+      "value": "유기농 올리브 100%"
+    },
+    {
+      "label": "압착",
+      "value": "27°C 이하 저온 압착"
+    },
+    {
+      "label": "수상",
+      "value": "런던 IOOC 2024 플래티넘"
+    }
+  ],
+  "suggestedPairing": null,
+  "image": "images/bottles/trofico-4drops.webp",
+  "shop": {
+    "idx": 1,
+    "label": "500ml",
+    "extra": [
+      {
+        "idx": 2,
+        "label": "100ml"
+      }
+    ]
+  },
+  "meta": {
+    "sources": [
+      "TROFICO_4DROPS_소개서.pdf p3",
+      "TROFICO_4DROPS_소개서.pdf p6",
+      "TROFICO_4DROPS_소개서.pdf p7",
+      "TROFICO_4DROPS_소개서.pdf p8",
+      "TROFICO_4DROPS_소개서.pdf p10"
+    ],
+    "pending": [
+      "TODO(확정 필요): 자사몰 링크 idx=1(500ml) 기본, idx=2(100ml) 보조로 둠. 운영팀 확인 필요"
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "vassilakis-eg200",
+  "symbol": "③",
+  "group": "oil",
+  "nameKo": "바실라키스 EG200",
+  "nameEn": "Vassilakis Estate EG200 Early Harvest",
+  "producer": "바실라키스 가문 (Vassilakis)",
+  "origin": "크레타 미라벨로, 그리스",
+  "tagline": "초록 올리브의 싱그러운 쌉싸름",
+  "story": "바실라키스 가문이 1865년부터 올리브를 길러 온 크레타 미라벨로 계곡의 코로네이키 올리브로 만듭니다. EG200은 열매가 아직 초록일 때 일찍 거둔 첫 수확분만 담았습니다. 수확량은 적지만 풀향과 허브향이 가장 선명한 시기입니다.",
+  "metrics": [
+    {
+      "label": "산도",
+      "value": "0.23%",
+      "note": "국제 기준 0.8% 이하"
+    },
+    {
+      "label": "폴리페놀",
+      "value": "841 mg/kg"
+    },
+    {
+      "label": "과산화물가",
+      "value": "6.7",
+      "note": "국제 기준 20 이하"
+    },
+    {
+      "label": "수확",
+      "value": "조기 수확 (Early Harvest)"
+    }
+  ],
+  "suggestedPairing": "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리",
+  "image": "images/bottles/vassilakis-eg200.webp",
+  "shop": {
+    "idx": 3,
+    "label": null,
+    "extra": []
+  },
+  "meta": {
+    "sources": [
+      "바실라키스_소개서.pdf p4",
+      "바실라키스_소개서.pdf p7",
+      "바실라키스_소개서.pdf p18",
+      "바실라키스_소개서.pdf p19",
+      "바실라키스_소개서.pdf p20",
+      "바실라키스_소개서.pdf p25"
+    ],
+    "pending": []
+  }
+}

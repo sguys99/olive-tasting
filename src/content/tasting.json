@@ -1,0 +1,20 @@
+{
+  "groupLabels": {
+    "oil": "올리브오일",
+    "balsamic": "발사믹"
+  },
+  "flavorTags": {
+    "oil": ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"],
+    "balsamic": ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"]
+  },
+  "ratings": [
+    { "value": 3, "label": "매우 좋음" },
+    { "value": 2, "label": "좋음" },
+    { "value": 1, "label": "보통" }
+  ],
+  "shop": {
+    "baseUrl": "https://vanaplace.com/shop_view/",
+    "utmSource": "tasting",
+    "utmMedium": "qr"
+  }
+}

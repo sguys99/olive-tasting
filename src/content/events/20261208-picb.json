@@ -1,0 +1,30 @@
+{
+  "eventId": "20261208-picb",
+  "title": "그리스의 오일과 모데나의 발사믹, 그리고 피아이씨비의 저녁",
+  "eyebrow": "VANAPLACE × PICB, Tasting & Dining",
+  "subtitle": "올리브오일 3종, 발사믹 3종, 스페셜 디너",
+  "startsAt": "2026-12-08T19:00:00+09:00",
+  "dateLabel": "12.8 TUE 19:00",
+  "venue": { "name": "PICB" },
+  "guests": 12,
+  "groups": [
+    {
+      "group": "oil",
+      "productIds": ["trofico-4drops", "vassilakis-mg200", "vassilakis-eg200"]
+    },
+    {
+      "group": "balsamic",
+      "productIds": ["valeri-dark", "castelli-white", "castelli-dark"]
+    }
+  ],
+  "writeLockAt": "2026-12-15T23:59:59+09:00",
+  "resultUnlock": "group",
+  "utmCampaign": "20261208_picb",
+  "pairing": null,
+  "meta": {
+    "sources": ["design/mockups/direction/content.json (12/8 포스터 기준 회차 정보)"],
+    "pending": [
+      "TODO(확정 필요): PICB 코스 메뉴와 제품별 페어링, 집에서 해볼 요리 6개 (운영팀 12/3 제공 예정). 받기 전까지 pairing은 null"
+    ]
+  }
+}

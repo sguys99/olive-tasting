@@ -1,0 +1,50 @@
+{
+  "id": "castelli-dark",
+  "symbol": "C",
+  "group": "balsamic",
+  "nameKo": "카스텔리 이오티 다크",
+  "nameEn": "Castelli Balsamic Vinegar of Modena IGP",
+  "producer": "Acetaia Castelli (이오티 가문)",
+  "origin": "리오 살리체토, 이탈리아",
+  "tagline": "블랙체리와 무화과, 은은한 나무 향",
+  "story": "1895년부터 네 세대에 걸쳐 발사믹을 빚어 온 카스텔리 가문의 모데나 IGP 발사믹입니다. 자가 포도밭의 람브루스코와 트레비아노를 쓰고, 캐러멜 색소 없이 나무 배럴에서 자연 숙성해 농도를 끌어올렸습니다. 블랙체리와 무화과의 과실 향에 나무 향이 조용히 녹아 있습니다.",
+  "metrics": [
+    {
+      "label": "밀도",
+      "value": "1.35",
+      "note": "IGP 최소 기준 1.06"
+    },
+    {
+      "label": "산도",
+      "value": "6%",
+      "note": "초산 함량"
+    },
+    {
+      "label": "인증",
+      "value": "모데나 IGP (DPC030 준수)"
+    },
+    {
+      "label": "포도 품종",
+      "value": "람브루스코, 트레비아노"
+    }
+  ],
+  "suggestedPairing": "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림",
+  "image": "images/bottles/castelli-dark.webp",
+  "shop": {
+    "idx": 26,
+    "label": null,
+    "extra": []
+  },
+  "meta": {
+    "sources": [
+      "Castelli Iotti_소개서 .pdf p3",
+      "Castelli Iotti_소개서 .pdf p4",
+      "Castelli Iotti_소개서 .pdf p5",
+      "Castelli Iotti_소개서 .pdf p6",
+      "Castelli Iotti_소개서 .pdf p7",
+      "Castelli Iotti_소개서 .pdf p9",
+      "바나플레이스 시음회 설명자료.pdf p22"
+    ],
+    "pending": []
+  }
+}
