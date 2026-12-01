@@ -1,0 +1,78 @@
+/* =========================================================
+   공용 컴포넌트가 쓰는 유틸리티 (DESIGN.md 2.3, 5.11, 5.12)
+   Tailwind 클래스로 표현하기 어려운 의사 상태, 그라데이션 밑줄만 여기에 둔다. 값은 tokens.css만
+   ========================================================= */
+
+/* 밑줄 입력 (5.12): 1px line-2 밑줄, 포커스 시 ink 밑줄을 2px처럼 굵힌다(2.3). 오류는 warn 밑줄
+   포커스 링 대신 밑줄 강조 (8장) */
+@utility field-line {
+  display: block;
+  width: 100%;
+  height: var(--input-h);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  appearance: none;
+  transition:
+    border-color var(--t-fast) var(--ease-light),
+    box-shadow var(--t-fast) var(--ease-light);
+
+  &::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-bottom-color: var(--ink);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+
+  &[aria-invalid="true"] {
+    border-bottom-color: var(--warn);
+  }
+
+  &[aria-invalid="true"]:focus {
+    box-shadow: 0 1px 0 var(--warn);
+  }
+}
+
+/* 텍스트 링크 밑줄 (5.11): 44px 영역 아래에서 9px 위에 1px line-2. hover 기기에서만 ink */
+@utility link-rule {
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - var(--link-rule-y)) / 100% 1px no-repeat;
+
+  @media (hover: hover) {
+    &:hover {
+      background-image: linear-gradient(var(--ink), var(--ink));
+    }
+  }
+}
+
+/* 동의 체크 상자 (5.12): 22px 정사각, 1px line-2. 체크 시 ink 면. 체크 표시는 옆 svg(peer-checked) */
+@utility check-box {
+  flex: none;
+  width: var(--check);
+  height: var(--check);
+  margin: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease-light),
+    background-color var(--t-fast) var(--ease-light);
+
+  &:checked {
+    border-color: var(--ink);
+    background-color: var(--ink);
+  }
+
+  &[aria-invalid="true"]:not(:checked) {
+    border-color: var(--warn);
+  }
+}

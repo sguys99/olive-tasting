@@ -39,5 +39,39 @@
     "body": "QR이나 받으신 링크의 주소가 맞는지 확인해 주세요.",
     "link": "바나플레이스 둘러보기",
     "linkSrSuffix": ", 새 탭에서 열림"
+  },
+  "ui": {
+    "skipToContent": "본문으로 건너뛰기",
+    "newTabSr": ", 새 탭에서 열림",
+    "save": {
+      "saved": "저장됨",
+      "saving": "저장 중",
+      "offline": "오프라인, 연결되면 저장",
+      "error": "저장 실패, 다시 보내는 중"
+    },
+    "loading": "불러오는 중",
+    "rail": {
+      "label": "제품 순서"
+    },
+    "progress": {
+      "sr": "{total}병 중 {done}병 기록"
+    },
+    "detailBar": {
+      "close": "시음 순서로",
+      "positionSr": "{total}병 중 {index}번째"
+    },
+    "tabs": {
+      "label": "하단 메뉴",
+      "tasting": "시음",
+      "results": "결과",
+      "records": "내 기록",
+      "resultsLocked": "오일 3종 뒤",
+      "resultsOpen": "열림",
+      "resultsLockedToast": "오일 3종을 모두 기록하면 결과가 열립니다"
+    },
+    "consent": {
+      "required": "(필수)",
+      "optional": "(선택)"
+    }
   }
 }

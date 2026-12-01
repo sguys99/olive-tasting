@@ -3,6 +3,10 @@
     "oil": "올리브오일",
     "balsamic": "발사믹"
   },
+  "groupLabelsEn": {
+    "oil": "Olive oil",
+    "balsamic": "Balsamic"
+  },
   "flavorTags": {
     "oil": ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"],
     "balsamic": ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"]

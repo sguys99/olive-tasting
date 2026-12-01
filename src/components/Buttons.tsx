@@ -1,0 +1,110 @@
+import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from 'react'
+import { Link } from 'react-router'
+import { copy } from '../content/index.ts'
+import { Arrow } from './Arrow.tsx'
+
+/*
+ * 버튼과 링크 (DESIGN.md 5.11, 7.1)
+ * - 모서리 0, 그림자 없음. 면은 bg-2 하나, 경계는 1px 선
+ * - 눌림은 fx-press(scale .985, t-press), 색 변화는 t-fast
+ * - 글자는 왼쪽 정렬. 화살표는 이동과 새 탭에만
+ */
+
+type PrimaryButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'> & {
+  children: ReactNode
+}
+
+/**
+ * 주요 버튼: bg-2 면 + 1px muted 선, 56px. 화면당 하나, ActionBar 안에 두어 하단에 고정한다
+ * 기본 type="button". 폼 제출은 type="submit"과 form을 넘긴다
+ */
+export function PrimaryButton({ children, type = 'button', ...rest }: PrimaryButtonProps) {
+  return (
+    <button
+      type={type}
+      {...rest}
+      className="group flex min-h-touch-lg w-full items-center justify-between gap-3 border border-muted bg-bg-2 px-5 text-left text-body font-medium tracking-button text-ink fx-press hover:border-text disabled:cursor-default disabled:border-line-2 disabled:text-dim"
+    >
+      {children}
+    </button>
+  )
+}
+
+/**
+ * 선 버튼: 투명 + 1px line-2 선. 상세의 구매 버튼처럼 바깥 사이트를 새 탭으로 연다 (rel="noopener")
+ * 글자 오른쪽 끝에 ↗. 읽기 이름에는 "새 탭에서 열림"을 덧붙인다
+ * onClick은 이동을 막지 않는다 (클릭 기록용)
+ */
+export function LineButton({
+  href,
+  children,
+  onClick,
+}: {
+  href: string
+  children: ReactNode
+  onClick?: MouseEventHandler<HTMLAnchorElement>
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      onClick={onClick}
+      className="group flex min-h-touch-lg w-full items-center justify-between gap-3 border border-line-2 px-5 text-body font-medium tracking-button text-ink no-underline fx-press hover:border-text hover:bg-wash-1 active:bg-wash-2"
+    >
+      <span>
+        {children}
+        <span className="sr-only">{copy.ui.newTabSr}</span>
+      </span>
+      <Arrow kind="external" />
+    </a>
+  )
+}
+
+/** 앱 안 이동(to) 또는 같은 화면의 동작(onClick). 둘 중 하나만 */
+type LinkTarget = { to: string; onClick?: never } | { to?: never; onClick: () => void }
+
+type LinkProps = LinkTarget & { children: ReactNode; className?: string }
+
+function LinkOrButton({ to, onClick, className, children }: LinkProps & { className: string }) {
+  if (to !== undefined) {
+    return (
+      <Link to={to} className={className}>
+        {children}
+      </Link>
+    )
+  }
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {children}
+    </button>
+  )
+}
+
+/**
+ * 텍스트 링크 ("제품 보기"): label text, 영역 아래 9px 위에 1px line-2 밑줄, hover 시 ink 밑줄
+ * 글자가 작아도 영역은 44px
+ */
+export function TextLink({ className = '', ...props }: LinkProps) {
+  return (
+    <LinkOrButton
+      {...props}
+      className={`inline-flex min-h-touch flex-none items-center text-label text-text no-underline link-rule ${className}`}
+    />
+  )
+}
+
+/**
+ * 기록 이동 링크 ("기록 고치기", "이 병 기록하기"): body-sm text, 글자 바로 아래 1px line-2
+ * 텍스트 링크보다 한 단계 크다. 기록 영역의 끝에 하나만 둔다
+ */
+export function RecordLink({ className = '', children, ...props }: LinkProps) {
+  return (
+    <LinkOrButton
+      {...props}
+      className={`group inline-flex min-h-touch items-center self-start text-body-sm text-text no-underline ${className}`}
+    >
+      <span className="border-b border-line-2 fx-state group-hover:border-ink">{children}</span>
+    </LinkOrButton>
+  )
+}

@@ -124,6 +124,8 @@ export interface RatingOption {
 /** 회차와 무관한 공통 시음 콘텐츠 (tasting.json) */
 export interface TastingContent {
   groupLabels: Record<ProductGroup, string>
+  /** 영문 그룹명 (시음 순서, 상세 상단 바의 label-en. DESIGN.md 5.2) */
+  groupLabelsEn: Record<ProductGroup, string>
   flavorTags: {
     oil: OilFlavorTag[]
     balsamic: BalsamicFlavorTag[]
@@ -178,4 +180,39 @@ export interface SiteCopy {
   waiting: { note: string }
   /** 없는 회차 코드 */
   notFound: { title: string; body: string; link: string; linkSrSuffix: string }
+  /** 공용 컴포넌트 문구 (DESIGN.md 5.2~5.14) */
+  ui: UiCopy
+}
+
+/** 공용 컴포넌트 문구. {이름} 자리는 fillCopy로 채운다 */
+export interface UiCopy {
+  /** 본문 건너뛰기 링크 */
+  skipToContent: string
+  /** 새 탭 링크의 읽기 이름 보충 */
+  newTabSr: string
+  /** 저장 상태 (5.9) */
+  save: { saved: string; saving: string; offline: string; error: string }
+  /** 데이터 대기 (5.14) */
+  loading: string
+  /** 기호 레일 nav 이름 (8장) */
+  rail: { label: string }
+  /** 진행률 읽기 문구. {done}, {total} */
+  progress: { sr: string }
+  /** 상세 상단 바. positionSr은 {index}, {total} */
+  detailBar: { close: string; positionSr: string }
+  /** 하단 탭 (5.10) */
+  tabs: {
+    label: string
+    tasting: string
+    results: string
+    records: string
+    /** 결과 잠김 부제 */
+    resultsLocked: string
+    /** 결과 열림 부제 */
+    resultsOpen: string
+    /** 잠긴 결과 탭을 누르면 뜨는 토스트 */
+    resultsLockedToast: string
+  }
+  /** 동의 행의 필수, 선택 표시 */
+  consent: { required: string; optional: string }
 }

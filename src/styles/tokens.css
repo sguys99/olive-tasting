@@ -95,6 +95,9 @@
   --dot-from: 0.3; /* 비선택 점의 scale (5.6) */
   --input-h: 52px; /* 밑줄 입력: 이름, 번호, 메모 */
   --check: 22px; /* 동의 체크 상자 */
+  --icon-check: 14px; /* 체크 표시 (5.12) */
+  --icon-check-stroke: 1.6;
+  --link-rule-y: 9px; /* 텍스트 링크 밑줄: 영역 아래에서 (5.11) */
   --tab-line-w: 28px; /* 현재 탭 위 선 */
   --origin-rule-w: 24px; /* 상세 산지 앞 선 */
   --metric-label-w: 92px; /* 핵심 수치 라벨 열 */
@@ -271,6 +274,7 @@
   --spacing-origin-rule: var(--origin-rule-w);
   --spacing-icon-sun: var(--icon-sun);
   --spacing-icon-x: var(--icon-x);
+  --spacing-icon-check: var(--icon-check);
   --spacing-stage: var(--stage-h);
   --spacing-stage-detail: var(--stage-h-detail);
   --spacing-bottle: var(--bottle-h);
