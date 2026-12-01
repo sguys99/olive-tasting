@@ -52,7 +52,8 @@
 ## 3. 디자인 시스템 반영 (12/1 완료)
 
 - 토큰: DESIGN.md 색, 서체, 간격, 반경, 모션과 5장 컴포넌트 상수를 `src/styles/tokens.css`와 Tailwind 테마에 연결. 기본 다크 + 수동 라이트(`vp-theme`)
-- 웹폰트: Google Fonts 분할 로드 + 대체 서체 크기 보정(`fonts.css`). 첫 화면 전송량(빈 캐시) 다크 550KB / 라이트 580KB 중 서체 338KB. Apple SD Gothic Neo, Malgun Gothic은 세로 지표만 보정(실기기 확인 필요)
+- 웹폰트: 자체 호스팅(12/2, 추가 제안 승인). Bricolage 서브셋 + Tasting KR(Plex KR 콘텐츠 서브셋) preload, 그 밖의 한글은 Plex 조각 지연 로드, 대체 서체 크기 보정. 첫 화면(빈 캐시) 다크 537KB → 315KB, 라이트 584KB → 344KB, 서체 320KB → 134KB, 출처 3 → 1. 콘텐츠를 바꾸면 `python3 scripts/fonts/build-fonts.py`
+  - 실기기 확인: iOS Safari와 인앱 브라우저의 preload 중복 다운로드 여부, 드문 글자 입력이 Plex로 보이는지, 화살표 모양, Apple SD Gothic Neo와 Malgun Gothic 세로 지표 보정
 - 이미지: `public/images/bottles/` 6종, 원본에서 다시 만든 누끼, 높이 472px 여백 0, 13~26KB. 발레리 다크 sink 제거(임시 누끼 유지)
 - 모션: `src/styles/motion.css`, `src/lib/motion.ts`. 라이브러리 없음, 움직임 줄이기와 `?static`도 최종 상태 같음
 - 공용 컴포넌트: `src/components/`(버튼, 링크, 입력, 번호, 동의 행, 상단 바 2종, 기호 레일과 n/6, 저장 상태, 토스트, 하단 탭, 페이지 틀, 로딩/빈 상태/오류). 확인 페이지 `#/kit`(개발 서버 전용). 교차 검수(impeccable critique, hallmark audit) 13건 모두 반영(2건은 사용자 선택), hallmark sloplint 5건은 DESIGN.md와 충돌해 기각
