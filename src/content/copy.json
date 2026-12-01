@@ -1,0 +1,42 @@
+{
+  "site": {
+    "title": "VANAPLACE 시음 노트",
+    "brandUrl": "https://vanaplace.com/"
+  },
+  "brand": {
+    "logo": {
+      "alt": "VANAPLACE",
+      "width": 861,
+      "height": 126,
+      "onDark": "images/brand/logo-light.webp",
+      "onLight": "images/brand/logo-dark.webp"
+    },
+    "scene": {
+      "dark": {
+        "src": "images/scenes/scene-pouring-dark.webp",
+        "width": 860,
+        "height": 1120,
+        "alt": "어두운 배경에서 병 입구로 흘러내린 올리브오일이 올리브 열매를 타고 유리 볼에 떨어지는 장면"
+      },
+      "light": {
+        "src": "images/scenes/scene-vassilakis-table.webp",
+        "width": 1600,
+        "height": 1067,
+        "alt": "석회암 판 위에 놓인 바실라키스 올리브오일 두 병과 올리브 가지, 오일을 담은 유리 소스볼"
+      }
+    }
+  },
+  "theme": {
+    "toggle": "밝게",
+    "toggleSrSuffix": " 보기"
+  },
+  "waiting": {
+    "note": "{day} 저녁, 이 주소에서 시음 노트가 열립니다."
+  },
+  "notFound": {
+    "title": "시음회를 찾을 수 없습니다",
+    "body": "QR이나 받으신 링크의 주소가 맞는지 확인해 주세요.",
+    "link": "바나플레이스 둘러보기",
+    "linkSrSuffix": ", 새 탭에서 열림"
+  }
+}

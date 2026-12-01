@@ -9,6 +9,7 @@ import trofico4drops from './products/trofico-4drops.json'
 import valeriDark from './products/valeri-dark.json'
 import vassilakisEg200 from './products/vassilakis-eg200.json'
 import vassilakisMg200 from './products/vassilakis-mg200.json'
+import copyJson from './copy.json'
 import tastingJson from './tasting.json'
 import type {
   EventData,
@@ -17,6 +18,7 @@ import type {
   ProductGroup,
   ProductId,
   RatingOption,
+  SiteCopy,
   TastingContent,
   TastingEvent,
 } from './types.ts'
@@ -39,6 +41,9 @@ const PRODUCTS: Record<ProductId, Product> = Object.fromEntries(
 /** 회차와 무관한 공통 콘텐츠: 묶음 이름, 향미 태그, 선호 라벨, 자사몰 링크 설정 */
 export const tasting = tastingJson as TastingContent
 
+/** 회차와 무관한 화면 문구, 브랜드 자산 */
+export const copy = copyJson as SiteCopy
+
 /** 등록된 회차 코드 목록 */
 export function listEventIds(): string[] {
   return Object.keys(EVENTS)
@@ -49,6 +54,27 @@ export function getEvent(eventId: string): TastingEvent | undefined {
   const data = Object.hasOwn(EVENTS, eventId) ? EVENTS[eventId] : undefined
   if (!data) return undefined
   return { ...data, order: data.groups.flatMap((g) => g.productIds) }
+}
+
+/** 시작 일시가 가장 늦은 회차 코드 (루트 주소로 들어왔을 때 보낼 곳). 회차가 없으면 undefined */
+export function getLatestEventId(): string | undefined {
+  let latest: EventData | undefined
+  for (const data of Object.values(EVENTS)) {
+    if (!latest || Date.parse(data.startsAt) > Date.parse(latest.startsAt)) latest = data
+  }
+  return latest?.eventId
+}
+
+/** 회차 날짜를 한국 시간 기준 "12월 8일" 형태로 */
+export function formatEventDay(startsAt: string): string {
+  return new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(
+    new Date(startsAt),
+  )
+}
+
+/** 문구의 {이름} 자리를 값으로 바꾼다. 없는 이름은 그대로 둔다 */
+export function fillCopy(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? (values[key] ?? match) : match))
 }
 
 /** 회차의 제품을 시음 순서대로. 없는 회차 코드면 undefined */

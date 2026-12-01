@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   RATING_OPTIONS,
   buildShopUrl,
+  copy,
+  fillCopy,
+  formatEventDay,
   getEvent,
   getFlavorTags,
+  getLatestEventId,
   getProduct,
   getProducts,
   listEventIds,
@@ -72,6 +76,11 @@ describe('모든 회차', () => {
     expect(text).not.toMatch(/[—·・]/)
   })
 
+  it.each(listEventIds())('%s: 제목 줄을 이으면 제목과 같다', (eventId) => {
+    const event = getEvent(eventId)
+    expect(event?.titleLines.join(' ')).toBe(event?.title)
+  })
+
   it('없는 회차는 undefined', () => {
     expect(getEvent('19990101-none')).toBeUndefined()
     expect(getProducts('19990101-none')).toBeUndefined()
@@ -98,5 +107,25 @@ describe('buildShopUrl', () => {
       'castelli-white': [27],
       'castelli-dark': [26],
     })
+  })
+})
+
+describe('화면 문구 (copy.json)', () => {
+  it('Em dash, 중간점, 느낌표가 없다', () => {
+    expect(JSON.stringify(copy)).not.toMatch(/[—·・!]/)
+  })
+
+  it('대기 화면 안내에 회차 날짜가 한국 시간으로 들어간다', () => {
+    expect(formatEventDay('2026-12-08T19:00:00+09:00')).toBe('12월 8일')
+    // 한국 시간 새벽 1시는 UTC로 전날이어도 한국 날짜를 쓴다
+    expect(formatEventDay('2026-12-09T01:00:00+09:00')).toBe('12월 9일')
+    expect(fillCopy(copy.waiting.note, { day: '12월 8일' })).toContain('12월 8일')
+    expect(fillCopy('{day}, {none}', { day: 'A' })).toBe('A, {none}')
+  })
+
+  it('루트 주소는 시작 일시가 가장 늦은 회차로 보낸다', () => {
+    const latest = getLatestEventId()
+    const starts = listEventIds().map((id) => Date.parse(getEvent(id)?.startsAt ?? ''))
+    expect(Date.parse(getEvent(latest ?? '')?.startsAt ?? '')).toBe(Math.max(...starts))
   })
 })

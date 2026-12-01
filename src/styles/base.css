@@ -1,0 +1,121 @@
+/* 전역 기본값 (DESIGN.md 3.3, 4.2, 4.3, 8장) */
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    overflow-x: clip;
+    background: var(--bg);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 100px;
+    scroll-padding-bottom: 132px;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--text);
+    caret-color: var(--ink);
+    font-family: var(--f-ko);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+  }
+
+  ::selection {
+    background: var(--sel);
+    color: var(--ink);
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a {
+    color: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* 선 아이콘 (해, X, 체크, 화살표): 글자색을 따르고 끝을 둥글게 (5.3) */
+.icon-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+}
+
+/* 모드 전환 크로스페이드 (7.4): <html>에 320ms 동안 붙는다. 색만 바뀌고 이미지는 즉시 교체 */
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition:
+    background-color var(--t-theme) var(--ease-light),
+    color var(--t-theme) var(--ease-light),
+    border-color var(--t-theme) var(--ease-light),
+    fill var(--t-theme) var(--ease-light),
+    stroke var(--t-theme) var(--ease-light) !important;
+}
+
+/* 움직임 줄이기 (7.5): ?static도 같은 결과 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.is-static *,
+.is-static *::before,
+.is-static *::after {
+  animation: none !important;
+  transition: none !important;
+}

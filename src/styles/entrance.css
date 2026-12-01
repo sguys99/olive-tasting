@@ -1,0 +1,105 @@
+/* =========================================================
+   메인 장면과 입장 연출 (DESIGN.md 5.2, 6장, 7.2)
+   - 장면 사진은 아래 62%부터 투명해진다. 검정 오버레이 없음
+   - 입장: <html class="m-enter">일 때 한 번. index.html 인라인 스크립트가 붙이고,
+     화면을 건드리거나 사진 연출이 끝나면(최대 4초) 뗀다. 최종 상태는 연출이 없을 때와 같다
+   ========================================================= */
+
+.hero-photo {
+  -webkit-mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
+}
+
+.hero-photo .photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+  transform-origin: 50% 55%;
+}
+
+/* 라이트: 밝은 연출컷. 청회색 벽을 곱하기 합성으로 아이보리에 물들인다 */
+:root[data-theme="light"] .hero-photo {
+  background: var(--bg);
+}
+:root[data-theme="light"] .hero-photo .photo {
+  object-position: 46% 62%;
+  mix-blend-mode: multiply;
+}
+
+/* 입장: 어둠 속에서 불이 켜지듯 장면이 드러난다 (@property 미지원이면 밝기만 바뀐다) */
+@property --lit {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 140%;
+}
+
+.m-enter .hero-photo .photo {
+  -webkit-mask-image: radial-gradient(circle at var(--enter-focus), var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  mask-image: radial-gradient(circle at var(--enter-focus), var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  animation: light-on var(--t-enter) var(--ease-light) both;
+}
+
+@keyframes light-on {
+  0% {
+    --lit: 0%;
+    filter: var(--enter-from);
+    transform: scale(1.035);
+  }
+  45% {
+    filter: var(--enter-mid);
+  }
+  100% {
+    --lit: 140%;
+    filter: none;
+    transform: scale(1);
+  }
+}
+
+/* 제목 3줄: 350, 470, 590ms에 흐림과 브라운에서 선명하게 */
+.m-enter .hero-title > span {
+  animation: line-in 800ms var(--ease-light) both;
+}
+.m-enter .hero-title > span:nth-child(1) {
+  animation-delay: 350ms;
+}
+.m-enter .hero-title > span:nth-child(2) {
+  animation-delay: 470ms;
+}
+.m-enter .hero-title > span:nth-child(3) {
+  animation-delay: 590ms;
+}
+
+/* 로고, 밝게 버튼은 600ms, 날짜와 그 아래 글은 750ms에 페이드 */
+.m-enter .enter-chrome {
+  animation: fade-in 500ms ease 600ms both;
+}
+.m-enter .enter-copy {
+  animation: fade-in 600ms ease 750ms both;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    color: var(--brown);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 화면 전환 (7.4): 불투명도만 */
+.view-expose {
+  animation: fade-in var(--t-view) var(--ease-light) both;
+}

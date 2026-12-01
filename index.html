@@ -1,11 +1,66 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#1c1d14" />
-    <title>VANAPLACE 시음회</title>
+    <script>
+      /* 첫 페인트 전 모드 결정 (DESIGN.md 1장). OS 설정과 무관하게 기본 다크, 밝게 버튼의 선택은 localStorage vp-theme
+         theme-color 값은 tokens.css의 --bg와 같아야 한다. React가 마운트된 뒤 적용하면 깜박이므로 여기서 정한다 */
+      ;(function () {
+        var t = 'dark'
+        try {
+          var s = localStorage.getItem('vp-theme')
+          if (s === 'light' || s === 'dark') t = s
+        } catch (e) {}
+        var h = document.documentElement
+        h.setAttribute('data-theme', t)
+        if (t === 'light') {
+          document.querySelector('meta[name="color-scheme"]').content = 'light'
+          document.querySelector('meta[name="theme-color"]').content = '#f9f1e8'
+        }
+
+        /* 입장 연출 (7.2, 7.5): 회차 첫 화면(#/e/<회차>)에 처음 들어올 때만. 움직임 줄이기 또는 ?static이면 건너뛴다 */
+        var still =
+          /[?&]static(=|&|$)/.test(location.search) ||
+          (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
+        if (still) {
+          h.classList.add('is-static')
+          return
+        }
+        if (!/^(#\/?|#\/e\/[^/?]+\/?)?$/.test(location.hash)) return
+        h.classList.add('m-enter')
+        var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart']
+        function done() {
+          h.classList.remove('m-enter')
+          evs.forEach(function (e) {
+            removeEventListener(e, done, true)
+          })
+        }
+        evs.forEach(function (e) {
+          addEventListener(e, done, { capture: true, passive: true })
+        })
+        addEventListener('animationend', function (e) {
+          if (e.animationName === 'light-on') done()
+        })
+        setTimeout(done, 4000)
+      })()
+    </script>
+    <title>VANAPLACE 시음 노트</title>
+    <meta name="description" content="VANAPLACE 시음회에서 오일과 발사믹을 맛보고 기록하는 시음 노트" />
+    <meta property="og:title" content="VANAPLACE 시음 노트" />
+    <meta property="og:description" content="VANAPLACE 시음회에서 오일과 발사믹을 맛보고 기록하는 시음 노트" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:," />
+    <!-- 웹폰트 (3.1): Google Fonts가 한글을 unicode-range 조각으로 나눠 화면에 쓰인 글자 조각만 받는다
+         Bricolage는 opsz 축을 빼면 53KB 줄고 12~22px에서 모양 차이가 거의 없어 wdth, wght 축만 받는다 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wdth,wght@85..90,300..500&family=IBM+Plex+Sans+KR:wght@200;300;400;500&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

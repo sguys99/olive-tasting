@@ -86,6 +86,8 @@ export interface EventData {
   /** 회차 코드. QR 주소 #/e/<eventId> */
   eventId: string
   title: string
+  /** 메인 제목을 의미 단위로 끊은 줄 (DESIGN.md 3.3). 공백으로 이으면 title과 같다. 마지막 줄이 강조 */
+  titleLines: string[]
   eyebrow: string
   subtitle: string
   /** 시작 일시 (ISO 8601, KST) */
@@ -130,4 +132,45 @@ export interface TastingContent {
     utmSource: string
     utmMedium: string
   }
+}
+
+/** 이미지 한 장. src는 public/ 기준 상대 경로, 화면에서는 assetUrl()로 base를 붙인다 */
+export interface ImageAsset {
+  src: string
+  width: number
+  height: number
+  alt: string
+}
+
+/** 회차와 무관한 화면 문구와 브랜드 자산 (copy.json) */
+export interface SiteCopy {
+  site: {
+    /** 브라우저 탭 제목 */
+    title: string
+    /** 브랜드 사이트 주소 (UTM 없음) */
+    brandUrl: string
+  }
+  brand: {
+    logo: {
+      alt: string
+      width: number
+      height: number
+      /** 어두운 바탕용 (밝은 워드마크) */
+      onDark: string
+      /** 밝은 바탕용 (어두운 워드마크) */
+      onLight: string
+    }
+    /** 메인 장면 사진. 모드마다 한 장 */
+    scene: { dark: ImageAsset; light: ImageAsset }
+  }
+  theme: {
+    /** 밝게 버튼의 보이는 글자. 상태에 따라 바꾸지 않는다 */
+    toggle: string
+    /** 읽기 이름 보충 ("밝게" + " 보기") */
+    toggleSrSuffix: string
+  }
+  /** 브랜드 대기 화면 (4단계 메인 구현 전). {day}는 회차 날짜 */
+  waiting: { note: string }
+  /** 없는 회차 코드 */
+  notFound: { title: string; body: string; link: string; linkSrSuffix: string }
 }

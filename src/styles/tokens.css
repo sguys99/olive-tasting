@@ -1,0 +1,293 @@
+/* =========================================================
+   디자인 토큰: 루트 DESIGN.md frontmatter와 2, 3, 4, 7장을 1:1로 옮긴다
+   - 원본 값은 CSS 변수(--bg 등)에 두고, Tailwind 테마(@theme inline)는 그 변수를 가리킨다
+   - 다크가 기본. 라이트는 <html data-theme="light">에서 같은 변수를 덮어쓴다 (OS 설정 미사용)
+   - 값을 바꾸거나 더할 때는 DESIGN.md를 먼저 고친다
+   ========================================================= */
+
+:root {
+  color-scheme: dark;
+
+  /* 색: 다크 (DESIGN.md 2.1) */
+  --bg: #1c1d14;
+  --bg-2: #25261b;
+  --stage: transparent;
+  --ink: #f9f1e8;
+  --text: #e2d8c9;
+  --muted: #b3ae92;
+  --brown: #bba692;
+  --dim: #9b977d;
+  --line: #3a3b2d;
+  --line-2: #6f705d;
+  --floor: #4a4733;
+  --shade: #0e0f09;
+  --gold: #eaaf06;
+  --warn: #e8a184;
+  --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, 0.04);
+  --wash-2: rgba(249, 241, 232, 0.07);
+  /* 마스크 알파 기준. 색으로 보이지 않는다 */
+  --mask: #000;
+
+  /* 노출 연출의 출발 상태 (DESIGN.md 7.2~7.4): 다크는 빛이 오른다 */
+  --enter-from: brightness(0.08);
+  --enter-mid: brightness(0.7);
+  --lamp-from: brightness(0.15);
+  --flare: brightness(1.22);
+  --bottle-off: brightness(0.32) saturate(0.7);
+  --bottle-off-o: 0.55;
+  /* 입장 사진의 빛 중심 (7.2) */
+  --enter-focus: 54% 38%;
+
+  /* 서체 (3.1) */
+  --f-ko: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* Bricolage 폭 축: 숫자, 카운터, 위치는 85, 그 밖의 영문은 90 */
+  --wdth-num: 85;
+  --wdth-en: 90;
+
+  /* 고정 영역 (4.2, 4.3) */
+  --gutter: 24px;
+  --page-w: 430px;
+  --bar-h: 56px;
+  --tab-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  /* 상단 로고, 밝게 버튼 줄의 위 여백. 로고 윗변이 약 32px에 온다 (5.2) */
+  --chrome-top: calc(16px + var(--safe-t));
+  /* 고정 바가 없는 화면의 맨 아래 여백 */
+  --page-bottom: calc(32px + var(--safe-b));
+
+  /* 컴포넌트 상수 (5.2, 5.3, 6장) */
+  --hero-h: 440px;
+  --hero-fade-start: 62%;
+  --logo-w-hero: 112px;
+  --logo-w: 96px;
+  --when-rule-w: 28px;
+  --icon-sun: 15px;
+  --icon-stroke: 1.1;
+  --touch: 44px;
+  --touch-lg: 56px;
+
+  /* 모션 시간 (7.1). 이징은 아래 @theme static */
+  --t-press: 120ms;
+  --t-fast: 180ms;
+  --t-base: 240ms;
+  --t-theme: 260ms;
+  --t-open: 320ms;
+  --t-view: 360ms;
+  --t-light: 460ms;
+  --t-lamp: 620ms;
+  --t-enter: 1400ms;
+}
+
+/* 색: 라이트 (DESIGN.md 2.2). 밝게 버튼으로만 켠다 */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f9f1e8;
+  --bg-2: #f0e6d8;
+  --stage: #ece2d2;
+  --ink: #2c2d08;
+  --text: #3b3a1f;
+  --muted: #5c5a42;
+  --brown: #6d5e5c;
+  --dim: #69654f;
+  --line: #dcd1bf;
+  --line-2: #797d58;
+  --floor: #d8cab2;
+  --shade: #a4977d;
+  --gold: #a87700;
+  --warn: #a3472a;
+  --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, 0.04);
+  --wash-2: rgba(44, 45, 8, 0.07);
+
+  /* 라이트는 종이 위에 사진이 현상되듯 */
+  --enter-from: brightness(1.3) saturate(0.2);
+  --enter-mid: brightness(1.1) saturate(0.65);
+  --lamp-from: brightness(1.18) saturate(0.3);
+  --flare: brightness(1.08) saturate(1.12);
+  --bottle-off: saturate(0.45) contrast(0.85);
+  --bottle-off-o: 0.42;
+  --enter-focus: 46% 58%;
+}
+
+/* Tailwind 테마. 기본 팔레트, 그림자, 반경, 간격 배수를 지워 토큰 밖의 값을 쓸 수 없게 한다 */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+  --blur-*: initial;
+  --spacing: initial;
+  --spacing-*: initial;
+  --container-*: initial;
+  --font-weight-*: initial;
+  --tracking-*: initial;
+  --leading-*: initial;
+}
+
+@theme inline {
+  /* 색 */
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-stage: var(--stage);
+  --color-ink: var(--ink);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brown: var(--brown);
+  --color-dim: var(--dim);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-floor: var(--floor);
+  --color-shade: var(--shade);
+  --color-gold: var(--gold);
+  --color-warn: var(--warn);
+  --color-sel: var(--sel);
+  --color-wash-1: var(--wash-1);
+  --color-wash-2: var(--wash-2);
+
+  /* 서체 */
+  --font-ko: var(--f-ko);
+  --font-en: var(--f-en);
+  --font-mark: var(--f-mark);
+
+  /* 굵기: 쓰는 값만 */
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+
+  /* 반경 (5.1): 모서리 0, 원은 점에만 */
+  --radius-none: 0px;
+  --radius-dot: 50%;
+
+  /* 간격 (4.1): 4px 척도와 고정 영역 */
+  --spacing-0: 0px;
+  --spacing-px: 1px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --spacing-gutter: var(--gutter);
+  --spacing-bar-h: var(--bar-h);
+  --spacing-tab-h: var(--tab-h);
+  --spacing-touch: var(--touch);
+  --spacing-touch-lg: var(--touch-lg);
+
+  /* 폭 (4.2) */
+  --container-page: var(--page-w);
+  --container-lede: 30ch;
+}
+
+/* 이징 (7.1). 시간은 :root의 --t-*를 duration-(--t-fast) 형태로 쓴다 */
+@theme static {
+  --ease-light: cubic-bezier(0.33, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+/* 글자 단계 (3.2). 변수 이름 충돌을 피하려 inline이 아닌 @theme에 값으로 둔다 */
+@theme {
+  --text-mark-xl: 5.75rem;
+  --text-mark-xl--line-height: 1;
+  --text-mark-xl--letter-spacing: -0.04em;
+  --text-mark-xl--font-weight: 200;
+
+  --text-display: 1.875rem;
+  --text-display--line-height: 1.3;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 300;
+
+  --text-title: 1.5625rem;
+  --text-title--line-height: 1.3;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 400;
+
+  --text-numeral: 1.375rem;
+  --text-numeral--line-height: 1;
+  --text-numeral--letter-spacing: -0.02em;
+  --text-numeral--font-weight: 400;
+
+  --text-lead: 1.3125rem;
+  --text-lead--line-height: 1.5;
+  --text-lead--letter-spacing: -0.02em;
+  --text-lead--font-weight: 400;
+
+  --text-metric: 1.3125rem;
+  --text-metric--line-height: 1.35;
+  --text-metric--letter-spacing: -0.015em;
+  --text-metric--font-weight: 400;
+
+  --text-input-lg: 1.1875rem;
+  --text-input-lg--line-height: 1.4;
+  --text-input-lg--letter-spacing: -0.01em;
+  --text-input-lg--font-weight: 400;
+
+  --text-heading-sm: 1.0625rem;
+  --text-heading-sm--line-height: 1.5;
+  --text-heading-sm--letter-spacing: -0.01em;
+  --text-heading-sm--font-weight: 500;
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.65;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+
+  --text-body-sm: 0.9375rem;
+  --text-body-sm--line-height: 1.5;
+  --text-body-sm--letter-spacing: 0em;
+  --text-body-sm--font-weight: 400;
+
+  --text-meta-en: 0.9375rem;
+  --text-meta-en--line-height: 1.45;
+  --text-meta-en--letter-spacing: 0.02em;
+  --text-meta-en--font-weight: 400;
+
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.5;
+  --text-label--letter-spacing: 0em;
+  --text-label--font-weight: 400;
+
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+  --text-caption--letter-spacing: 0em;
+  --text-caption--font-weight: 400;
+
+  --text-label-en: 0.75rem;
+  --text-label-en--line-height: 1.4;
+  --text-label-en--letter-spacing: 0.18em;
+  --text-label-en--font-weight: 500;
+
+  /* 기호 (3.4): A B C 크기. 원문자는 .mark-circled로 1.25배 */
+  --text-mark-md: 1.25rem;
+  --text-mark-md--line-height: 1;
+  --text-mark-md--letter-spacing: 0em;
+  --text-mark-md--font-weight: 400;
+
+  --text-mark-sm: 1.125rem;
+  --text-mark-sm--line-height: 1;
+  --text-mark-sm--letter-spacing: 0em;
+  --text-mark-sm--font-weight: 400;
+}
+
+/* Bricolage 폭 축 */
+@utility wdth-en {
+  font-variation-settings: "wdth" var(--wdth-en);
+}
+@utility wdth-num {
+  font-variation-settings: "wdth" var(--wdth-num);
+}
