@@ -1,0 +1,182 @@
+{
+  "event": {
+    "title": "그리스의 오일과 모데나의 발사믹, 그리고 피아이씨비의 저녁",
+    "eyebrow": "VANAPLACE × PICB, Tasting & Dining",
+    "subtitle": "올리브오일 3종, 발사믹 3종, 스페셜 디너",
+    "date": "2026-12-08",
+    "dateLabel": "12.8 TUE 19:00",
+    "venue": "PICB",
+    "guests": 12
+  },
+  "products": [
+    {
+      "symbol": "①",
+      "group": "oil",
+      "nameKo": "트로피코 4Drops",
+      "nameEn": "Trofico 4Drops Extra Virgin Olive Oil",
+      "producer": "Trofico S.A. (탐포스 가문)",
+      "origin": "크레타, 펠로폰네소스, 북부, 중부 블렌딩, 그리스",
+      "tagline": "풀 내음 뒤로 번지는 은은한 과일 향",
+      "story": "1952년 그리스 아그리니오에서 탐포스 가문이 시작한 올리브 회사로, 지금은 3대째가 이끌고 있습니다. 크레타, 펠로폰네소스, 그리스 북부와 중부, 네 지역에서 자란 올리브를 한 병에 블렌딩합니다. 손으로 수확해 27도 이하의 낮은 온도에서 천천히 압착합니다.",
+      "metrics": [
+        { "label": "산도", "value": "0.5% 이하", "note": "엑스트라 버진 기준 0.8% 이하" },
+        { "label": "원료", "value": "유기농 올리브 100%" },
+        { "label": "압착", "value": "27°C 이하 저온 압착" },
+        { "label": "수상", "value": "런던 IOOC 2024 플래티넘" }
+      ],
+      "pairing": null,
+      "image": "../assets/bottle-trofico.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=1&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "TROFICO_4DROPS_소개서.pdf p3",
+        "TROFICO_4DROPS_소개서.pdf p6",
+        "TROFICO_4DROPS_소개서.pdf p7",
+        "TROFICO_4DROPS_소개서.pdf p8",
+        "TROFICO_4DROPS_소개서.pdf p10"
+      ]
+    },
+    {
+      "symbol": "②",
+      "group": "oil",
+      "nameKo": "바실라키스 MG200",
+      "nameEn": "Vassilakis MG200 My Olive Oil",
+      "producer": "바실라키스 가문 (Vassilakis)",
+      "origin": "크레타 미라벨로, 그리스",
+      "tagline": "부드럽고 둥근, 매일 곁에 두는 맛",
+      "story": "1865년 크레타 북동부 미라벨로 계곡에 이 지역 최초의 석조 올리브 압착소를 세운 바실라키스 가문이 다섯 세대째 같은 땅을 지키고 있습니다. 석회암 토양과 해양성 기후에서 자란 코로네이키 품종을 손으로 수확합니다. MG200은 열매가 초록에서 보라로 물드는 시기에 거둬 쓴맛과 매운맛이 덜하고 질감이 부드럽습니다.",
+      "metrics": [
+        { "label": "산도", "value": "0.29%", "note": "국제 기준 0.8% 이하" },
+        { "label": "폴리페놀", "value": "844 mg/kg" },
+        { "label": "과산화물가", "value": "5.9", "note": "국제 기준 20 이하" },
+        { "label": "수확", "value": "중기 수확 (Mid Harvest)" }
+      ],
+      "pairing": "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜",
+      "image": "../assets/bottle-vassilakis-mg200.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=4&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "바실라키스_소개서.pdf p4",
+        "바실라키스_소개서.pdf p7",
+        "바실라키스_소개서.pdf p8",
+        "바실라키스_소개서.pdf p21",
+        "바실라키스_소개서.pdf p22",
+        "바실라키스_소개서.pdf p23",
+        "바실라키스_소개서.pdf p25"
+      ]
+    },
+    {
+      "symbol": "③",
+      "group": "oil",
+      "nameKo": "바실라키스 EG200",
+      "nameEn": "Vassilakis Estate EG200 Early Harvest",
+      "producer": "바실라키스 가문 (Vassilakis)",
+      "origin": "크레타 미라벨로, 그리스",
+      "tagline": "초록 올리브의 싱그러운 쌉싸름",
+      "story": "바실라키스 가문이 1865년부터 올리브를 길러 온 크레타 미라벨로 계곡의 코로네이키 올리브로 만듭니다. EG200은 열매가 아직 초록일 때 일찍 거둔 첫 수확분만 담았습니다. 수확량은 적지만 풀향과 허브향이 가장 선명한 시기입니다.",
+      "metrics": [
+        { "label": "산도", "value": "0.23%", "note": "국제 기준 0.8% 이하" },
+        { "label": "폴리페놀", "value": "841 mg/kg" },
+        { "label": "과산화물가", "value": "6.7", "note": "국제 기준 20 이하" },
+        { "label": "수확", "value": "조기 수확 (Early Harvest)" }
+      ],
+      "pairing": "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리",
+      "image": "../assets/bottle-vassilakis-eg200.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=3&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "바실라키스_소개서.pdf p4",
+        "바실라키스_소개서.pdf p7",
+        "바실라키스_소개서.pdf p18",
+        "바실라키스_소개서.pdf p19",
+        "바실라키스_소개서.pdf p20",
+        "바실라키스_소개서.pdf p25"
+      ]
+    },
+    {
+      "symbol": "A",
+      "group": "balsamic",
+      "nameKo": "발레리 다크",
+      "nameEn": "Acetaia Valeri Aceto Balsamico di Modena IGP Custode",
+      "producer": "Acetaia Valeri",
+      "origin": "모데나, 이탈리아",
+      "tagline": "벨벳 같은 단맛, 길고 깨끗한 여운",
+      "story": "모데나의 발사믹 공방 아세타이아 발레리가 만든 모데나 IGP 발사믹입니다. 람브루스코와 트레비아노 포도로 빚고 색소, 보존료, 농축제를 넣지 않았습니다. 잘 익은 과실 향으로 시작해 나무와 바닐라가 은은하게 스치고, 단맛과 산미가 함께 오래 남습니다.",
+      "metrics": [
+        { "label": "밀도", "value": "1.35" },
+        { "label": "인증", "value": "모데나 IGP (DPC030 준수)" },
+        { "label": "포도 품종", "value": "람브루스코, 트레비아노" },
+        { "label": "첨가물", "value": "색소, 보존료, 농축제 없음" }
+      ],
+      "pairing": "스테이크나 로스트 위 마지막 한 방울, 버섯 리소토, 파르미지아노 레지아노, 바닐라 젤라토",
+      "image": "../assets/bottle-valeri-dark.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=33&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "바나플레이스 시음회 설명자료.pdf p23",
+        "VANAPLACE_IR_Deck.pdf p6",
+        "img/Valeri/2026.10.21. 다크 상세페이지/detail_06.jpg",
+        "img/Valeri/2026.10.21. 다크 상세페이지/detail_08.jpg"
+      ]
+    },
+    {
+      "symbol": "B",
+      "group": "balsamic",
+      "nameKo": "카스텔리 이오티 화이트",
+      "nameEn": "Castelli White Balsamic Condiment, Il Barricato",
+      "producer": "Acetaia Castelli (이오티 가문)",
+      "origin": "리오 살리체토, 이탈리아",
+      "tagline": "살구와 배를 닮은 밝은 산미",
+      "story": "1895년 이탈리아 리오 살리체토에서 주세페 폴리가 가족을 위해 발사믹을 빚기 시작했고, 네 세대째 같은 방식을 지키고 있습니다. 30ha 자가 포도밭에서 포도를 직접 기르고, 나무 배럴에서 오래 숙성합니다. 화이트는 스페르골라와 트레비아노로 만든 오크 숙성 콘디멘토로, 살구와 배의 산미 뒤에 균형 잡힌 단맛이 따라옵니다.",
+      "metrics": [
+        { "label": "밀도", "value": "1.29" },
+        { "label": "산도", "value": "4.3%", "note": "초산 함량" },
+        { "label": "포도 품종", "value": "스페르골라, 트레비아노" },
+        { "label": "첨가물", "value": "색소, 보존료, 농축제 없음" }
+      ],
+      "pairing": "생선과 해산물, 샐러드와 채소, 반숙란 마무리, 과일 디저트",
+      "image": "../assets/bottle-castelli-white.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=27&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "Castelli Iotti_소개서 .pdf p3",
+        "Castelli Iotti_소개서 .pdf p4",
+        "Castelli Iotti_소개서 .pdf p5",
+        "Castelli Iotti_소개서 .pdf p8",
+        "Castelli Iotti_소개서 .pdf p9",
+        "바나플레이스 시음회 설명자료.pdf p22"
+      ]
+    },
+    {
+      "symbol": "C",
+      "group": "balsamic",
+      "nameKo": "카스텔리 이오티 다크",
+      "nameEn": "Castelli Balsamic Vinegar of Modena IGP",
+      "producer": "Acetaia Castelli (이오티 가문)",
+      "origin": "리오 살리체토, 이탈리아",
+      "tagline": "블랙체리와 무화과, 은은한 나무 향",
+      "story": "1895년부터 네 세대에 걸쳐 발사믹을 빚어 온 카스텔리 가문의 모데나 IGP 발사믹입니다. 자가 포도밭의 람브루스코와 트레비아노를 쓰고, 캐러멜 색소 없이 나무 배럴에서 자연 숙성해 농도를 끌어올렸습니다. 블랙체리와 무화과의 과실 향에 나무 향이 조용히 녹아 있습니다.",
+      "metrics": [
+        { "label": "밀도", "value": "1.35", "note": "IGP 최소 기준 1.06" },
+        { "label": "산도", "value": "6%", "note": "초산 함량" },
+        { "label": "인증", "value": "모데나 IGP (DPC030 준수)" },
+        { "label": "포도 품종", "value": "람브루스코, 트레비아노" }
+      ],
+      "pairing": "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림",
+      "image": "../assets/bottle-castelli-dark.webp",
+      "shopUrl": "https://vanaplace.com/shop_view/?idx=26&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb",
+      "sources": [
+        "Castelli Iotti_소개서 .pdf p3",
+        "Castelli Iotti_소개서 .pdf p4",
+        "Castelli Iotti_소개서 .pdf p5",
+        "Castelli Iotti_소개서 .pdf p6",
+        "Castelli Iotti_소개서 .pdf p7",
+        "Castelli Iotti_소개서 .pdf p9",
+        "바나플레이스 시음회 설명자료.pdf p22"
+      ]
+    }
+  ],
+  "flavorTags": {
+    "oil": ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"],
+    "balsamic": ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"]
+  },
+  "preference": ["매우 좋음", "좋음", "보통"],
+  "copy": {
+    "memoHint": "익명으로 결과에 공유됩니다"
+  }
+}
