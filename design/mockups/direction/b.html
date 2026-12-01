@@ -24,7 +24,14 @@
     var still = q.has('static') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     var h = document.documentElement;
     if (still) { h.classList.add('is-static'); return; }
-    if (!location.hash || location.hash === '#main') h.classList.add('m-enter');
+    if (location.hash && location.hash !== '#main') return;
+    h.classList.add('m-enter');
+    /* 화면을 한 번 건드리면 바로 최종 상태, 아니면 연출이 끝난 뒤 정리 */
+    var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    function done() { h.classList.remove('m-enter'); evs.forEach(function (e) { removeEventListener(e, done, true); }); }
+    evs.forEach(function (e) { addEventListener(e, done, { capture: true, passive: true }); });
+    addEventListener('animationend', function (e) { if (e.animationName === 'light-on') done(); });
+    setTimeout(done, 4000);
   })();
 </script>
 <style>
@@ -37,14 +44,18 @@
   /* 색 */
   --bg: #1c1d14;        /* 올리브 블랙 바탕 */
   --bg-2: #25261b;      /* 한 단계 밝은 면 (입력 영역, 바) */
-  --spot: #3a3a2a;      /* 병 뒤 조명 웅덩이 중심 */
   --ink: #f9f1e8;       /* 아이보리 제목 15.2:1 */
   --text: #e2d8c9;      /* 본문, 눈부심을 낮춘 아이보리 12.1:1 */
   --muted: #b3ae92;     /* 올리브 보조 글자 7.6:1 */
   --brown: #bba692;     /* 브라운 보조 글자 7.3:1 */
-  --dim: #8f8b72;       /* 잠금, 비활성 4.9:1 */
+  --dim: #9b977d;       /* 잠금, placeholder 5.8:1 (낮은 밝기 대비 한 단계 올림) */
   --line: #3a3b2d;      /* 괘선 */
-  --line-2: #5c5d4c;    /* 강조 괘선, 입력 밑줄 */
+  --line-2: #6f705d;    /* 강조 괘선, 입력 밑줄 3.4:1 (입력 경계 3:1 이상) */
+  --floor: #4a4733;     /* 병 아래 테이블에 떨어진 빛 중심 */
+  --shade: #0e0f09;     /* 병 바닥 접지 그림자 */
+  --wash-1: rgba(249, 241, 232, .04);  /* 눌림, 호버 면 */
+  --wash-2: rgba(249, 241, 232, .07);
+  --mask: #000;         /* 마스크 알파 기준 (색으로 보이지 않음) */
   --gold: #eaaf06;      /* 오일 골드, 선택 표시 한 점 */
   --warn: #e8a184;      /* 입력 오류, 테라코타 */
   /* 서체 */
@@ -62,13 +73,16 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; scroll-padding-top: 100px; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; scroll-padding-top: 100px; }
 body {
-  margin: 0; background: var(--bg); color: var(--text);
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text); caret-color: var(--ink);
   font-family: var(--f-ko); font-size: 16px; line-height: 1.65; font-weight: 400;
   -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word;
 }
 img { display: block; max-width: 100%; }
+::selection { background: var(--line-2); color: var(--ink); }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; -webkit-tap-highlight-color: transparent; }
@@ -103,17 +117,17 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, transform 120ms ease;
 }
 .btn-line .arr { font-family: var(--f-en); font-weight: 300; transition: transform var(--t-fast) var(--ease-out); }
-.btn-line:hover { border-color: var(--text); background: rgba(249, 241, 232, .04); }
+.btn-line:hover { border-color: var(--text); background: var(--wash-1); }
 .btn-line:hover .arr { transform: translateX(3px); }
-.btn-line:active { transform: scale(.985); background: rgba(249, 241, 232, .07); }
+.btn-line:active { transform: scale(.985); background: var(--wash-2); }
 .btn-line--solid { background: var(--bg-2); border-color: var(--muted); }
 
 /* =================== 메인 (입장) =================== */
 .hero { position: relative; }
 .hero-photo {
   position: relative; height: 440px; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-          mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, var(--mask) 62%, transparent 100%);
+          mask-image: linear-gradient(to bottom, var(--mask) 62%, transparent 100%);
 }
 .hero-photo .photo {
   width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%;
@@ -173,25 +187,25 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 
 .startbar { bottom: 0; padding: 12px var(--g) calc(14px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 
-/* 입장 연출: 어둠 속에서 불이 켜지듯 병과 제목이 드러난다 */
+/* 입장 연출: 어둠 속에서 불이 켜지듯 장면이 드러난다. 약 1.4초, 화면을 건드리면 즉시 끝난다
+   시작 버튼은 0.6초에 이미 보인다 (입장을 막지 않는다) */
 @property --lit { syntax: "<percentage>"; inherits: false; initial-value: 140%; }
 .m-enter .hero-photo .photo {
-  -webkit-mask-image: radial-gradient(circle at 54% 38%, #000 var(--lit), transparent calc(var(--lit) + 34%));
-          mask-image: radial-gradient(circle at 54% 38%, #000 var(--lit), transparent calc(var(--lit) + 34%));
-  animation: light-on 2200ms var(--ease-light) 200ms both;
+  -webkit-mask-image: radial-gradient(circle at 54% 38%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+          mask-image: radial-gradient(circle at 54% 38%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  animation: light-on 1400ms var(--ease-light) both;
 }
 @keyframes light-on {
   0%   { --lit: 0%; filter: brightness(.08); transform: scale(1.035); }
   45%  { filter: brightness(.7); }
   100% { --lit: 140%; filter: brightness(1); transform: scale(1); }
 }
-.m-enter .hero-logo { animation: fade-in 900ms ease 1500ms both; }
-.m-enter .hero h1 span { animation: line-in 1100ms var(--ease-light) both; }
-.m-enter .hero h1 span:nth-child(1) { animation-delay: 1050ms; }
-.m-enter .hero h1 span:nth-child(2) { animation-delay: 1250ms; }
-.m-enter .hero h1 span:nth-child(3) { animation-delay: 1450ms; }
-.m-enter .hero-when, .m-enter .hero-lede { animation: fade-in 900ms ease 1800ms both; }
-.m-enter .entry, .m-enter .startbar { animation: fade-in 700ms ease 2200ms both; }
+.m-enter .hero h1 span { animation: line-in 800ms var(--ease-light) both; }
+.m-enter .hero h1 span:nth-child(1) { animation-delay: 350ms; }
+.m-enter .hero h1 span:nth-child(2) { animation-delay: 470ms; }
+.m-enter .hero h1 span:nth-child(3) { animation-delay: 590ms; }
+.m-enter .hero-logo, .m-enter .startbar { animation: fade-in 500ms ease 600ms both; }
+.m-enter .hero-when, .m-enter .hero-lede, .m-enter .entry-body { animation: fade-in 600ms ease 750ms both; }
 @keyframes line-in { from { opacity: 0; filter: blur(3px); color: var(--brown); } to { opacity: 1; filter: blur(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
@@ -208,14 +222,15 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .order-top .row2 { display: flex; justify-content: space-between; align-items: center; height: 52px; }
 .rail { display: flex; align-items: center; margin-left: -12px; }
 .rail button {
-  width: 40px; height: 48px; font-family: var(--f-mark); font-weight: 300; font-size: 19px; color: var(--dim);
+  width: 40px; height: 48px; font-family: var(--f-mark); font-weight: 400; font-size: 19px; color: var(--dim);
   position: relative; transition: color var(--t-fast) ease;
 }
 .rail button::after { /* 기록한 제품: 짧은 밑선 */
   content: ""; position: absolute; left: 50%; bottom: 8px; width: 12px; height: 1px; margin-left: -6px;
   background: currentColor; opacity: 0; transition: opacity var(--t-fast) ease;
 }
-.rail button.is-done { color: var(--muted); }
+.rail button.c { font-size: 24px; }  /* 원문자는 같은 크기에서 A B C보다 작아 보여 키운다 */
+.rail button.is-done { color: var(--text); }
 .rail button.is-done::after { opacity: 1; }
 .rail button[aria-current="true"] { color: var(--ink); }
 .rail .sep { width: 1px; height: 18px; background: var(--line-2); margin: 0 8px; }
@@ -228,16 +243,23 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 }
 .track::-webkit-scrollbar { display: none; }
 .slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 var(--g); }
-.stage { position: relative; height: 288px; display: grid; place-items: center; }
-.stage::before { /* 병 뒤에 고이는 빛: 선호가 높을수록 조금 더 밝다 */
-  content: ""; position: absolute; inset: 8px -24px 0;
-  background: radial-gradient(ellipse 46% 52% at 50% 56%, var(--spot), transparent 72%);
-  opacity: calc(var(--lux, .5) * var(--on, 0)); transition: opacity 600ms var(--ease-light);
+.stage { position: relative; height: 288px; display: grid; place-items: end center; padding-bottom: 24px; }
+/* 빛: 병 뒤 후광이 아니라 위에서 내려온 빛이 테이블에 떨어진 타원. 선호가 높을수록 조금 더 밝다 */
+.stage::before, .d-stage::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 300px; height: 52px; margin-left: -150px;
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%);
+}
+.stage::before { opacity: calc(var(--lux, .5) * var(--on, 0)); transition: opacity 600ms var(--ease-light); }
+.stage::after, .d-stage::after { /* 병 바닥 접지 그림자 */
+  content: ""; position: absolute; left: 50%; bottom: 20px; width: 120px; height: 12px; margin-left: -60px;
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1;
 }
 .slide.is-lit { --on: 1; }
 .stage .mark { position: absolute; left: 0; top: 14px; font-size: 92px; letter-spacing: -.04em; z-index: 1; }
 .stage .bottle {
-  position: relative; height: 236px; width: auto; z-index: 1;
+  position: relative; height: 236px; width: auto; z-index: 2;
+  margin-bottom: calc(var(--sink, 0) * -236px); /* 임시 누끼의 아래 투명 여백만큼 내려 바닥 빛에 세운다 */
+  clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0);
   filter: brightness(.32) saturate(.7); opacity: .55;
   transition: filter var(--t-light) var(--ease-light), opacity var(--t-light) var(--ease-light);
 }
@@ -251,13 +273,11 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .p-name h2 { margin: 0; font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
 .p-tag { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
 .see {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 0 8px;
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0;
   font-size: 14px; color: var(--text); text-decoration: none; background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat;
   transition: background-size var(--t-fast) ease;
 }
 .see:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
-.see .arr { font-family: var(--f-en); transition: transform var(--t-fast) var(--ease-out); }
-.see:hover .arr { transform: translateX(3px); }
 
 .prefs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 22px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .prefs button {
@@ -266,7 +286,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   transition: color var(--t-fast) ease, background-color var(--t-fast) ease;
 }
 .prefs button + button { border-left: 1px solid var(--line); }
-.prefs button:active { background: rgba(249, 241, 232, .05); }
+.prefs button:active { background: var(--wash-1); }
 .prefs .pt { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); opacity: 0; transform: scale(.3); transition: opacity 320ms var(--ease-light), transform 420ms var(--ease-out); }
 .prefs button[aria-pressed="true"] { color: var(--ink); background: var(--bg-2); }
 .prefs button[aria-pressed="true"] .pt { opacity: 1; transform: scale(1); }
@@ -295,14 +315,15 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .memo input::placeholder { color: var(--dim); }
 .memo input:focus, .memo input:focus-visible { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
 .memo p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
-.swipe-hint { margin: 26px 0 0; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+.swipe-hint { margin: 26px 0 0; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
 .swipe-hint button { min-height: 44px; color: var(--text); font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
-.swipe-hint button .m { font-family: var(--f-mark); font-weight: 300; font-size: 18px; color: var(--ink); }
+.swipe-hint button .m { font-family: var(--f-mark); font-weight: 400; font-size: 18px; color: var(--ink); }
+.swipe-hint button .m.c { font-size: 22px; }
 
 /* 하단 탭 */
 .tabs { bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
 .tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 15px; color: var(--muted); }
-.tabs button small { font-size: 12px; color: var(--dim); }
+.tabs button small { font-size: 13px; color: var(--dim); }
 .tabs button[aria-current="page"] { color: var(--ink); }
 .tabs button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; margin-left: -14px; height: 1px; background: var(--ink); }
 .tabs button.is-locked { color: var(--dim); }
@@ -317,19 +338,18 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .d-top { position: sticky; top: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; height: 56px; padding: 0 var(--g); background: var(--bg); }
 .d-close { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); margin-left: -4px; padding: 0 4px; }
 .d-close svg { width: 16px; height: 16px; stroke: currentColor; }
-.d-pos { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; color: var(--muted); }
-.d-stage { position: relative; height: 272px; display: grid; place-items: center; margin: 0 var(--g); }
-.d-stage::before { content: ""; position: absolute; inset: 0 -24px; background: radial-gradient(ellipse 44% 50% at 50% 52%, var(--spot), transparent 72%); }
+.d-pos { display: inline-flex; align-items: baseline; gap: 14px; font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; color: var(--muted); }
+.d-stage { position: relative; height: 272px; display: grid; place-items: end center; padding-bottom: 24px; margin: 0 var(--g); }
 .d-stage .mark { position: absolute; left: 0; top: 4px; font-size: 92px; letter-spacing: -.04em; z-index: 1; }
-.d-stage .bottle { position: relative; z-index: 1; height: 200px; width: auto; }
+.d-stage .bottle { position: relative; z-index: 2; height: 200px; width: auto; margin-bottom: calc(var(--sink, 0) * -200px); clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0); }
 .is-on .d-stage .bottle { animation: lamp 620ms var(--ease-light) 80ms both; }
 @keyframes lamp { from { filter: brightness(.15); opacity: .4; } to { filter: brightness(1); opacity: 1; } }
 .d-body { padding: 8px var(--g) calc(120px + env(safe-area-inset-bottom)); }
-.d-body h1 { margin: 10px 0 0; font-size: 30px; line-height: 1.28; font-weight: 400; letter-spacing: -.03em; color: var(--ink); }
+.d-body h1 { margin: 4px 0 0; font-size: 30px; line-height: 1.28; font-weight: 400; letter-spacing: -.03em; color: var(--ink); }
 .d-en { margin: 8px 0 0; font-family: var(--f-en); font-size: 15px; font-weight: 300; color: var(--muted); font-variation-settings: "wdth" 92; line-height: 1.45; }
 .d-origin { display: flex; gap: 12px; align-items: baseline; margin: 18px 0 0; font-size: 15px; color: var(--brown); }
 .d-origin i { flex: none; width: 24px; height: 1px; background: var(--line-2); align-self: center; }
-.d-tag { margin: 28px 0 0; font-size: 21px; line-height: 1.5; font-weight: 300; color: var(--ink); letter-spacing: -.02em; }
+.d-tag { margin: 28px 0 0; font-size: 21px; line-height: 1.5; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
 .d-sec { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 18px; }
 .d-sec h2 { margin: 0 0 14px; font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: -.005em; }
 .d-story { margin: 0; font-size: 16px; line-height: 1.8; color: var(--text); }
@@ -355,7 +375,8 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .d-nav button { min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 var(--g); font-size: 15px; color: var(--text); transition: background-color var(--t-fast) ease; }
 .d-nav button:active { background: var(--bg-2); }
 .d-nav button + button { justify-content: flex-end; border-left: 1px solid var(--line); }
-.d-nav .m { font-family: var(--f-mark); font-weight: 300; font-size: 20px; color: var(--ink); }
+.d-nav .m { font-family: var(--f-mark); font-weight: 400; font-size: 20px; color: var(--ink); }
+.d-nav .m.c { font-size: 25px; }
 .d-nav .arr { font-family: var(--f-en); color: var(--muted); }
 .d-nav button[disabled] { color: var(--dim); cursor: default; }
 .d-nav button[disabled] .m { color: var(--dim); }
@@ -371,7 +392,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 <!-- 시안 B 캔들라이트 | design-taste-frontend
      kind product(site-kind other) | palette: 클라이언트 색(브랜드 제약 2) 올리브 블랙 #1c1d14, 아이보리 #f9f1e8, 골드 한 점 #eaaf06
      type: 딜 결과 1순위 Zilla Slab(슬래브)는 방향 정의(그로테스크)와 충돌해 2순위 Bricolage Grotesque 채택 + 한글 IBM Plex Sans KR
-     hero: 메인 연출컷 1장(scene-pouring-dark) | moment: 입장 노출(조명 켜짐) 1곳, 선호 선택 시 빛 웅덩이 1곳 | effect, scene 없음 -->
+     hero: 메인 연출컷 1장(scene-pouring-dark) | moment: 입장 노출(조명 켜짐) 1곳, 선호 선택 시 병 바닥 빛 1곳 | effect, scene 없음 -->
 <a class="skip-link" href="#content">본문으로 건너뛰기</a>
 <div class="app" id="content">
 
@@ -386,11 +407,12 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
       <div class="hero-copy">
         <p class="hero-when"><b>12.8 TUE 19:00</b><i aria-hidden="true"></i>PICB</p>
         <h1><span>그리스의 오일과</span><span>모데나의 발사믹,</span><span><em>그리고 피아이씨비의 저녁</em></span></h1>
-        <p class="hero-lede">잔과 엽서의 기호 순서대로 <b>오일 3종, 발사믹 3종</b>을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝나요.</p>
+        <p class="hero-lede">잔과 엽서의 기호 순서대로 <b>오일 3종, 발사믹&nbsp;3종</b>을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝나요.</p>
       </div>
     </section>
 
     <section class="entry" aria-labelledby="entry-h">
+      <div class="entry-body">
       <div class="entry-head">
         <h2 id="entry-h">오늘 쓸 이름</h2>
         <p>12명 중 한 자리</p>
@@ -419,9 +441,10 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
         </div>
         <p class="sr-only" role="status" id="form-status"></p>
       </form>
+      </div>
       <div class="startbar fixed-w">
         <button class="btn-line btn-line--solid" type="submit" form="entry-form" id="start-btn">
-          <span>시음 노트 시작하기</span><span class="arr" aria-hidden="true">→</span>
+          <span>시음 노트 시작하기</span>
         </button>
       </div>
     </section>
@@ -494,7 +517,7 @@ const PRODUCTS = [
     tagline: "벨벳 같은 단맛, 길고 깨끗한 여운",
     story: "모데나의 발사믹 공방 아세타이아 발레리가 만든 모데나 IGP 발사믹입니다. 람브루스코와 트레비아노 포도로 빚고 색소, 보존료, 농축제를 넣지 않았습니다. 잘 익은 과실 향으로 시작해 나무와 바닐라가 은은하게 스치고, 단맛과 산미가 함께 오래 남습니다.",
     metrics: [ { label: "밀도", value: "1.35" }, { label: "인증", value: "모데나 IGP (DPC030 준수)" }, { label: "포도 품종", value: "람브루스코, 트레비아노" }, { label: "첨가물", value: "색소, 보존료, 농축제 없음" } ],
-    pairing: "스테이크나 로스트 위 마지막 한 방울, 버섯 리소토, 파르미지아노 레지아노, 바닐라 젤라토", image: "../assets/bottle-valeri-dark.webp", w: 378, h: 1185,
+    pairing: "스테이크나 로스트 위 마지막 한 방울, 버섯 리소토, 파르미지아노 레지아노, 바닐라 젤라토", image: "../assets/bottle-valeri-dark.webp", w: 378, h: 1185, sink: .093,
     shopUrl: "https://vanaplace.com/shop_view/?idx=33&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
   { symbol: "B", group: "balsamic", nameKo: "카스텔리 이오티 화이트", nameEn: "Castelli White Balsamic Condiment, Il Barricato",
     producer: "Acetaia Castelli (이오티 가문)", origin: "리오 살리체토, 이탈리아",
@@ -525,6 +548,7 @@ const rec = [
 ];
 
 const q = new URLSearchParams(location.search);
+const circ = s => /[①-⑨]/.test(s) ? " c" : "";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const doneCount = () => rec.filter(r => r.pref).length;
@@ -534,7 +558,7 @@ const oilDone = () => rec.slice(0, 3).every(r => r.pref);
 const track = $("#track"), rail = $("#rail");
 rail.innerHTML = PRODUCTS.map((p, i) =>
   (i === 3 ? '<span class="sep" aria-hidden="true"></span>' : "") +
-  `<button type="button" data-go="${i}" aria-label="${p.symbol} ${esc(p.nameKo)}">${p.symbol}</button>`).join("");
+  `<button type="button" class="${circ(p.symbol).trim()}" data-go="${i}" aria-label="${p.symbol} ${esc(p.nameKo)}">${p.symbol}</button>`).join("");
 
 track.innerHTML = PRODUCTS.map((p, i) => {
   const r = rec[i], tags = FLAVOR[p.group];
@@ -543,7 +567,7 @@ track.innerHTML = PRODUCTS.map((p, i) => {
   <section class="slide" data-i="${i}" aria-labelledby="pn-${i}" style="--lux:${r.pref ? LUX[r.pref] : .5}">
     <div class="stage">
       <span class="mark" aria-hidden="true">${p.symbol}</span>
-      <img class="bottle" src="${p.image}" width="${p.w}" height="${p.h}" alt="${esc(p.nameKo)} 병" loading="${i < 3 ? "eager" : "lazy"}">
+      <img class="bottle" src="${p.image}" width="${p.w}" height="${p.h}" style="--sink:${p.sink || 0}" alt="${esc(p.nameKo)} 병" loading="${i < 3 ? "eager" : "lazy"}">
     </div>
     <div class="copy">
       <div class="p-name">
@@ -551,7 +575,7 @@ track.innerHTML = PRODUCTS.map((p, i) => {
           <h2 id="pn-${i}"><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</h2>
           <p class="p-tag">${esc(p.tagline)}</p>
         </div>
-        <a class="see" href="#detail-${i + 1}"><span>제품 보기</span><span class="arr" aria-hidden="true">→</span></a>
+        <a class="see" href="#detail-${i + 1}">제품 보기</a>
       </div>
       <div class="prefs" role="group" aria-label="${p.symbol} 선호">
         ${PREFS.map(v => `<button type="button" data-pref="${v}" aria-pressed="${r.pref === v}"><span class="pt" aria-hidden="true"></span>${v}</button>`).join("")}
@@ -569,7 +593,7 @@ track.innerHTML = PRODUCTS.map((p, i) => {
       </div></div></div>
       <div class="swipe-hint">
         <span>${i + 1}/6</span>
-        ${next ? `<button type="button" data-go="${i + 1}">다음 <span class="m">${next.symbol}</span><span aria-hidden="true">→</span></button>` : `<span>마지막 병</span>`}
+        ${next ? `<button type="button" data-go="${i + 1}">다음 <span class="m${circ(next.symbol)}">${next.symbol}</span><span aria-hidden="true">→</span></button>` : `<span>마지막 병</span>`}
       </div>
     </div>
   </section>`;
@@ -639,6 +663,8 @@ function goSlide(i, smooth) {
   light(i);
 }
 function light(i) {
+  /* 다른 병으로 넘어가면 병이 보이는 위치로 올린다 (아래에서 넘겨도 다음 병의 맨 아래가 보이지 않게) */
+  if (i !== current && window.scrollY > 60) window.scrollTo({ top: 0, behavior: document.documentElement.classList.contains("is-static") ? "auto" : "smooth" });
   current = i;
   [...track.children].forEach((s, k) => s.classList.toggle("is-lit", k === i));
   rail.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
@@ -662,26 +688,25 @@ $("#tab-mine").addEventListener("click", () => toast("내 기록 화면은 이 �
 /* ---------- 상세 렌더 ---------- */
 function renderDetail(i) {
   const p = PRODUCTS[i], r = rec[i];
-  $("#d-pos").textContent = `${i + 1} / 6`;
+  $("#d-pos").innerHTML = `<span class="label-en">${GROUP_EN[p.group]}</span><span>${i + 1} / 6</span>`;
   const recHtml = r.pref ? `
       <div class="rec">
         <p class="rec-pref" style="margin:0"><span class="pt" aria-hidden="true"></span>${r.pref}</p>
         ${r.tags.length ? `<p class="rec-tags" style="margin:0">${r.tags.join(", ")}</p>` : ""}
         ${r.memo ? `<p class="rec-memo">${esc(r.memo)}</p>` : ""}
         ${!r.tags.length && !r.memo ? `<p class="rec-empty">향미와 메모는 아직 없어요</p>` : ""}
-        <button class="rec-go" type="button" data-back="${i}"><span>기록 고치기</span><span aria-hidden="true">→</span></button>
+        <button class="rec-go" type="button" data-back="${i}"><span>기록 고치기</span></button>
       </div>` : `
       <div class="rec">
         <p class="rec-empty">아직 기록 전이에요</p>
-        <button class="rec-go" type="button" data-back="${i}"><span>이 병 기록하기</span><span aria-hidden="true">→</span></button>
+        <button class="rec-go" type="button" data-back="${i}"><span>이 병 기록하기</span></button>
       </div>`;
   $("#d-main").innerHTML = `
     <div class="d-stage">
       <span class="mark" aria-hidden="true">${p.symbol}</span>
-      <img class="bottle" src="${p.image}" width="${p.w}" height="${p.h}" alt="${esc(p.nameKo)} 병">
+      <img class="bottle" src="${p.image}" width="${p.w}" height="${p.h}" style="--sink:${p.sink || 0}" alt="${esc(p.nameKo)} 병">
     </div>
     <article class="d-body">
-      <span class="label-en">${GROUP_EN[p.group]}</span>
       <h1><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</h1>
       <p class="d-en" lang="en">${esc(p.nameEn)}</p>
       <p class="d-origin"><i aria-hidden="true"></i>${esc(p.origin)}</p>
@@ -719,8 +744,8 @@ function renderDetail(i) {
   const prev = PRODUCTS[i - 1], next = PRODUCTS[i + 1];
   const pb = $("#d-prev"), nb = $("#d-next");
   pb.disabled = !prev; nb.disabled = !next;
-  pb.innerHTML = prev ? `<span class="arr" aria-hidden="true">←</span><span class="m">${prev.symbol}</span><span>이전</span>` : `<span class="arr" aria-hidden="true">←</span><span>처음 병</span>`;
-  nb.innerHTML = next ? `<span>다음</span><span class="m">${next.symbol}</span><span class="arr" aria-hidden="true">→</span>` : `<span>마지막 병</span><span class="arr" aria-hidden="true">→</span>`;
+  pb.innerHTML = prev ? `<span class="arr" aria-hidden="true">←</span><span class="m${circ(prev.symbol)}">${prev.symbol}</span><span>이전</span>` : `<span class="arr" aria-hidden="true">←</span><span>처음 병</span>`;
+  nb.innerHTML = next ? `<span>다음</span><span class="m${circ(next.symbol)}">${next.symbol}</span><span class="arr" aria-hidden="true">→</span>` : `<span>마지막 병</span><span class="arr" aria-hidden="true">→</span>`;
   pb.setAttribute("aria-label", prev ? `이전 제품 ${prev.symbol} ${prev.nameKo}` : "이전 제품 없음");
   nb.setAttribute("aria-label", next ? `다음 제품 ${next.symbol} ${next.nameKo}` : "다음 제품 없음");
   pb.onclick = () => prev && (location.hash = `#detail-${i}`);
@@ -775,10 +800,6 @@ $("#entry-form").addEventListener("submit", e => {
   if (first) { first.focus({ preventScroll: true }); first.closest(".field, .check").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
   location.hash = "#order";
 });
-/* 입장 연출이 끝나면 클래스 정리 */
-if (document.documentElement.classList.contains("m-enter")) {
-  setTimeout(() => document.documentElement.classList.add("m-enter-done"), 3200);
-}
 </script>
 </body>
 </html>
