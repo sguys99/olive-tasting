@@ -1,0 +1,24 @@
+# 결정 기록
+
+- 형식: 날짜 | 결정 | 이유 (한 줄씩, 최신이 아래)
+- 기본 계획 단계의 확정 사항은 basic-plan 2장 표를 따른다
+
+| 날짜 | 결정 | 이유 |
+|---|---|---|
+| 2026-12-01 | 호스팅은 GitHub Pages + Apps Script + Google Sheets. 응답 지연 체감, 판매 기능, 자체 도메인이 필요해지면 Cloudflare Pages 검토 | DB 구축 없음, 시트가 곧 운영 화면. Firebase, Supabase, Cloudflare는 설정 비용 또는 운영 열람 불편 |
+| 2026-12-01 | 디자인 선택은 4회: 선택 1 방향 3안, 선택 2 기록 카드, 선택 3 결과 시각화, 선택 4 취향 카드(P2, 7단계) | 톤만 비교하면 방향 차이가 작고, P2 시안이 P0 일정(12/4)을 막지 않게 함 |
+| 2026-12-01 | 방향 3안은 1쪽 브리프 + HTML로 제작하고, 완성 DESIGN.md는 선택된 1안만 작성 | 12/2 하루에 배포, Apps Script 검증과 병행해야 함 |
+| 2026-12-01 | 방향 3안은 방향마다 다른 스킬과 서브에이전트로 제작 (A hallmark, B design-taste-frontend, C impeccable) | 세 시안이 서로 닮아가는 것 방지 |
+| 2026-12-01 | 확정 DESIGN.md는 저장소 루트에 둔다. 기존 Apple 분석 DESIGN.md는 reference/로 이동 | hallmark, impeccable이 루트 DESIGN.md를 자동으로 읽고 최우선으로 적용함 |
+| 2026-12-01 | 루트 PRODUCT.md 허용 (basic-plan 1장 요약) | impeccable은 PRODUCT.md가 없으면 매번 init로 우회함 |
+| 2026-12-01 | 디자인 스킬: impeccable, hallmark, design-taste-frontend, humanize-korean 사용. frontend-design, superpowers, figma, eli5 플러그인과 shadcn, sequential-thinking MCP는 비활성. 쓰지 않는 프로젝트 스킬은 .claude/skills-disabled/로 이동 | 스킬 간 지시 충돌 방지, 매 세션 컨텍스트 절약, shadcn은 UI 키트 느낌 |
+| 2026-12-01 | 연출 포인트는 4곳(입장, 선호 선택 피드백, 결과 공개, 취향 카드). 모션은 CSS 전환과 keyframes 우선, Motion 라이브러리는 필요가 확인될 때만 도입 | 번들 경량, Magic UI류 효과는 대표적인 AI 사이트 패턴 |
+| 2026-12-01 | 커밋은 승인 없이, push는 단계 완료 시 사용자 확인 후 진행 | main push가 곧 행사 주소 배포 |
+| 2026-12-01 | 체크 완료 = 선호 선택. 향미 태그와 메모는 선택 사항 | 진행률, 결과 잠금, 서버 검증의 기준이 하나여야 함. 입력 부담 최소화 |
+| 2026-12-01 | 다음 회차 알림 신청은 문자 수신 동의(consent_sms)로 통합. notify_next 컬럼 없음 | 선택 동의 범위에 이미 다음 회차 안내가 포함됨 |
+| 2026-12-01 | 회차 설정의 기준은 src/content/ JSON. Apps Script는 Code.gs 상단 CONFIG에 회차 코드, 제품 ID, 쓰기 잠금 일시를 복제하고 회차 교체 시 함께 수정 | 서버 검증에 필요, 외부 설정 저장소 없이 단순하게 유지 |
+| 2026-12-01 | clicks 시트에 event_id 추가 | 다음 회차에 제품 ID가 겹치면 집계가 섞임 |
+| 2026-12-01 | 데스크톱은 본문 폭 제한과 가운데 배치만. 좌측 브랜드 비주얼 2단은 다음 회차 | 참석자 전원이 휴대폰 사용 |
+| 2026-12-01 | 웹폰트는 unicode-range 분할을 제공하는 CDN 사용 (Google Fonts 또는 동적 서브셋 CDN). 직접 서브셋 작업 안 함 | 작업 비용 0, 한글 용량 문제 해결 |
+| 2026-12-01 | 시안은 GitHub Actions에서 design/mockups/를 dist/mockups/로 복사해 배포. 시안 이미지는 design/mockups/assets/에 WebP 최적화본만 둔다 | Vite 빌드에 포함되지 않고, reference/는 git 제외 |
+| 2026-12-01 | 내 기록, 하단 탭은 선택 1 결과와 DESIGN.md를 따라 시안 없이 구현하고 스크린샷으로 확인받는다 | 기존 컴포넌트의 조합이라 별도 시안의 효과가 작음 |
