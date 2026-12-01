@@ -50,7 +50,7 @@
 - [ ] GitHub Actions 배포: base 경로 확정, `design/mockups/` → `dist/mockups/` 복사, 첫 배포(12/2 오전) → QR 주소 확정(회차 코드 포함)
 - [x] `src/content/`: 회차 JSON, 제품 6종 JSON(기호, 이름, 한 줄 특징, 지표, 자사몰 링크와 UTM, 향미 태그), 타입 정의 (12/1 완료. 미확정 값은 JSON `meta.pending`)
 - [ ] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포
-- [ ] `apps-script/Code.gs`: join, saveRating, results, updateProfile(수신 동의), logClick(event_id 포함). 상단 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시), LockService, 입력 검증, 서버 측 결과 잠금, 응답에 이름과 전화번호 미포함
+- [x] `apps-script/Code.gs`: join, saveRating, results, updateProfile(수신 동의), logClick(event_id 포함). 상단 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시), LockService, 입력 검증, 서버 측 결과 잠금, 응답에 이름과 전화번호 미포함 (12/1 완료. setup()으로 시트 3종 생성, 설정 안내는 `apps-script/README.md`, 스텁 흐름 검증)
 - [ ] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고
 - [ ] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션
 - [ ] `src/lib/`: 체크 완료 판정(선호 선택), 결과 잠금, 집계, 입력 검증 + Vitest
