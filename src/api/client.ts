@@ -26,6 +26,13 @@ import type { ApiFailure, ApiResult, ClickType, JoinData, QueuedRequest, SaveRat
 
 /** 메모는 입력이 이만큼 멈춘 뒤 보낸다 */
 export const MEMO_DEBOUNCE_MS = 1_500
+/**
+ * 선호와 태그는 마지막 변경 후 이만큼 모아 제품별 최신 상태 1건으로 보낸다
+ * 서버 쓰기 1건이 잠금 안에서 약 1초 직렬화되므로 연속 탭을 한 건으로 줄인다 (decisions.md 2026-12-01)
+ */
+export const RATING_COALESCE_MS = 1_000
+/** 계속 눌러도 첫 변경 후 이 시간 안에는 보낸다 (모아 보내기 창 상한) */
+export const RATING_MAX_WAIT_MS = 3_000
 
 export interface JoinInput {
   name: string
@@ -68,14 +75,18 @@ export interface ApiClient {
   clearSession(eventId: string): void
   /**
    * 기록 저장. 세션에 바로 반영하고 전송은 백그라운드로
-   * - 선호, 태그는 즉시, 메모만 바뀌면 1.5초 디바운스 (options.debounce로 덮어쓰기)
+   * - 선호, 태그는 1초 모아 보내기(상한 3초), 메모만 바뀌면 1.5초 디바운스
+   * - options.debounce: true면 메모 방식, false면 선호와 태그 방식으로 덮어쓰기
    * - 선호가 아직 없으면 서버에 보내지 않는다 (서버는 선호 없는 기록을 받지 않음)
    */
   saveRating(eventId: string, productId: ProductId, patch: RatingPatch, options?: { debounce?: boolean }): SaveOutcome
   updateConsentSms(eventId: string, consentSms: boolean): ActionOutcome
   /** 자사몰 링크, 공유 클릭 기록 (쓰기 잠금 이후에도 허용) */
   logClick(eventId: string, productId: ProductId, type: ClickType): ActionOutcome
-  /** 결과 조회. 기본으로 지금 보낼 수 있는 저장 요청이 끝나길 잠깐 기다린 뒤 조회한다 */
+  /**
+   * 결과 조회. 기본으로 모아 보내기 창에서 기다리는 저장을 바로 보내고, 끝나길 잠깐 기다린 뒤 조회한다
+   * (3종째 선호 직후 결과를 열어도 서버 잠금이 풀린 상태로 조회되게)
+   */
   fetchResults(eventId: string, options?: { waitForSync?: boolean }): Promise<ResultsOutcome>
   /** 결과 화면용 20초 폴링 (화면이 보일 때만) */
   createResultsPoller(eventId: string, onResult: (result: ResultsOutcome) => void, options?: { intervalMs?: number }): Poller
@@ -83,7 +94,7 @@ export interface ApiClient {
   subscribeSaveStatus(listener: (status: SaveStatus) => void): () => void
   /** 백오프를 무시하고 지금 재전송 (예: 저장 상태를 눌렀을 때) */
   retryNow(): void
-  /** 디바운스 대기 중인 메모를 지금 보낸다 (상세 화면을 떠날 때) */
+  /** 모아 보내기 창에서 기다리는 선호, 태그, 메모를 지금 보낸다 (상세 화면을 떠날 때) */
   flushPending(): void
   dispose(): void
 }
@@ -220,6 +231,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (record.rating === undefined) return { ok: true, record, queued: false }
     const memoOnly = patch.rating === undefined && patch.tags === undefined && patch.memo !== undefined
     const debounce = opts.debounce ?? memoOnly
+    // 창이 겹치면 큐가 더 늦게 끝나는 쪽 기준으로 한 건으로 합친다
     queue.enqueue(
       {
         action: 'saveRating',
@@ -230,7 +242,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         tags: [...record.tags],
         memo: normalizeMemo(record.memo),
       },
-      debounce ? { debounceMs: MEMO_DEBOUNCE_MS } : {},
+      debounce ? { debounceMs: MEMO_DEBOUNCE_MS } : { debounceMs: RATING_COALESCE_MS, maxWaitMs: RATING_MAX_WAIT_MS },
     )
     return { ok: true, record, queued: true }
   }
@@ -259,7 +271,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   async function fetchResults(eventId: string, opts: { waitForSync?: boolean } = {}): Promise<ResultsOutcome> {
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session', ms: 0 }
-    if (opts.waitForSync ?? true) await queue.whenSettled()
+    if (opts.waitForSync ?? true) {
+      queue.flushDebounced()
+      await queue.whenSettled()
+    }
     return transport({ action: 'results', token: session.token, eventId })
   }
 

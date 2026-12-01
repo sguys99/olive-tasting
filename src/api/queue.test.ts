@@ -210,12 +210,74 @@ describe('재전송 큐', () => {
     expect((calls[0] as SaveRatingRequest).memo).toBe('풀향이 진함')
   })
 
-  it('디바운스 중 즉시 요청(선호, 태그)이 오면 기다리지 않고 최신 값으로 보낸다', async () => {
+  it('디바운스 중 즉시 요청(창 없음)이 오면 기다리지 않고 최신 값으로 보낸다', async () => {
     const { calls, send } = scriptedSend(() => OK)
     const { queue, clock } = setup(send)
     queue.enqueue(rating('trofico-4drops', 3, '메모'), { debounceMs: 1500 })
     await clock.advance(500)
     queue.enqueue(rating('trofico-4drops', 2, '메모'))
+    await clock.advance(0)
+    expect(calls).toHaveLength(1)
+    await clock.advance(5000)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('모아 보내기 창이 겹치면 더 늦게 끝나는 쪽 기준으로 한 건', async () => {
+    const { calls, send } = scriptedSend(() => OK)
+    const { queue, clock } = setup(send)
+    queue.enqueue(rating('trofico-4drops', 3, '메모'), { debounceMs: 1500 }) // 1500에 끝남
+    await clock.advance(200)
+    queue.enqueue(rating('trofico-4drops', 2, '메모'), { debounceMs: 1000, maxWaitMs: 3000 }) // 1200 < 1500
+    await clock.advance(1299)
+    expect(calls).toHaveLength(0)
+    await clock.advance(1)
+    expect(calls).toHaveLength(1)
+    expect((calls[0] as SaveRatingRequest).rating).toBe(2)
+  })
+
+  it('maxWaitMs: 창이 계속 늦춰져도 처음 열린 뒤 상한에 보낸다', async () => {
+    const { calls, send } = scriptedSend(() => OK)
+    const { queue, clock } = setup(send)
+    const start = clock.now()
+    for (let i = 0; i < 10; i++) {
+      queue.enqueue(rating('trofico-4drops', ((i % 3) + 1) as 1 | 2 | 3), { debounceMs: 1000, maxWaitMs: 3000 })
+      await clock.advance(400)
+      if (clock.now() - start < 3000) expect(calls).toHaveLength(0)
+    }
+    // 3000에 1건 (그때까지의 최신 값 i = 7), 마지막 입력(3600) 1초 뒤 1건
+    expect(calls).toHaveLength(1)
+    expect((calls[0] as SaveRatingRequest).rating).toBe(2)
+    await clock.advance(600)
+    expect(calls).toHaveLength(2)
+    expect((calls[1] as SaveRatingRequest).rating).toBe(1)
+  })
+
+  it('전송 중 바뀐 값은 새 창이 끝난 뒤 최신 값으로 한 번만 보낸다', async () => {
+    const { calls, send } = manualSend()
+    const { queue, clock } = setup(send)
+    queue.enqueue(rating('trofico-4drops', 1), { debounceMs: 1000, maxWaitMs: 3000 })
+    await clock.advance(1000)
+    expect(calls).toHaveLength(1)
+    queue.enqueue(rating('trofico-4drops', 2), { debounceMs: 1000, maxWaitMs: 3000 })
+    await clock.advance(300)
+    queue.enqueue(rating('trofico-4drops', 3), { debounceMs: 1000, maxWaitMs: 3000 })
+    calls[0]?.reply.resolve(OK)
+    await clock.advance(999)
+    expect(calls).toHaveLength(1)
+    await clock.advance(1)
+    expect(calls).toHaveLength(2)
+    expect((calls[1]?.req as SaveRatingRequest).rating).toBe(3)
+    calls[1]?.reply.resolve(OK)
+    await clock.advance(10_000)
+    expect(calls).toHaveLength(2)
+    expect(queue.getStatus().state).toBe('saved')
+  })
+
+  it('화면을 떠나면 모아 보내기 창(선호 1초, 상한 포함)의 요청도 바로 보낸다', async () => {
+    const { calls, send } = scriptedSend(() => OK)
+    const { queue, clock, env } = setup(send)
+    queue.enqueue(rating('trofico-4drops', 3), { debounceMs: 1000, maxWaitMs: 3000 })
+    env.hide()
     await clock.advance(0)
     expect(calls).toHaveLength(1)
     await clock.advance(5000)

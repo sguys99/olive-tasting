@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createApiClient, MEMO_DEBOUNCE_MS, type ResultsOutcome } from './client.ts'
+import { createApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS, type ResultsOutcome } from './client.ts'
 import { createMockTransport, MOCK_KEYS } from './mock.ts'
 import { sessionKey } from './session.ts'
 import { createMemoryStorage } from './storage.ts'
@@ -53,7 +53,7 @@ describe('API 클라이언트', () => {
 
     client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
     expect(client.getSaveStatus().state).toBe('saving')
-    await clock.advance(0)
+    await clock.advance(RATING_COALESCE_MS)
     expect(sent).toEqual([
       { action: 'saveRating', token: client.getSession(EVENT)?.token, eventId: EVENT, productId: 'trofico-4drops', rating: 3, tags: ['풀향'], memo: '향긋함' },
     ])
@@ -62,11 +62,11 @@ describe('API 클라이언트', () => {
     expect(client.getSession(EVENT)?.records['trofico-4drops']).toMatchObject({ memo: ' 향긋함 ', updatedAt: expect.any(String) })
   })
 
-  it('메모만 바꾸면 1.5초 디바운스, 선호와 태그는 즉시', async () => {
+  it('메모만 바꾸면 1.5초 디바운스, 선호와 태그는 1초 모아 보낸다', async () => {
     const { client, clock, sent } = setup()
     await client.join(EVENT, PERSON)
     client.saveRating(EVENT, 'trofico-4drops', { rating: 2 })
-    await clock.advance(0)
+    await clock.advance(RATING_COALESCE_MS)
     sent.length = 0
 
     client.saveRating(EVENT, 'trofico-4drops', { memo: '풀' })
@@ -78,7 +78,94 @@ describe('API 클라이언트', () => {
     expect(sent).toHaveLength(1)
 
     client.saveRating(EVENT, 'trofico-4drops', { tags: ['과일향'] })
+    await clock.advance(RATING_COALESCE_MS - 1)
+    expect(sent).toHaveLength(1)
+    await clock.advance(1)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('연속 탭: 선호 후 태그 3개를 0.3초 간격으로 누르면 마지막 탭 1초 뒤 1건만 보낸다', async () => {
+    const { client, clock, sent } = setup()
+    await client.join(EVENT, PERSON)
+    sent.length = 0
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
+    // 세션(화면)에는 바로 반영
+    expect(client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(3)
+    const tags: ('풀향' | '과일향' | '고소함')[] = []
+    for (const tag of ['풀향', '과일향', '고소함'] as const) {
+      await clock.advance(300)
+      tags.push(tag)
+      client.saveRating(EVENT, 'trofico-4drops', { tags: [...tags] })
+      expect(client.getSession(EVENT)?.records['trofico-4drops']?.tags).toEqual(tags)
+    }
+    await clock.advance(RATING_COALESCE_MS - 1)
+    expect(sent).toHaveLength(0)
+    await clock.advance(1)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ action: 'saveRating', rating: 3, tags: ['풀향', '과일향', '고소함'] })
+    await clock.advance(10_000)
+    expect(sent).toHaveLength(1)
+    expect(client.getSaveStatus().state).toBe('saved')
+  })
+
+  it('계속 눌러도 첫 변경 후 3초 상한에는 보내고, 그 뒤 변경은 새 창으로 보낸다', async () => {
+    const { client, clock, sent } = setup()
+    await client.join(EVENT, PERSON)
+    sent.length = 0
+    // 0.5초마다 선호를 바꿔 1초 창이 계속 늦춰지는 경우
+    for (let i = 0; i < 8; i++) {
+      client.saveRating(EVENT, 'trofico-4drops', { rating: ((i % 3) + 1) as 1 | 2 | 3 })
+      await clock.advance(500)
+      if (i === 5) expect(sent).toHaveLength(1) // 3초 시점
+    }
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ rating: 3 }) // 3초 시점의 최신 값 (i = 5)
+    await clock.advance(RATING_COALESCE_MS)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ rating: 2 }) // 마지막 값 (i = 7)
+    expect(RATING_MAX_WAIT_MS).toBe(3_000)
+  })
+
+  it('선호 창에 메모가 섞이면 더 늦게 끝나는 메모 창 기준으로 1건', async () => {
+    const { client, clock, sent } = setup()
+    await client.join(EVENT, PERSON)
+    sent.length = 0
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 2 })
+    await clock.advance(500)
+    client.saveRating(EVENT, 'trofico-4drops', { memo: '고소함' })
+    // 선호 창(1초)은 지났지만 메모 창(0.5 + 1.5초)이 남아 있다
+    await clock.advance(MEMO_DEBOUNCE_MS - 1)
+    expect(sent).toHaveLength(0)
+    await clock.advance(1)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ rating: 2, memo: '고소함' })
+
+    // 메모 입력 중 선호를 바꿔도 메모 창이 더 늦으면 그 기준
+    client.saveRating(EVENT, 'trofico-4drops', { memo: '고소함, 매움' })
+    await clock.advance(200)
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
+    await clock.advance(MEMO_DEBOUNCE_MS - 200 - 1)
+    expect(sent).toHaveLength(1)
+    await clock.advance(1)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ rating: 3, memo: '고소함, 매움' })
+  })
+
+  it('화면을 떠나거나(pagehide, hidden) flushPending이면 모아 두던 선호를 바로 보낸다', async () => {
+    const { client, clock, env, sent } = setup()
+    await client.join(EVENT, PERSON)
+    sent.length = 0
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
+    env.hide()
     await clock.advance(0)
+    expect(sent).toHaveLength(1)
+
+    env.show()
+    client.saveRating(EVENT, 'vassilakis-mg200', { rating: 1 })
+    client.flushPending()
+    await clock.advance(0)
+    expect(sent).toHaveLength(2)
+    await clock.advance(10_000)
     expect(sent).toHaveLength(2)
   })
 
@@ -108,7 +195,7 @@ describe('API 클라이언트', () => {
     storage.setItem(MOCK_KEYS.fail, 'network')
     env.online = false
     client.saveRating(EVENT, 'trofico-4drops', { rating: 1 })
-    await clock.advance(0)
+    await clock.advance(RATING_COALESCE_MS)
     expect(client.getSaveStatus()).toMatchObject({ state: 'offline', pending: 1 })
 
     // 끊긴 상태에서 복원 시도: 기기 값(선호 1)을 지킨다
@@ -121,15 +208,18 @@ describe('API 클라이언트', () => {
     expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
   })
 
-  it('결과: 저장 대기 중인 선호가 반영된 뒤 조회, 오일 3종 완료 시 오일 결과 열림', async () => {
-    const { client, clock } = setup()
+  it('결과: 모아 보내기 창의 선호를 바로 보내 반영된 뒤 조회, 오일 3종 완료 시 오일 결과 열림', async () => {
+    const { client, clock, sent } = setup()
     await client.join(EVENT, PERSON)
     for (const id of OIL) client.saveRating(EVENT, id, { rating: 3 })
+    // 1초 창을 기다리지 않고 3종째 저장 직후 결과를 연다
     const pending = client.fetchResults(EVENT)
     await clock.advance(0)
     const res = await pending
     expect(res.ok && res.data.groups.oil.unlocked).toBe(true)
     expect(res.ok && res.data.groups.balsamic.unlocked).toBe(false)
+    const actions = sent.map((r) => r.action)
+    expect(actions.lastIndexOf('saveRating')).toBeLessThan(actions.indexOf('results'))
   })
 
   it('결과 폴링: 보일 때만 20초마다, 가려지면 멈추고 돌아오면 바로', async () => {

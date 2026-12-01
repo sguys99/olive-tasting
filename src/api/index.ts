@@ -40,7 +40,7 @@ export function getMockControls(): MockControls {
   return createMockControls(getBrowserStorage())
 }
 
-export { createApiClient, createDefaultApiClient, MEMO_DEBOUNCE_MS } from './client.ts'
+export { createApiClient, createDefaultApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS } from './client.ts'
 export type {
   ActionOutcome,
   ApiClient,

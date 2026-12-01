@@ -1,7 +1,8 @@
 // 재전송 큐. 쓰기 요청(saveRating, updateProfile, logClick)을 localStorage에 남겨 두고 성공할 때까지 보낸다
 // - 같은 키(같은 참석자, 같은 제품의 saveRating 등)는 마지막 값 하나로 합친다
 // - 같은 키가 전송 중이면 끝난 뒤 최신 값으로 한 번만 다시 보낸다 (연속 탭 중복 전송 방지)
-// - 디바운스: debounceMs 동안 같은 키 입력이 멈추면 보낸다 (메모)
+// - 모아 보내기 창: debounceMs 동안 같은 키 입력이 멈추면 보낸다 (선호와 태그 1초, 메모 1.5초)
+//   창이 겹치면 더 늦게 끝나는 쪽 기준으로 한 건, maxWaitMs를 주면 계속 바뀌어도 그 안에는 보낸다
 // - 재시도 가능 실패는 지수 백오프(상한 있음), online과 화면 복귀 때 즉시 재시도
 // - 재시도해도 소용없는 오류는 큐에서 빼고 상태로 알린다
 
@@ -75,8 +76,10 @@ interface Entry {
   attempts: number
   /** 백오프 대기 끝 (epoch ms, 0이면 없음) */
   retryAt: number
-  /** 디바운스 대기 끝 (epoch ms, 0이면 없음) */
+  /** 모아 보내기 창 끝 (epoch ms, 0이면 없음). 마지막 입력마다 늦춰진다 */
   debounceUntil: number
+  /** 창이 아무리 늦춰져도 이때는 보낸다 (epoch ms, 0이면 상한 없음) */
+  maxWaitUntil: number
   /** 값이 바뀔 때마다 증가. 전송 중 값이 바뀌었는지 판단 */
   version: number
 }
@@ -98,23 +101,25 @@ export interface SyncQueueOptions {
 }
 
 export interface EnqueueOptions {
-  /** 지정하면 이 시간 동안 같은 키 입력이 멈춘 뒤 보낸다 */
+  /** 지정하면 이 시간 동안 같은 키 입력이 멈춘 뒤 보낸다. 없으면 즉시 */
   debounceMs?: number
+  /** debounceMs와 함께 쓴다. 창이 처음 열린 뒤 이 시간이 지나면 입력이 계속돼도 보낸다 */
+  maxWaitMs?: number
 }
 
 export interface SyncQueue {
   enqueue(req: QueuedRequest, options?: EnqueueOptions): void
   /** 백오프를 무시하고 지금 다시 시도 */
   flush(): void
-  /** 디바운스 대기 중인 요청을 지금 보낸다 (화면을 떠날 때) */
+  /** 모아 보내기 창에서 기다리는 요청(선호, 태그, 메모)을 지금 보낸다 (화면을 떠날 때, 결과 조회 직전) */
   flushDebounced(): void
   hasPending(key: string): boolean
   getStatus(): SaveStatus
   /** 상태가 바뀔 때마다 호출. 해제 함수를 돌려준다 */
   subscribe(listener: (status: SaveStatus) => void): () => void
   /**
-   * 지금 보낼 수 있는 요청이 모두 끝날 때까지 대기 (백오프, 디바운스 대기 요청은 기다리지 않음)
-   * 결과 조회 직전에 방금 저장한 선호가 서버에 반영되도록 쓴다
+   * 지금 보낼 수 있는 요청이 모두 끝날 때까지 대기 (백오프, 모아 보내기 창 대기 요청은 기다리지 않음)
+   * 결과 조회 직전에 flushDebounced와 함께 써서 방금 저장한 선호가 서버에 반영되게 한다
    */
   whenSettled(timeoutMs?: number): Promise<void>
   dispose(): void
@@ -164,7 +169,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
 
   // 지난 방문에서 못 보낸 요청은 바로 보낸다
   for (const { key, req } of parseStored(readJson(storage, storageKey))) {
-    entries.set(key, { key, req, attempts: 0, retryAt: 0, debounceUntil: 0, version: 0 })
+    entries.set(key, { key, req, attempts: 0, retryAt: 0, debounceUntil: 0, maxWaitUntil: 0, version: 0 })
   }
 
   function persist(): void {
@@ -211,7 +216,8 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
   }
 
   function readyAt(e: Entry): number {
-    return Math.max(e.retryAt, e.debounceUntil)
+    const windowEnd = e.maxWaitUntil > 0 ? Math.min(e.debounceUntil, e.maxWaitUntil) : e.debounceUntil
+    return Math.max(e.retryAt, windowEnd)
   }
 
   function isSettled(): boolean {
@@ -259,6 +265,9 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
   function dispatch(entry: Entry): void {
     const { key, req, version } = entry
     inFlight.set(key, version)
+    // 보낸 순간 창을 닫는다. 전송 중 바뀐 값은 새 창에서 모인다
+    entry.debounceUntil = 0
+    entry.maxWaitUntil = 0
     let promise: Promise<ApiResult<unknown>>
     try {
       promise = send(req)
@@ -315,16 +324,26 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     if (disposed) return
     const key = queueKey(req)
     const now = clock.now()
-    const debounceUntil = opts.debounceMs && opts.debounceMs > 0 ? now + opts.debounceMs : 0
+    const windowed = opts.debounceMs !== undefined && opts.debounceMs > 0
+    const debounceUntil = windowed ? now + (opts.debounceMs ?? 0) : 0
+    const maxWaitUntil = windowed && opts.maxWaitMs !== undefined && opts.maxWaitMs > 0 ? now + opts.maxWaitMs : 0
     const current = entries.get(key)
     if (current) {
       current.req = req
       current.version += 1
-      current.debounceUntil = debounceUntil
+      if (windowed) {
+        // 열린 창에 섞이면 더 늦게 끝나는 쪽 기준 (선호 1초 창에 메모 1.5초가 들어오는 경우 등)
+        current.debounceUntil = Math.max(current.debounceUntil, debounceUntil)
+        // 상한은 창이 처음 열린 때 기준으로 고정 (계속 눌러도 늦춰지지 않게)
+        if (maxWaitUntil > 0 && current.maxWaitUntil === 0) current.maxWaitUntil = maxWaitUntil
+      } else {
+        current.debounceUntil = 0
+        current.maxWaitUntil = 0
+      }
       // 사용자가 다시 입력한 때가 재시도하기 좋은 때
       current.retryAt = 0
     } else {
-      entries.set(key, { key, req, attempts: 0, retryAt: 0, debounceUntil, version: 0 })
+      entries.set(key, { key, req, attempts: 0, retryAt: 0, debounceUntil, maxWaitUntil, version: 0 })
     }
     persist()
     pump()
@@ -336,7 +355,10 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
   }
 
   function flushDebounced(): void {
-    for (const e of entries.values()) e.debounceUntil = 0
+    for (const e of entries.values()) {
+      e.debounceUntil = 0
+      e.maxWaitUntil = 0
+    }
     pump()
   }
 
