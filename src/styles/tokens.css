@@ -86,7 +86,7 @@
 
   /* 컴포넌트 상수 (3.4, 5.4~5.13): 간격 척도가 아닌 요소 고유 치수 */
   --rail-sep-h: 18px; /* 레일의 오일, 발사믹 사이 세로선 */
-  --rail-btn-w: 40px;
+  --rail-btn-w: 44px; /* 터치 최소 44px (5.4) */
   --rail-btn-h: 48px;
   --rail-mark-w: 12px; /* 기록됨 밑선 */
   --rail-mark-y: 8px; /* 밑선 위치: 버튼 아래에서 */
@@ -101,7 +101,15 @@
   --tab-line-w: 28px; /* 현재 탭 위 선 */
   --origin-rule-w: 24px; /* 상세 산지 앞 선 */
   --metric-label-w: 92px; /* 핵심 수치 라벨 열 */
-  --toast-bottom: calc(var(--tab-h) + 12px + var(--safe-b)); /* 하단 탭 위 12px */
+  /* 토스트: 하단 고정 영역 위 12px (5.11). PageFrame이 data-bottom에 맞춰 --toast-bottom을 고른다 (components.css) */
+  --action-bar-h: calc(12px + var(--touch-lg) + 16px); /* 시작 버튼 바: 위 12px + 버튼 + 아래 16px (4.3) */
+  --toast-bottom-tab: calc(var(--tab-h) + 12px + var(--safe-b));
+  --toast-bottom-bar: calc(var(--action-bar-h) + 12px + var(--safe-b));
+  --toast-bottom-pager: calc(var(--pager-h) + 12px + var(--safe-b));
+  --toast-bottom-none: calc(16px + var(--safe-b));
+  --toast-bottom: var(--toast-bottom-tab);
+  /* 본문 건너뛰기 링크가 포커스를 받았을 때의 위치 */
+  --skip-top: calc(12px + var(--safe-t));
 
   /* 제품 무대 (5.5): 시음 순서 / 상세 */
   --stage-h: 288px;

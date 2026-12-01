@@ -1,7 +1,7 @@
 import { useToast } from './toast.ts'
 
 /**
- * 토스트 자리 (DESIGN.md 5.11): 하단 탭 위 12px, 좌우 gutter, bg-2 면 + 1px line-2 선, label text
+ * 토스트 자리 (DESIGN.md 5.11): 하단 고정 영역 위 12px(PageFrame bottomSpace에 따라 --toast-bottom), 좌우 gutter, bg-2 면 + 1px line-2 선, label text
  * 읽기 프로그램이 알림을 놓치지 않게 role="status" 자리는 항상 두고 내용만 바꾼다
  * PageFrame이 한 번 그린다. 띄우기는 showToast()
  */

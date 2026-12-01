@@ -11,13 +11,17 @@ import { ToastRegion } from './Toast.tsx'
  * - 아래 고정 영역이 있으면 본문 아래 여백을 늘려 내용이 가리지 않게 한다
  */
 
-/** 본문 아래 여백: none은 고정 바 없음, tab은 하단 탭(tab-h + 32px), bar는 시작 버튼 바, 이전/다음 바(120px) */
-export type BottomSpace = 'none' | 'tab' | 'bar'
+/**
+ * 아래 고정 영역의 종류. 본문 아래 여백과 토스트 위치(--toast-bottom)가 따라간다
+ * none: 없음, tab: 하단 탭(본문 여백 tab-h + 32px), bar: 시작 버튼 바, pager: 상세 이전/다음 바(본문 여백 120px)
+ */
+export type BottomSpace = 'none' | 'tab' | 'bar' | 'pager'
 
 const BOTTOM_PAD: Record<BottomSpace, string> = {
   none: 'pb-(--page-bottom)',
   tab: 'pb-track-bottom',
   bar: 'pb-body-bottom',
+  pager: 'pb-body-bottom',
 }
 
 export interface PageFrameProps {
@@ -25,7 +29,7 @@ export interface PageFrameProps {
   topBar?: ReactNode
   /** 아래 고정 영역 (BottomTab, ActionBar, 이전/다음 바) */
   bottom?: ReactNode
-  /** bottom에 맞춘 본문 아래 여백 */
+  /** bottom의 종류. 본문 아래 여백과 토스트 위치를 정한다 */
   bottomSpace?: BottomSpace
   /** 본문 좌우 gutter. 시음 트랙처럼 슬라이드가 직접 여백을 갖는 화면은 false */
   gutter?: boolean
@@ -51,14 +55,14 @@ export function PageFrame({
   }, [pathname])
 
   return (
-    <div className="relative mx-auto min-h-svh max-w-page">
+    <div data-bottom={bottomSpace} className="relative mx-auto min-h-svh max-w-page">
       <a
         href="#content"
         onClick={(e) => {
           e.preventDefault()
           mainRef.current?.focus()
         }}
-        className="absolute -top-16 left-3 z-50 bg-bg-2 px-4 py-3 text-label text-ink no-underline focus:top-3"
+        className="absolute -top-16 left-3 z-50 bg-bg-2 px-4 py-3 text-label text-ink no-underline focus:top-(--skip-top)"
       >
         {copy.ui.skipToContent}
       </a>
@@ -80,11 +84,12 @@ export function PageFrame({
 
 /**
  * 하단 고정 행동 바 (4.3): 위 12px + 버튼 56px + 아래 16px + safe-area, 위 1px line
- * 안에 PrimaryButton 하나. PageFrame bottom에 넣고 bottomSpace="bar"
+ * 안에 PrimaryButton 하나. PageFrame bottom에 넣고 bottomSpace="bar". 포커스 링은 안쪽(focus-inset)
+ * 이전/다음 바를 만들 때도 같은 틀(fixed, max-w-page, focus-inset)에 bottomSpace="pager"
  */
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg px-gutter pt-3 pb-(--safe-b)">
+    <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg px-gutter pt-3 pb-(--safe-b) focus-inset">
       <div className="pb-4">{children}</div>
     </div>
   )

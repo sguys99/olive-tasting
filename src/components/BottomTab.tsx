@@ -8,6 +8,8 @@ import { showToast } from './toast.ts'
  * - 현재 탭: ink + 위쪽 가운데 28x1 ink 선, aria-current="page"
  * - 결과 잠금: dim 글자 + caption dim 부제, aria-disabled. 포커스는 남기고 누르면 토스트로 이유를 알린다
  * - 상세 화면에는 두지 않는다. 높이 tab-h + safe-area
+ * - 세 칸의 글자는 같은 기준선. 결과 부제는 글자 아래에 띄워(absolute) 글자를 밀어 올리지 않는다
+ * - 화면 끝에 붙은 바라 포커스 링은 안쪽으로 (focus-inset)
  */
 
 export type TabKey = 'tasting' | 'results' | 'records'
@@ -34,8 +36,14 @@ export function BottomTab({ eventId, current, resultsLocked, resultsNote, locked
     const isCurrent = key === current
     const content = (
       <>
-        <span>{label}</span>
-        {sub ? <span className="text-caption text-dim">{sub}</span> : null}
+        <span className="relative">
+          {label}
+          {sub ? (
+            <span className="absolute top-full left-1/2 -translate-x-1/2 text-caption whitespace-nowrap text-dim">
+              {sub}
+            </span>
+          ) : null}
+        </span>
       </>
     )
     if (key === 'results' && resultsLocked) {
@@ -64,7 +72,7 @@ export function BottomTab({ eventId, current, resultsLocked, resultsNote, locked
   return (
     <nav
       aria-label={t.label}
-      className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg pb-(--safe-b)"
+      className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg pb-(--safe-b) focus-inset"
     >
       <div className="grid h-tab-h grid-cols-3">
         {cell('tasting', t.tasting)}

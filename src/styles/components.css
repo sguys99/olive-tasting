@@ -76,3 +76,24 @@
     border-color: var(--warn);
   }
 }
+
+/* 토스트 위치 (5.11): 페이지 틀의 아래 고정 영역을 따른다 */
+[data-bottom="tab"] {
+  --toast-bottom: var(--toast-bottom-tab);
+}
+[data-bottom="bar"] {
+  --toast-bottom: var(--toast-bottom-bar);
+}
+[data-bottom="pager"] {
+  --toast-bottom: var(--toast-bottom-pager);
+}
+[data-bottom="none"] {
+  --toast-bottom: var(--toast-bottom-none);
+}
+
+/* 화면 끝에 붙은 고정 바(하단 탭, 시작 버튼 바, 이전/다음 바) 안의 포커스 링은 안쪽으로 그려 잘리지 않게 한다 (8장) */
+@utility focus-inset {
+  & :focus-visible {
+    outline-offset: -3px;
+  }
+}

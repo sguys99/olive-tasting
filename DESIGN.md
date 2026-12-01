@@ -280,7 +280,7 @@ components:
 
 ### 5.4 기호 레일과 진행률
 
-- 버튼 40x48px, mark-md, 기본 dim. 기록됨(선호 선택): text + 아래 8px 위치에 12px x 1px 밑선. 현재: ink, `aria-current="true"`
+- 버튼 44x48px (터치 최소 44px에 맞춰 40→44), mark-md, 기본 dim. 기록됨(선호 선택): text + 아래 8px 위치에 12px x 1px 밑선. 현재: ink, `aria-current="true"`
 - 레일은 기록 여부만 보여 준다. 고른 선호를 레일에 표시하지 않는다 (비교는 결과, 내 기록 화면)
 - 진행률 `n/6`: 분모 meta-en 15px muted wdth 85, 분자 numeral 22px ink. 카운트업 없이 값만 바뀐다. "기록 완료" 기준은 선호 선택
 
@@ -341,7 +341,7 @@ components:
 - 화살표는 이동(← →)과 새 탭(↗)에만. 화살표는 Bricolage 300, 호버 시 3px 오른쪽
 - 텍스트 링크("제품 보기"): label text, 1px line-2 밑줄(글자 아래 9px), 호버 시 밑줄 ink, 최소 높이 44px
 - 기록 이동 링크("기록 고치기", "이 병 기록하기"): body-sm text, 1px line-2 아래 테두리
-- 토스트: 하단 탭 위 12px, 좌우 gutter, bg-2 면 + 1px line-2 선, label text, 2.2초 뒤 사라짐, `role="status"`
+- 토스트: 하단 고정 영역(탭, 시작 버튼 바, 이전/다음 바) 위 12px, 고정 영역이 없으면 화면 아래 16px. 좌우 gutter, bg-2 면 + 1px line-2 선, label text, 2.2초 뒤 사라짐, `role="status"`
 
 ### 5.12 입장 폼
 
