@@ -54,7 +54,9 @@
       "label": "제품 순서"
     },
     "progress": {
-      "sr": "{total}병 중 {done}병 기록"
+      "sr": "{total}병 중 {done}병 기록",
+      "label": "기록 진행률",
+      "count": "{done}/{total}"
     },
     "detailBar": {
       "close": "시음 순서로",
@@ -67,11 +69,183 @@
       "records": "내 기록",
       "resultsLocked": "오일 3종 뒤",
       "resultsOpen": "열림",
-      "resultsLockedToast": "오일 3종을 모두 기록하면 결과가 열립니다"
+      "resultsLockedToast": "오일 3종을 모두 기록하면 결과가 열립니다",
+      "resultsPartial": "발사믹 3종 뒤"
     },
     "consent": {
       "required": "(필수)",
       "optional": "(선택)"
+    },
+    "toast": {
+      "offline": "연결이 끊겼어요. 기록은 이 휴대폰에 남아요",
+      "online": "다시 연결됐어요",
+      "network": "연결이 불안정해요. 자동으로 다시 보낼게요",
+      "generic": "잠시 문제가 생겼어요. 다시 시도해 주세요"
+    },
+    "session": {
+      "expired": "입장 정보를 찾지 못했어요. 이름과 번호를 다시 적어 주세요"
+    },
+    "writeLocked": "기록 기간이 끝나 읽기만 할 수 있습니다",
+    "pageNotFound": {
+      "title": "화면을 찾을 수 없습니다",
+      "link": "시음 노트로 돌아가기"
     }
+  },
+  "entry": {
+    "lead": "잔과 엽서의 기호 순서대로 {lineup}을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝나요.",
+    "lineup": "오일 {oil}종, 발사믹 {balsamic}종",
+    "formTitle": "오늘 쓸 이름",
+    "formNote": "{guests}명 중 한 자리",
+    "name": {
+      "label": "이름",
+      "placeholder": "홍길동"
+    },
+    "phone": {
+      "label": "휴대폰 번호",
+      "placeholder": "010-0000-0000",
+      "helper": "다른 기기에서 내 기록을 다시 불러올 때만 씁니다."
+    },
+    "consent": {
+      "privacy": {
+        "label": "개인정보 수집, 이용 동의",
+        "helper": "기록 저장과 복원에 씁니다",
+        "details": [
+          "수집 항목: 이름, 휴대폰 번호, 시음 기록",
+          "이용 목적: 시음 기록 저장, 다른 기기에서 기록 복원",
+          "보유 기간: {retention}",
+          "동의하지 않으면 시음 노트를 쓸 수 없습니다."
+        ]
+      },
+      "sms": {
+        "label": "문자 수신 동의",
+        "helper": "레시피, 다음 회차 시음회 안내",
+        "details": [
+          "받는 내용: 시음회 다음 날 레시피, 다음 회차 시음회 안내",
+          "보유 기간: {retention}",
+          "동의하지 않아도 시음 노트를 쓸 수 있습니다."
+        ]
+      },
+      "detailsToggle": "내용 보기",
+      "contact": "문의: {contact}"
+    },
+    "submit": "시음 노트 시작하기",
+    "errors": {
+      "nameRequired": "이름을 적어 주세요",
+      "nameTooLong": "이름은 {max}자까지 적어 주세요",
+      "phoneRequired": "휴대폰 번호를 적어 주세요",
+      "phoneInvalid": "번호 11자리를 확인해 주세요",
+      "consentRequired": "시작하려면 동의가 필요해요",
+      "invalidSr": "입력하지 않은 항목이 있어요"
+    },
+    "restored": "이전 기록을 불러왔어요",
+    "resumed": "지난 기록을 이어서 열었어요",
+    "closed": "기록 기간이 끝나 새로 시작할 수 없습니다"
+  },
+  "tasting": {
+    "listLabel": "시음 순서",
+    "hint": "선호를 고르면 향미와 메모 칸이 열려요",
+    "viewProduct": "제품 보기",
+    "viewProductSr": ", {symbol} {name}",
+    "ratingSr": "{symbol} 선호",
+    "tags": {
+      "title": "어떤 향미였나요",
+      "count": "{count}/3",
+      "maxToast": "향미는 3개까지 고를 수 있어요"
+    },
+    "memo": {
+      "label": "한 줄 메모",
+      "placeholder": "첫맛, 끝맛, 떠오른 음식",
+      "note": "익명으로 결과에 공유됩니다",
+      "count": "{count}/60",
+      "invalid": "메모에 쓸 수 없는 글자가 있어요"
+    },
+    "nextGroup": "다음은 {group} 차례예요",
+    "unlocked": {
+      "oil": "오일 결과가 열렸어요",
+      "balsamic": "발사믹 결과가 열렸어요",
+      "action": "결과 보기"
+    },
+    "allDone": "{total}병을 모두 기록했어요",
+    "writeLocked": "기록 기간이 끝나 고칠 수 없습니다"
+  },
+  "detail": {
+    "sections": {
+      "producer": "생산자와 산지",
+      "metrics": "핵심 수치",
+      "pairing": "어울리는 음식",
+      "recipe": "집에서 해볼 요리",
+      "myRecord": "내 기록"
+    },
+    "noPairing": "오늘 코스와의 페어링은 행사 당일 테이블에서 안내합니다.",
+    "noRecord": "아직 기록 전이에요",
+    "recordAction": "이 병 기록하기",
+    "editAction": "기록 고치기",
+    "noTagsMemo": "향미와 메모는 아직 없어요",
+    "buy": "바나플레이스에서 구매하기",
+    "buyOption": "{label} 구매하기",
+    "nav": {
+      "label": "이전, 다음 제품",
+      "prev": "이전",
+      "next": "다음",
+      "first": "처음 병",
+      "last": "마지막 병",
+      "prevSr": "이전 제품 {symbol} {name}",
+      "nextSr": "다음 제품 {symbol} {name}",
+      "prevNoneSr": "이전 제품 없음",
+      "nextNoneSr": "다음 제품 없음"
+    }
+  },
+  "results": {
+    "title": "오늘의 결과",
+    "locked": {
+      "oil": "오일 3종을 모두 기록하면 결과가 열립니다",
+      "balsamic": "발사믹 3종을 모두 기록하면 결과가 열립니다",
+      "action": "이어서 기록하기"
+    },
+    "participants": "{count}명 참여",
+    "responses": "{count}명 기록",
+    "updatedAt": "{time} 기준",
+    "refreshing": "새로 불러오는 중",
+    "error": "불러오기 실패, 다시 시도하는 중",
+    "favorite": {
+      "title": "오늘의 최애",
+      "note": "매우 좋음을 가장 많이 받은 병",
+      "locked": "6병을 모두 기록하면 오늘의 최애가 열립니다",
+      "none": "아직 매우 좋음을 받은 병이 없어요"
+    },
+    "distribution": "선호 분포",
+    "distributionSr": "{label} {count}명",
+    "tags": "많이 고른 향미",
+    "noTags": "아직 고른 향미가 없어요",
+    "memos": "익명 메모",
+    "noMemos": "아직 남긴 메모가 없어요",
+    "noResponses": "아직 기록이 없어요",
+    "mine": "내 선택"
+  },
+  "records": {
+    "title": "내 기록",
+    "owner": "{name} 님의 기록",
+    "summary": "{total}병 중 {done}병 기록",
+    "empty": "아직 기록한 병이 없어요",
+    "emptyAction": "기록 시작하기",
+    "favorites": "매우 좋음을 고른 병",
+    "noFavorites": "매우 좋음을 고른 병이 아직 없어요",
+    "sms": {
+      "label": "문자 수신 동의",
+      "helper": "레시피, 다음 회차 시음회 안내",
+      "on": "문자 수신에 동의했어요",
+      "off": "문자 수신 동의를 껐어요"
+    }
+  },
+  "meta": {
+    "sources": [
+      "DESIGN.md 5.6~5.14, 9장",
+      "design/mockups/direction/b.html (선택 1 승인 시안의 실제 문구)",
+      "docs/decisions.md 12/1 (저장 실패, 불러오는 중)"
+    ],
+    "pending": [
+      "TODO(확정 필요): ui.tabs.resultsPartial 오일 결과만 열린 상태의 결과 탭 부제 초안 \"발사믹 3종 뒤\" (선택 3에서 확정)",
+      "TODO(확정 필요): entry.consent.privacy.details, entry.consent.sms.details, entry.consent.contact 동의 상세 초안. {retention} 보유 기간, {contact} 문의처는 운영팀 검토 후 채움 (basic-plan 9.1)"
+    ]
   }
 }

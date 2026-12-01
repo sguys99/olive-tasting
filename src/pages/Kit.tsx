@@ -142,7 +142,7 @@ export function Kit() {
             required={false}
             checked={sms}
             onCheckedChange={setSms}
-            helper="다음 회차 시음회 안내"
+            helper="레시피, 다음 회차 시음회 안내"
           />
           <ConsentCheck
             label="개인정보 수집, 이용 동의"

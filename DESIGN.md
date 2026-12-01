@@ -348,6 +348,7 @@ components:
 - 밑줄 입력: 라벨(label muted) 아래 4px, 입력 52px, input-lg ink, 1px line-2 밑줄. 오류 시 밑줄 warn + 아래 8px 오류 문구(label warn)
 - 번호는 숫자만 받아 `010-0000-0000`으로 자동 하이픈, `inputmode="numeric"`, `autocomplete="tel"`
 - 동의 행: 최소 56px, 위아래 16px, 아래 1px line. 체크 22px 정사각, 1px line-2, 체크 시 ink 면 + bg 색 체크 표시(14px, 선 1.6, b.html 그대로). 보조 문구 caption muted
+  - 동의 상세(수집 항목, 이용 목적, 보유 기간): 행마다 오른쪽 "내용 보기" 텍스트 링크(`aria-expanded`)로 행 아래에 펼친다. caption muted 목록, `grid-template-rows` 0fr → 1fr, t-open ease-light. 체크 영역과 링크의 터치 영역을 분리한다 (12/1 사용자 선택)
 - 제출 실패: 첫 오류로 포커스 이동 + 가운데로 스크롤, sr-only 상태 "입력하지 않은 항목이 있어요"
 
 ### 5.13 제품 상세 블록

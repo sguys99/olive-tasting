@@ -182,6 +182,18 @@ export interface SiteCopy {
   notFound: { title: string; body: string; link: string; linkSrSuffix: string }
   /** 공용 컴포넌트 문구 (DESIGN.md 5.2~5.14) */
   ui: UiCopy
+  /** 메인(입장) */
+  entry: EntryCopy
+  /** 오늘의 시음 순서. 묶음 이름, 선호 라벨, 향미 태그는 tasting.json */
+  tasting: TastingCopy
+  /** 제품 상세. 닫기 라벨은 ui.detailBar */
+  detail: DetailCopy
+  /** 오늘의 결과 */
+  results: ResultsCopy
+  /** 내 기록 */
+  records: RecordsCopy
+  /** 출처와 확인 대기 문구 (TODO(확정 필요)). 화면에 노출하지 않는다 */
+  meta: ContentMeta
 }
 
 /** 공용 컴포넌트 문구. {이름} 자리는 fillCopy로 채운다 */
@@ -196,8 +208,8 @@ export interface UiCopy {
   loading: string
   /** 기호 레일 nav 이름 (8장) */
   rail: { label: string }
-  /** 진행률 읽기 문구. {done}, {total} */
-  progress: { sr: string }
+  /** 진행률. sr은 읽기 문구, label은 영역 이름, count는 보이는 "n/6". {done}, {total} */
+  progress: { sr: string; label: string; count: string }
   /** 상세 상단 바. positionSr은 {index}, {total} */
   detailBar: { close: string; positionSr: string }
   /** 하단 탭 (5.10) */
@@ -212,7 +224,148 @@ export interface UiCopy {
     resultsOpen: string
     /** 잠긴 결과 탭을 누르면 뜨는 토스트 */
     resultsLockedToast: string
+    /** 오일 결과만 열린 상태의 부제. TODO(확정 필요): 선택 3에서 확정 (초안) */
+    resultsPartial: string
   }
   /** 동의 행의 필수, 선택 표시 */
   consent: { required: string; optional: string }
+  /** 공통 토스트 (5.11). offline은 연결 끊김, online은 복귀, network는 재전송 대기, generic은 그 밖의 실패 */
+  toast: { offline: string; online: string; network: string; generic: string }
+  /** 토큰이 서버에 없을 때 (invalid_token) */
+  session: { expired: string }
+  /** 쓰기 잠금 이후 (write_locked) 공통 안내 */
+  writeLocked: string
+  /** 회차 안의 없는 화면 경로 */
+  pageNotFound: { title: string; link: string }
+}
+
+/** 동의 행 하나. details는 펼침 상세 초안, {retention}은 보유 기간 */
+export interface ConsentRowCopy {
+  label: string
+  helper: string
+  /** TODO(확정 필요): 운영팀 동의 문구 검토 전 초안 */
+  details: string[]
+}
+
+/** 메인(입장) 문구 (5.12) */
+export interface EntryCopy {
+  /** 한 줄 안내. {lineup} 자리에 lineup을 강조해 넣는다 */
+  lead: string
+  /** {oil}, {balsamic}은 묶음별 제품 수 */
+  lineup: string
+  formTitle: string
+  /** {guests}는 회차 인원 */
+  formNote: string
+  name: { label: string; placeholder: string }
+  phone: { label: string; placeholder: string; helper: string }
+  consent: {
+    privacy: ConsentRowCopy
+    sms: ConsentRowCopy
+    /** TODO(확정 필요): 상세 펼침 버튼 (5.12에 없는 요소) */
+    detailsToggle: string
+    /** TODO(확정 필요): {contact}는 운영팀 문의처 */
+    contact: string
+  }
+  submit: string
+  /** 입력 오류 (validate.ts 오류 코드와 짝). invalidSr은 제출 실패 sr-only 상태 */
+  errors: {
+    nameRequired: string
+    /** {max}는 NAME_MAX */
+    nameTooLong: string
+    phoneRequired: string
+    phoneInvalid: string
+    consentRequired: string
+    invalidSr: string
+  }
+  /** 다른 기기 복원 후 토스트 */
+  restored: string
+  /** 저장된 세션으로 다시 열었을 때 토스트 */
+  resumed: string
+  /** 쓰기 잠금 이후 신규 입장 불가 */
+  closed: string
+}
+
+/** 시음 순서 문구 (5.6~5.8) */
+export interface TastingCopy {
+  listLabel: string
+  hint: string
+  viewProduct: string
+  /** 제품 보기 링크의 읽기 이름 보충. {symbol}, {name} */
+  viewProductSr: string
+  /** 선호 그룹 읽기 이름. {symbol} */
+  ratingSr: string
+  /** count는 {count} */
+  tags: { title: string; count: string; maxToast: string }
+  /** count는 {count}. invalid는 memo_invalid */
+  memo: { label: string; placeholder: string; note: string; count: string; invalid: string }
+  /** {group}은 tasting.json 묶음 이름 */
+  nextGroup: string
+  unlocked: Record<ProductGroup, string> & { action: string }
+  /** {total}은 회차 제품 수 */
+  allDone: string
+  writeLocked: string
+}
+
+/** 제품 상세 문구 (5.13) */
+export interface DetailCopy {
+  sections: { producer: string; metrics: string; pairing: string; recipe: string; myRecord: string }
+  noPairing: string
+  noRecord: string
+  recordAction: string
+  editAction: string
+  noTagsMemo: string
+  buy: string
+  /** 보조 구매 링크. {label}은 ShopLink.label (예: 100ml) */
+  buyOption: string
+  /** 이전/다음 바. *Sr은 aria-label, {symbol}, {name} */
+  nav: {
+    label: string
+    prev: string
+    next: string
+    first: string
+    last: string
+    prevSr: string
+    nextSr: string
+    prevNoneSr: string
+    nextNoneSr: string
+  }
+}
+
+/** 오늘의 결과 문구 (4.4) */
+export interface ResultsCopy {
+  title: string
+  locked: Record<ProductGroup, string> & { action: string }
+  /** {count} */
+  participants: string
+  /** {count} */
+  responses: string
+  /** {time}은 집계 시각 (예: 19:42) */
+  updatedAt: string
+  refreshing: string
+  error: string
+  favorite: { title: string; note: string; locked: string; none: string }
+  distribution: string
+  /** {label}은 선호 라벨, {count} */
+  distributionSr: string
+  tags: string
+  noTags: string
+  memos: string
+  noMemos: string
+  noResponses: string
+  mine: string
+}
+
+/** 내 기록 문구 (4.5) */
+export interface RecordsCopy {
+  title: string
+  /** {name}은 이 기기에 저장된 이름 */
+  owner: string
+  /** {done}, {total} */
+  summary: string
+  empty: string
+  emptyAction: string
+  favorites: string
+  noFavorites: string
+  /** 문자 수신 동의 변경 (P1). on, off는 바꾼 뒤 토스트 */
+  sms: { label: string; helper: string; on: string; off: string }
 }
