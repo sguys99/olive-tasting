@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#f3eee7">
 <title>시음 기록지</title>
+<meta name="description" content="VANAPLACE 12월 시음회, 올리브오일 3종과 발사믹 3종을 맛보며 남기는 시음 기록지">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -32,6 +33,8 @@
     --sage: #cccfab;
     --sage-press: #b8bc8f;
     --alert: #8b3a26;
+    --ink-press: #463b36;
+    --ink-off: #9b8d88;
 
     --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
     --mono: "Courier Prime", "Courier New", ui-monospace, "IBM Plex Sans KR", monospace;
@@ -43,9 +46,10 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; background: var(--paper); }
+  html { -webkit-text-size-adjust: 100%; background: var(--paper); overflow-x: clip; scrollbar-color: var(--ink-2) var(--paper); }
   body {
     margin: 0;
+    overflow-x: clip;
     background: var(--paper);
     color: var(--ink);
     font-family: var(--sans);
@@ -63,6 +67,7 @@
   a { color: inherit; -webkit-tap-highlight-color: transparent; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   h1, h2, h3, p { margin: 0; }
+  p { text-wrap: pretty; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .sheet {
@@ -103,12 +108,23 @@
   }
 
   /* 기호: 엽서와 잔에 찍힌 로트 번호. 원형 배지나 칩 없이 글자 그대로 */
+  /* 기호 6개를 한 벌로: 모두 Courier Prime Bold, 같은 1em 칸. 오일은 잔에 찍힌 대로
+     숫자를 가는 잉크 원으로 감싸고(획 굵기를 숫자 획에 맞춤), 발사믹은 같은 칸에 글자만 */
   .sym {
     font-family: var(--mono);
     font-weight: 700;
     line-height: 1;
     color: var(--ink);
+    display: inline-grid;
+    place-items: center;
+    width: 1em; height: 1em;
+    flex: none;
   }
+  .sym b { font-weight: inherit; display: block; line-height: 1; }
+  .sym.ring { border: 0.075em solid currentColor; border-radius: 50%; }
+  .sym.ring b { font-size: 0.62em; transform: translateY(0.04em); }
+  .sym.cap { width: auto; }
+  .sym.cap b { font-size: 1.04em; transform: translateY(0.05em); }
 
   /* ========== 메인 ========== */
   #main { padding: 0 var(--gutter) calc(112px + env(safe-area-inset-bottom)); }
@@ -119,8 +135,11 @@
     padding: 28px 0 18px;
   }
   .mast img { display: block; width: 120px; height: auto; }
-  .mast .mono { font-size: 15px; color: var(--ink); }
+  .mast .when { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.3; }
+  .mast .when .mono { font-size: 15px; color: var(--ink); }
+  .mast .when span + span { font-size: 14px; color: var(--ink-2); }
   .title-block { padding: 28px 0 24px; }
+  .title-block p { text-wrap: balance; }
   .title-block h1 {
     font-size: 27px;
     line-height: 1.38;
@@ -141,18 +160,24 @@
   .spec-row dt { font-size: 14px; color: var(--ink-2); }
   .spec-row dd { margin: 0; font-size: 15px; }
 
+  /* 오늘의 선반: 병 누끼 6개를 기호 위에 세운다. 트로피코 흰 라벨이 묻히지 않게 한 단계 짙은 면 */
   .lineup {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin-top: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    background: var(--paper-deep);
   }
-  .lineup > div { padding: 12px 0 14px; }
-  .lineup > div + div { box-shadow: -1px 0 0 var(--rule); padding-left: 14px; }
+  .lineup > div { padding: 12px 0 12px; }
+  .lineup > div + div { box-shadow: -1px 0 0 var(--rule-ink); padding-left: 12px; margin-left: 0; }
+  .lineup > div:first-child { padding-right: 12px; }
   .lineup .g { display: block; font-size: 14px; color: var(--ink-2); }
-  .lineup ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 18px; }
-  .lineup .sym { font-size: 24px; }
+  .lineup ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lineup li { display: flex; flex-direction: column; align-items: center; }
+  .lineup img { display: block; height: 88px; width: auto; }
+  .lineup .sym { font-size: 26px; margin-top: 10px; }
 
-  .fields { margin-top: 36px; }
+  .fields { margin-top: 12px; }
   .field { padding: 14px 0 6px; }
   .field label { display: block; font-size: 14px; color: var(--ink-2); }
   .field input {
@@ -194,6 +219,7 @@
   .check input:checked + .box { background: var(--sage); }
   .check input:checked + .box svg { opacity: 1; }
   .check input:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .check:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
   .need { font-family: var(--mono); font-size: 14px; color: var(--ink-2); margin-right: 6px; }
   .form-msg { min-height: 22px; font-size: 14px; color: var(--alert); padding-top: 6px; }
 
@@ -228,7 +254,7 @@
     cursor: pointer;
     transition: background-color 160ms var(--ease-out);
   }
-  .btn-primary:active { background: #463b36; }
+  .btn-primary:active { background: var(--ink-press); }
   .btn-primary .mono { font-size: 15px; font-weight: 400; color: var(--sage); }
 
   /* ========== 시음 순서 ========== */
@@ -271,7 +297,7 @@
     display: grid; place-items: center;
     min-height: 44px;
     text-decoration: none;
-    font-family: var(--mono); font-weight: 700; font-size: 17px;
+    font-family: var(--mono); font-weight: 700; font-size: 22px;
     box-shadow: -1px 0 0 var(--rule);
     transition: background-color 180ms var(--ease-out);
   }
@@ -292,11 +318,14 @@
     margin: 0 var(--gutter);
     scroll-margin-top: 120px;
   }
-  .row > .sym {
-    font-size: 30px;
+  /* 기호 칸: 잔의 기호 아래에 병 누끼를 세워 테이블 위 병과 바로 맞춰 보게 한다 */
+  .row > .mark {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
     padding-top: 18px;
     box-shadow: inset -1px 0 0 var(--rule);
   }
+  .row > .mark .sym { font-size: 32px; }
+  .row > .mark img { display: block; height: 80px; width: auto; margin-left: 4px; }
   .row > .body { padding: 16px 0 18px 14px; min-width: 0; }
   .row .head {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
@@ -388,7 +417,7 @@
     transition: background-color 140ms var(--ease-out), color 140ms;
   }
   .tags input:checked + span { background: var(--sage); font-weight: 600; }
-  .tags input:disabled + span { color: #9b8d88; }
+  .tags input:disabled + span { color: var(--ink-off); }
   .tags input:disabled { cursor: default; }
   .tags input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
   .tags .pressed { animation: stamp 130ms var(--ease-press); }
@@ -477,7 +506,7 @@
   .bottle img { display: block; width: auto; height: 100%; max-height: 268px; object-fit: contain; }
   .bottle.lowres img { max-height: 200px; }
   .label-copy { padding: 4px 0 0 16px; display: flex; flex-direction: column; }
-  .label-copy .sym { font-size: 56px; letter-spacing: -0.02em; }
+  .label-copy .sym { font-size: 56px; align-self: flex-start; }
   .label-copy h1 { font-size: 23px; line-height: 1.32; font-weight: 700; margin-top: 14px; letter-spacing: -0.015em; }
   .label-copy .en { font-size: 13px; color: var(--ink-2); line-height: 1.45; margin-top: 8px; word-break: normal; }
   .label-copy .line { margin-top: 12px; font-size: 15px; line-height: 1.5; }
@@ -489,6 +518,12 @@
   .d-spec { margin-top: 8px; }
   .story { padding: 20px 0 24px; font-size: 16px; line-height: 1.75; max-width: 65ch; }
 
+  /* 생산자 사진 한 장: 장부에 끼워 붙인 도판처럼 잉크 테두리로 끊어 청회색 배경이 종이와 맞닿지 않게 */
+  .plate { margin: 0 var(--gutter) 28px; }
+  .plate-img { border: 1px solid var(--rule-ink); padding: 6px; background: var(--paper-deep); }
+  .plate-img .crop { overflow: hidden; }
+  .plate-img img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+  .plate figcaption { margin-top: 8px; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
   .backlabel { margin: 8px var(--gutter) 0; }
   .backlabel h2, .d-h2 { font-size: 16px; font-weight: 700; padding: 12px 0 10px; }
   .metric {
@@ -498,7 +533,7 @@
   .metric dt { font-size: 14px; color: var(--ink-2); }
   .metric dd { margin: 0; }
   .metric .v { font-size: 16px; font-weight: 600; line-height: 1.45; }
-  .metric .fig { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .metric .fig { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -0.05em; }
   .metric .n { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
 
   .pairing { padding: 0 0 16px; font-size: 15px; line-height: 1.65; }
@@ -587,26 +622,22 @@
   <section id="main" class="screen" aria-labelledby="main-title">
     <header class="mast ruled heavy" style="--i:0">
       <img class="fx" style="--j:0" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
-      <span class="mono fx" style="--j:0" id="m-date"></span>
+      <span class="when fx" style="--j:0"><span class="mono" id="m-date"></span><span id="m-venue"></span></span>
     </header>
 
     <div class="title-block">
       <h1 id="main-title" class="fx" style="--j:1"></h1>
-      <p class="fx" style="--j:2">잔과 엽서의 기호 순서대로 맛보고, 제품마다 한 줄씩 남깁니다.</p>
+      <p class="fx" style="--j:2">잔과 엽서의 기호 순서대로 맛보고, 제품마다 한&nbsp;줄씩 남깁니다.</p>
     </div>
 
-    <dl class="spec">
-      <div class="spec-row ruled top ink" style="--i:1"><dt class="fx" style="--j:3">장소</dt><dd class="fx" style="--j:3" id="m-venue"></dd></div>
-      <div class="spec-row ruled" style="--i:2"><dt class="fx" style="--j:3">구성</dt><dd class="fx" style="--j:3" id="m-sub"></dd></div>
-    </dl>
-    <div class="lineup ruled ink" style="--i:3" id="m-lineup" aria-label="오늘의 시음 순서"></div>
+    <div class="lineup ruled ink" style="--i:1" id="m-lineup" aria-label="오늘의 시음 순서"></div>
 
     <form id="entry" class="fields" novalidate>
-      <div class="field ruled ink" style="--i:7">
+      <div class="field ruled ink" style="--i:2">
         <label for="f-name" class="fx" style="--j:4">이름</label>
         <input id="f-name" name="name" class="fx" style="--j:4" autocomplete="name" placeholder="홍길동" required>
       </div>
-      <div class="field ruled ink" style="--i:8">
+      <div class="field ruled ink" style="--i:3">
         <label for="f-tel" class="fx" style="--j:4">전화번호</label>
         <input id="f-tel" name="tel" class="fx" style="--j:4" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required aria-describedby="f-tel-help">
       </div>
@@ -614,14 +645,14 @@
 
       <fieldset class="consent" style="border:0; padding:0; margin:12px 0 0">
         <legend class="sr">동의</legend>
-        <label class="check ruled" style="--i:9">
+        <label class="check ruled" style="--i:4">
           <input type="checkbox" id="c-req" required>
-          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#2b2421" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
+          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
           <span class="fx" style="--j:5"><span class="need">필수</span>개인정보 수집, 이용 동의(기록 저장과 복원)</span>
         </label>
-        <label class="check ruled" style="--i:10">
+        <label class="check ruled" style="--i:5">
           <input type="checkbox" id="c-sms">
-          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#2b2421" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
+          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
           <span class="fx" style="--j:5"><span class="need">선택</span>문자 수신 동의(다음 회차 안내)</span>
         </label>
       </fieldset>
@@ -673,15 +704,15 @@ const DATA = {
     { symbol: "①", group: "oil", nameKo: "트로피코 4Drops", nameEn: "Trofico 4Drops Extra Virgin Olive Oil", producer: "Trofico S.A. (탐포스 가문)", origin: "크레타, 펠로폰네소스, 북부, 중부 블렌딩, 그리스", tagline: "풀 내음 뒤로 번지는 은은한 과일 향",
       story: "1952년 그리스 아그리니오에서 탐포스 가문이 시작한 올리브 회사로, 지금은 3대째가 이끌고 있습니다. 크레타, 펠로폰네소스, 그리스 북부와 중부, 네 지역에서 자란 올리브를 한 병에 블렌딩합니다. 손으로 수확해 27도 이하의 낮은 온도에서 천천히 압착합니다.",
       metrics: [{ label: "산도", value: "0.5% 이하", note: "엑스트라 버진 기준 0.8% 이하" }, { label: "원료", value: "유기농 올리브 100%" }, { label: "압착", value: "27°C 이하 저온 압착" }, { label: "수상", value: "런던 IOOC 2024 플래티넘" }],
-      pairing: null, image: "../assets/bottle-trofico.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=1&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+      pairing: null, image: "../assets/bottle-trofico.webp", scene: { src: "../assets/scene-olive-drop.webp", w: 1241, h: 1126, pos: "50% 45%", cap: "올리브 열매에 맺힌 오일" }, shopUrl: "https://vanaplace.com/shop_view/?idx=1&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
     { symbol: "②", group: "oil", nameKo: "바실라키스 MG200", nameEn: "Vassilakis MG200 My Olive Oil", producer: "바실라키스 가문 (Vassilakis)", origin: "크레타 미라벨로, 그리스", tagline: "부드럽고 둥근, 매일 곁에 두는 맛",
       story: "1865년 크레타 북동부 미라벨로 계곡에 이 지역 최초의 석조 올리브 압착소를 세운 바실라키스 가문이 다섯 세대째 같은 땅을 지키고 있습니다. 석회암 토양과 해양성 기후에서 자란 코로네이키 품종을 손으로 수확합니다. MG200은 열매가 초록에서 보라로 물드는 시기에 거둬 쓴맛과 매운맛이 덜하고 질감이 부드럽습니다.",
       metrics: [{ label: "산도", value: "0.29%", note: "국제 기준 0.8% 이하" }, { label: "폴리페놀", value: "844 mg/kg" }, { label: "과산화물가", value: "5.9", note: "국제 기준 20 이하" }, { label: "수확", value: "중기 수확 (Mid Harvest)" }],
-      pairing: "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜", image: "../assets/bottle-vassilakis-mg200.webp", lowres: true, shopUrl: "https://vanaplace.com/shop_view/?idx=4&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+      pairing: "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜", image: "../assets/bottle-vassilakis-mg200.webp", lowres: true, scene: { src: "../assets/scene-vassilakis-table.webp", w: 1600, h: 1067, pos: "45% 50%", z: 1.5, cap: "바실라키스 EG200(왼쪽)과 MG200, 크레타 올리브 가지" }, shopUrl: "https://vanaplace.com/shop_view/?idx=4&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
     { symbol: "③", group: "oil", nameKo: "바실라키스 EG200", nameEn: "Vassilakis Estate EG200 Early Harvest", producer: "바실라키스 가문 (Vassilakis)", origin: "크레타 미라벨로, 그리스", tagline: "초록 올리브의 싱그러운 쌉싸름",
       story: "바실라키스 가문이 1865년부터 올리브를 길러 온 크레타 미라벨로 계곡의 코로네이키 올리브로 만듭니다. EG200은 열매가 아직 초록일 때 일찍 거둔 첫 수확분만 담았습니다. 수확량은 적지만 풀향과 허브향이 가장 선명한 시기입니다.",
       metrics: [{ label: "산도", value: "0.23%", note: "국제 기준 0.8% 이하" }, { label: "폴리페놀", value: "841 mg/kg" }, { label: "과산화물가", value: "6.7", note: "국제 기준 20 이하" }, { label: "수확", value: "조기 수확 (Early Harvest)" }],
-      pairing: "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리", image: "../assets/bottle-vassilakis-eg200.webp", lowres: true, shopUrl: "https://vanaplace.com/shop_view/?idx=3&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+      pairing: "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리", image: "../assets/bottle-vassilakis-eg200.webp", lowres: true, scene: { src: "../assets/scene-vassilakis-table.webp", w: 1600, h: 1067, pos: "45% 50%", z: 1.5, cap: "바실라키스 EG200(왼쪽)과 MG200, 크레타 올리브 가지" }, shopUrl: "https://vanaplace.com/shop_view/?idx=3&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
     { symbol: "A", group: "balsamic", nameKo: "발레리 다크", nameEn: "Acetaia Valeri Aceto Balsamico di Modena IGP Custode", producer: "Acetaia Valeri", origin: "모데나, 이탈리아", tagline: "벨벳 같은 단맛, 길고 깨끗한 여운",
       story: "모데나의 발사믹 공방 아세타이아 발레리가 만든 모데나 IGP 발사믹입니다. 람브루스코와 트레비아노 포도로 빚고 색소, 보존료, 농축제를 넣지 않았습니다. 잘 익은 과실 향으로 시작해 나무와 바닐라가 은은하게 스치고, 단맛과 산미가 함께 오래 남습니다.",
       metrics: [{ label: "밀도", value: "1.35" }, { label: "인증", value: "모데나 IGP (DPC030 준수)" }, { label: "포도 품종", value: "람브루스코, 트레비아노" }, { label: "첨가물", value: "색소, 보존료, 농축제 없음" }],
@@ -689,11 +720,11 @@ const DATA = {
     { symbol: "B", group: "balsamic", nameKo: "카스텔리 이오티 화이트", nameEn: "Castelli White Balsamic Condiment, Il Barricato", producer: "Acetaia Castelli (이오티 가문)", origin: "리오 살리체토, 이탈리아", tagline: "살구와 배를 닮은 밝은 산미",
       story: "1895년 이탈리아 리오 살리체토에서 주세페 폴리가 가족을 위해 발사믹을 빚기 시작했고, 네 세대째 같은 방식을 지키고 있습니다. 30ha 자가 포도밭에서 포도를 직접 기르고, 나무 배럴에서 오래 숙성합니다. 화이트는 스페르골라와 트레비아노로 만든 오크 숙성 콘디멘토로, 살구와 배의 산미 뒤에 균형 잡힌 단맛이 따라옵니다.",
       metrics: [{ label: "밀도", value: "1.29" }, { label: "산도", value: "4.3%", note: "초산 함량" }, { label: "포도 품종", value: "스페르골라, 트레비아노" }, { label: "첨가물", value: "색소, 보존료, 농축제 없음" }],
-      pairing: "생선과 해산물, 샐러드와 채소, 반숙란 마무리, 과일 디저트", image: "../assets/bottle-castelli-white.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=27&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+      pairing: "생선과 해산물, 샐러드와 채소, 반숙란 마무리, 과일 디저트", image: "../assets/bottle-castelli-white.webp", scene: { src: "../assets/scene-castelli-dining.webp", w: 1600, h: 1067, pos: "50% 85%", z: 1.4, cap: "카스텔리 이오티 화이트(왼쪽)와 다크, 저녁 식탁" }, shopUrl: "https://vanaplace.com/shop_view/?idx=27&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
     { symbol: "C", group: "balsamic", nameKo: "카스텔리 이오티 다크", nameEn: "Castelli Balsamic Vinegar of Modena IGP", producer: "Acetaia Castelli (이오티 가문)", origin: "리오 살리체토, 이탈리아", tagline: "블랙체리와 무화과, 은은한 나무 향",
       story: "1895년부터 네 세대에 걸쳐 발사믹을 빚어 온 카스텔리 가문의 모데나 IGP 발사믹입니다. 자가 포도밭의 람브루스코와 트레비아노를 쓰고, 캐러멜 색소 없이 나무 배럴에서 자연 숙성해 농도를 끌어올렸습니다. 블랙체리와 무화과의 과실 향에 나무 향이 조용히 녹아 있습니다.",
       metrics: [{ label: "밀도", value: "1.35", note: "IGP 최소 기준 1.06" }, { label: "산도", value: "6%", note: "초산 함량" }, { label: "인증", value: "모데나 IGP (DPC030 준수)" }, { label: "포도 품종", value: "람브루스코, 트레비아노" }],
-      pairing: "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림", image: "../assets/bottle-castelli-dark.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=26&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" }
+      pairing: "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림", image: "../assets/bottle-castelli-dark.webp", scene: { src: "../assets/scene-castelli-dining.webp", w: 1600, h: 1067, pos: "50% 85%", z: 1.4, cap: "카스텔리 이오티 화이트(왼쪽)와 다크, 저녁 식탁" }, shopUrl: "https://vanaplace.com/shop_view/?idx=26&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" }
   ],
   flavorTags: { oil: ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"], balsamic: ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"] },
   preference: ["매우 좋음", "좋음", "보통"],
@@ -711,16 +742,18 @@ let lastDetail = null;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const P = DATA.products;
+// 기호 한 벌: 오일은 숫자 + 잉크 원, 발사믹은 같은 칸의 글자 (모두 Courier Prime Bold)
+const RING = { "①": "1", "②": "2", "③": "3" };
+const sym = (p, tag = "span") => `<${tag} class="sym ${RING[p.symbol] ? "ring" : "cap"}" aria-hidden="true"><b>${RING[p.symbol] || p.symbol}</b></${tag}>`;
 
 /* ---------- 메인 ---------- */
 $("#m-date").textContent = DATA.event.dateLabel;
 $("#main-title").textContent = DATA.event.title;
 $("#m-venue").textContent = DATA.event.venue;
-$("#m-sub").textContent = DATA.event.subtitle;
 (function lineup() {
   const col = (g, label) => `<div><span class="g fx" style="--j:3">${label}</span><ol class="fx" style="--j:3">` + P.filter(p => p.group === g)
-    .map(p => `<li><span class="sym" aria-hidden="true">${p.symbol}</span><span class="sr">${p.symbol} ${esc(p.nameKo)}</span></li>`).join("") + '</ol></div>';
-  $("#m-lineup").innerHTML = col("oil", "올리브오일") + col("balsamic", "발사믹");
+    .map(p => `<li><img src="${p.image}" alt="" width="40" height="88">${sym(p)}<span class="sr">${p.symbol} ${esc(p.nameKo)}</span></li>`).join("") + '</ol></div>';
+  $("#m-lineup").innerHTML = col("oil", "올리브오일 3종") + col("balsamic", "발사믹 3종");
 })();
 
 $("#entry").addEventListener("submit", e => {
@@ -752,7 +785,7 @@ function done() { return Object.values(rec).filter(r => r.pref).length; }
 function renderTally() {
   const n = done();
   $("#tally").innerHTML = `<span class="count" aria-label="6종 중 ${n}종 기록">${n}<small>/6</small></span>` +
-    P.map((p, i) => `<a href="#p-${i}" data-jump="${i}" class="${rec[i] && rec[i].pref ? "done" : ""}${i === 3 ? " gap" : ""}" aria-label="${p.symbol} ${esc(p.nameKo)}${rec[i] && rec[i].pref ? ", 기록함" : ""}">${p.symbol}</a>`).join("");
+    P.map((p, i) => `<a href="#p-${i}" data-jump="${i}" class="${rec[i] && rec[i].pref ? "done" : ""}${i === 3 ? " gap" : ""}" aria-label="${p.symbol} ${esc(p.nameKo)}${rec[i] && rec[i].pref ? ", 기록함" : ""}">${sym(p)}</a>`).join("");
   const oilDone = [0, 1, 2].every(i => rec[i] && rec[i].pref);
   [["oil", [0, 1, 2]], ["balsamic", [3, 4, 5]]].forEach(([k, idx]) => {
     const c = idx.filter(i => rec[i] && rec[i].pref).length;
@@ -802,7 +835,7 @@ function rowHTML(i) {
   if (r && r.pref) cls.push("has");
   if (openRow === i) cls.push("open");
   return `<article class="${cls.join(" ")}" id="p-${i}" aria-labelledby="n-${i}">
-    <div class="sym" aria-hidden="true">${p.symbol}</div>
+    <div class="mark">${sym(p)}<img src="${p.image}" alt="" width="40" height="80" loading="lazy"></div>
     <div class="body">
       <div class="head"><h3 id="n-${i}"><span class="sr">${p.symbol} </span>${esc(p.nameKo)}</h3><a class="see" href="#detail-${i + 1}">제품 보기</a></div>
       <p class="line">${esc(p.tagline)}</p>
@@ -944,7 +977,7 @@ function renderDetail(n) {
     : `<div class="mine-empty"><span>아직 기록 전</span><a href="#order" data-goto="${i}">기록하러 가기</a></div>`;
   const prev = P[i - 1], next = P[i + 1];
   const nav = (q, k, dir) => q
-    ? `<a class="${dir}" href="#detail-${k + 1}">${dir === "prev" ? `<span class="sym" aria-hidden="true">${q.symbol}</span><span><small>이전</small>${esc(q.nameKo)}</span>` : `<span><small>다음</small>${esc(q.nameKo)}</span><span class="sym" aria-hidden="true">${q.symbol}</span>`}</a>`
+    ? `<a class="${dir}" href="#detail-${k + 1}">${dir === "prev" ? `${sym(q)}<span><small>이전</small>${esc(q.nameKo)}</span>` : `<span><small>다음</small>${esc(q.nameKo)}</span>${sym(q)}`}</a>`
     : `<span class="off ${dir}"><span></span><span><small>${dir === "prev" ? "이전" : "다음"}</small>${dir === "prev" ? "첫 제품" : "마지막 제품"}</span></span>`;
 
   $("#detail").innerHTML = `
@@ -955,7 +988,7 @@ function renderDetail(n) {
     <div class="label-block ruled" style="padding-top:20px; padding-bottom:20px">
       <div class="bottle${p.lowres ? " lowres" : ""}"><img src="${p.image}" alt="${esc(p.nameKo)} 병" loading="eager"></div>
       <div class="label-copy">
-        <span class="sym" aria-hidden="true">${p.symbol}</span>
+        ${sym(p)}
         <h1 id="d-name"><span class="sr">${p.symbol} </span>${esc(p.nameKo)}</h1>
         <p class="en" lang="en">${esc(p.nameEn)}</p>
         <p class="line">${esc(p.tagline)}</p>
@@ -966,6 +999,7 @@ function renderDetail(n) {
       <div class="spec-row ruled"><dt>생산자</dt><dd>${esc(p.producer)}</dd></div>
     </dl>
     <p class="story d-sec">${esc(p.story)}</p>
+    ${p.scene ? `<figure class="plate"><div class="plate-img"><div class="crop"><img src="${p.scene.src}" width="${p.scene.w}" height="${p.scene.h}" style="object-position:${p.scene.pos}; transform-origin:${p.scene.pos}; transform:scale(${p.scene.z || 1})" alt="${esc(p.scene.cap)}" loading="lazy"></div></div><figcaption>${esc(p.scene.cap)}</figcaption></figure>` : ""}
     <section class="backlabel" aria-labelledby="m-h">
       <h2 id="m-h" class="ruled heavy">핵심 지표</h2>
       <dl style="margin:0">
