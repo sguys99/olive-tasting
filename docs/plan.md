@@ -57,7 +57,7 @@
 - [x] 방향별 브리프 1쪽: 콘셉트, 팔레트(대비 수치), 한글과 영문 서체, 레이아웃 구조, 모션 성격, 입장 연출(포인트 1) 안
 - [x] 방향별 HTML: 같은 3개 화면(메인, 시음 순서, 제품 상세), 실제 제품명과 이미지, 390px 기준
 - [x] 방향마다 다른 스킬과 서브에이전트로 제작: A `/hallmark`, B `/design-taste-frontend`, C `/impeccable` (방향 성격에 맞게 배분 조정 가능) (12/1, `design/mockups/direction/a~c.md`, `a~c.html`)
-- [ ] 검수: `/impeccable critique` + `/hallmark audit` → 지적 사항 수정
+- [x] 검수: `/impeccable critique` + `/hallmark audit` → 지적 사항 수정 (12/1, 제작에 쓰지 않은 스킬로 교차 검수. 수용 사유는 각 브리프에 기록)
 - [ ] 비교 페이지 `index.html`: 방향별 의도와 장단점 2~3줄, 추천안 1개, 390x844 스크린샷
 - [ ] 휴대폰 확인 주소 제공 (배포 주소의 `/mockups/`, 배포 전이면 같은 Wi-Fi의 dev 서버)
 - [ ] **선택 1** (사용자, 12/2 저녁): 1개 선택 또는 혼합 요청. 혼합이면 보완 1회 후 재확인
