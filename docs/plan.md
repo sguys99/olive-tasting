@@ -49,10 +49,10 @@
 - [x] 스캐폴딩: Vite + React + TypeScript(strict) + Tailwind, 해시 라우터, npm 스크립트(dev, typecheck, lint, test, build, check). 버전과 설정은 Context7로 확인 (12/1 완료: Vite 8, React 19, react-router 8, Tailwind 4, TS 6.0(typescript-eslint 지원 범위), Vitest 5)
 - [x] GitHub Actions 배포: base 경로 확정, `design/mockups/` → `dist/mockups/` 복사, 첫 배포(12/2 오전) → QR 주소 확정(회차 코드 포함) (12/1 완료. QR 주소 `https://sguys99.github.io/olive-tasting/#/e/20261208-picb`(bitly 연결), 루트는 최신 회차로 이동, 브랜드 대기 화면 배포. 토큰 계층과 웹폰트도 앞당겨 반영)
 - [x] `src/content/`: 회차 JSON, 제품 6종 JSON(기호, 이름, 한 줄 특징, 지표, 자사몰 링크와 UTM, 향미 태그), 타입 정의 (12/1 완료. 미확정 값은 JSON `meta.pending`)
-- [ ] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포
+- [x] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포 (12/1 완료, version 2026-12-01.1)
 - [x] `apps-script/Code.gs`: join, saveRating, results, updateProfile(수신 동의), logClick(event_id 포함). 상단 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시), LockService, 입력 검증, 서버 측 결과 잠금, 응답에 이름과 전화번호 미포함 (12/1 완료. setup()으로 시트 3종 생성, 설정 안내는 `apps-script/README.md`, 스텁 흐름 검증)
 - [ ] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고
-- [ ] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션
+- [x] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션 (12/1 완료. 공개 API는 `src/api/index.ts`, 목 설정은 localStorage `vp-mock:*`, 테스트 59개)
 - [x] `src/lib/`: 체크 완료 판정(선호 선택), 결과 잠금, 집계, 입력 검증 + Vitest (12/1 완료. 서버 Code.gs와 같은 규칙, 테스트 66개)
 - [ ] `VITE_API_URL`을 GitHub Actions 변수로 주입, 커밋 금지 항목 점검
 

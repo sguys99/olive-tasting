@@ -1,0 +1,434 @@
+// 목 API. VITE_API_URL이 비어 있을 때 Apps Script 대신 같은 계약, 같은 오류 코드로 응답한다
+// - 검증은 src/lib(validateJoin, validateRatingInput, isWriteLocked), 결과는 buildResults로 만든다
+// - 저장은 localStorage `vp-mock:db` (새로고침해도 유지). 이름과 전화번호 원문은 저장하지 않고 해시만 둔다
+// - 개발용 설정 (localStorage, 요청마다 다시 읽음)
+//   vp-mock:delay  "300-900"(기본) | "0" | "1500"           응답 지연(ms)
+//   vp-mock:fail   "network" | "timeout:0.3" | "busy" ...   실패 주입. ":비율"이 없으면 항상
+//   vp-mock:seed   "0"이면 가짜 참석자 시드 끔 (기본 켜짐, db를 새로 만들 때만 적용)
+//   vp-mock:writeLocked "1"이면 쓰기 잠금 상태로 응답
+
+import { getEvent, getFlavorTags } from '../content/index.ts'
+import type { FlavorTag, ProductId, Rating, TastingEvent } from '../content/index.ts'
+import { isWriteLocked } from '../lib/lock.ts'
+import { getGroupProductIds, PRODUCT_GROUPS } from '../lib/record.ts'
+import { buildResults, type ResultRow } from '../lib/results.ts'
+import { validateJoin, validateRatingInput } from '../lib/validate.ts'
+import { devLog, systemClock, type Clock } from './env.ts'
+import { isObject, readJson, readText, removeKey, writeJson, type KeyValueStorage } from './storage.ts'
+import { toResult } from './transport.ts'
+import {
+  API_ERROR_CODES,
+  type ApiErrorCode,
+  type ApiFailure,
+  type ApiRequest,
+  type ApiResult,
+  type Transport,
+} from './types.ts'
+
+export const MOCK_PREFIX = 'vp-mock:'
+export const MOCK_KEYS = {
+  db: `${MOCK_PREFIX}db`,
+  delay: `${MOCK_PREFIX}delay`,
+  fail: `${MOCK_PREFIX}fail`,
+  seed: `${MOCK_PREFIX}seed`,
+  writeLocked: `${MOCK_PREFIX}writeLocked`,
+} as const
+
+/** Code.gs CONFIG.LIMITS.BODY_MAX */
+const BODY_MAX = 4000
+const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const CLICK_TYPES = ['shop', 'share']
+const DB_VERSION = 1
+
+interface MockParticipant {
+  id: string
+  eventId: string
+  /** 이름 + 전화번호 숫자의 해시. 시드 참석자는 빈 문자열 (복원 불가) */
+  identity: string
+  consentSms: boolean
+  createdAt: string
+}
+
+interface MockRating extends ResultRow {
+  eventId: string
+}
+
+interface MockClick {
+  participantId: string
+  eventId: string
+  productId: ProductId
+  type: string
+  createdAt: string
+}
+
+interface MockDb {
+  v: number
+  participants: MockParticipant[]
+  ratings: MockRating[]
+  clicks: MockClick[]
+  /** 시드를 넣은 회차 */
+  seeded: string[]
+}
+
+class MockError extends Error {
+  code: ApiErrorCode
+  constructor(code: ApiErrorCode) {
+    super(code)
+    this.code = code
+  }
+}
+
+function fail(code: ApiErrorCode): never {
+  throw new MockError(code)
+}
+
+/** 문자열 해시 (cyrb53). 개발용 식별 비교에만 쓴다 */
+function hash(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+
+/** 시드가 고정된 난수 (mulberry32) */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** UUID v4 형식. crypto.randomUUID가 없는 환경(LAN 주소의 http)도 고려해 직접 만든다 */
+export function createUuid(random: () => number): string {
+  const hex = Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16))
+  hex[12] = '4'
+  hex[16] = ((parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
+  const s = hex.join('')
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`
+}
+
+function emptyDb(): MockDb {
+  return { v: DB_VERSION, participants: [], ratings: [], clicks: [], seeded: [] }
+}
+
+function loadDb(storage: KeyValueStorage): MockDb {
+  const raw = readJson(storage, MOCK_KEYS.db)
+  if (
+    !isObject(raw) ||
+    raw.v !== DB_VERSION ||
+    !Array.isArray(raw.participants) ||
+    !Array.isArray(raw.ratings) ||
+    !Array.isArray(raw.clicks) ||
+    !Array.isArray(raw.seeded)
+  ) {
+    return emptyDb()
+  }
+  return raw as unknown as MockDb
+}
+
+/** 시드 메모 (개발용 가짜 데이터, 화면 문구 아님) */
+const SEED_MEMOS: Record<string, string[]> = {
+  oil: ['첫 향이 풀처럼 싱그러워요', '끝맛이 매콤하게 남아요', '빵에 찍어 먹고 싶은 맛', '생각보다 부드러워요', '쌉쌀한 여운이 좋아요'],
+  balsamic: ['새콤달콤해서 샐러드에 좋겠어요', '진하고 묵직한 단맛', '산뜻해서 디저트에 어울릴 듯', '숙성된 향이 깊어요', '생각보다 덜 시큼해요'],
+}
+
+export const SEED_PARTICIPANTS = 7
+
+/** 가짜 참석자 기록. 이름, 전화번호 없음. 같은 회차면 항상 같은 값 */
+function seedEvent(db: MockDb, event: TastingEvent, now: number): void {
+  const rand = seededRandom(20261208)
+  for (let i = 0; i < SEED_PARTICIPANTS; i++) {
+    const id = createUuid(rand)
+    db.participants.push({
+      id,
+      eventId: event.eventId,
+      identity: '',
+      consentSms: false,
+      createdAt: new Date(now - (60 - i) * 60_000).toISOString(),
+    })
+    // 마지막 두 명은 오일만 기록 (진행 중인 참석자)
+    const groups = i >= SEED_PARTICIPANTS - 2 ? PRODUCT_GROUPS.slice(0, 1) : PRODUCT_GROUPS
+    for (const group of groups) {
+      const allowed = getFlavorTags(group)
+      const memos = SEED_MEMOS[group] ?? []
+      for (const productId of getGroupProductIds(event, group)) {
+        const r = rand()
+        const rating: Rating = r < 0.45 ? 3 : r < 0.8 ? 2 : 1
+        const tags = [...allowed].sort(() => rand() - 0.5).slice(0, Math.floor(rand() * 4)) as FlavorTag[]
+        const memo = rand() < 0.5 ? (memos[Math.floor(rand() * memos.length)] ?? '') : ''
+        db.ratings.push({
+          participantId: id,
+          eventId: event.eventId,
+          productId,
+          rating,
+          tags,
+          memo,
+          // 운영자 숨김 메모 동작 확인용으로 첫 참석자의 첫 메모만 숨김
+          hidden: i === 0 && memo !== '' && productId === event.order[0],
+          updatedAt: new Date(now - (50 - i * 5) * 60_000 + db.ratings.length * 1000).toISOString(),
+        })
+      }
+    }
+  }
+}
+
+export interface MockServerOptions {
+  storage: KeyValueStorage
+  clock?: Pick<Clock, 'now'>
+  random?: () => number
+  /** 가짜 참석자 시드. 기본은 저장소 설정(vp-mock:seed)이 "0"이 아니면 켜짐 */
+  seed?: boolean
+}
+
+export interface MockServer {
+  /** doPost와 같다: 요청 본문 문자열 → 응답 객체 */
+  handle(body: string): Record<string, unknown>
+  /** 목 데이터 전체 삭제 */
+  reset(): void
+}
+
+export function createMockServer(options: MockServerOptions): MockServer {
+  const { storage, clock = systemClock, random = Math.random } = options
+  const seedEnabled = () => options.seed ?? readText(storage, MOCK_KEYS.seed) !== '0'
+  const writeLocked = (event: TastingEvent) =>
+    readText(storage, MOCK_KEYS.writeLocked) === '1' || isWriteLocked(event, clock.now())
+
+  function requireParticipant(db: MockDb, token: unknown, eventId: string): string {
+    if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) fail('invalid_token')
+    const id = token.toLowerCase()
+    if (!db.participants.some((p) => p.id === id && p.eventId === eventId)) fail('invalid_token')
+    return id
+  }
+
+  function checkToken(token: unknown): void {
+    if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) fail('invalid_token')
+  }
+
+  function restore(db: MockDb, p: MockParticipant, event: TastingEvent) {
+    const ratings = db.ratings
+      .filter((r) => r.participantId === p.id && r.eventId === event.eventId && event.order.includes(r.productId))
+      .sort((a, b) => event.order.indexOf(a.productId) - event.order.indexOf(b.productId))
+      .map((r) => ({ productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, updatedAt: r.updatedAt }))
+    return { ok: true, token: p.id, consentSms: p.consentSms, restored: true, ratings }
+  }
+
+  const handlers: Record<string, (db: MockDb, req: Record<string, unknown>, event: TastingEvent) => Record<string, unknown>> = {
+    join(db, req, event) {
+      const checked = validateJoin({ name: req.name, phone: req.phone, consentPrivacy: req.consentPrivacy })
+      if (!checked.ok) fail('invalid_input')
+      if (typeof req.consentSms !== 'boolean') fail('invalid_input')
+      const identity = hash(`${checked.value.name}\u0000${checked.value.phone}`)
+      const found = db.participants.find((p) => p.eventId === event.eventId && p.identity === identity)
+      if (found) return restore(db, found, event)
+      if (writeLocked(event)) fail('write_locked')
+      const id = createUuid(random)
+      db.participants.push({
+        id,
+        eventId: event.eventId,
+        identity,
+        consentSms: req.consentSms,
+        createdAt: new Date(clock.now()).toISOString(),
+      })
+      return { ok: true, token: id, consentSms: req.consentSms, restored: false, ratings: [] }
+    },
+
+    saveRating(db, req, event) {
+      checkToken(req.token)
+      const checked = validateRatingInput(event, { productId: req.productId, rating: req.rating, tags: req.tags, memo: req.memo })
+      if (!checked.ok) fail('invalid_input')
+      if (writeLocked(event)) fail('write_locked')
+      const id = requireParticipant(db, req.token, event.eventId)
+      const updatedAt = new Date(clock.now()).toISOString()
+      const { productId, rating, tags, memo } = checked.value
+      const existing = db.ratings.find((r) => r.participantId === id && r.eventId === event.eventId && r.productId === productId)
+      if (existing) Object.assign(existing, { rating, tags, memo, updatedAt })
+      else db.ratings.push({ participantId: id, eventId: event.eventId, productId, rating, tags, memo, hidden: false, updatedAt })
+      return { ok: true, updatedAt }
+    },
+
+    results(db, req, event) {
+      const id = requireParticipant(db, req.token, event.eventId)
+      const rows = db.ratings.filter((r) => r.eventId === event.eventId)
+      const participants = db.participants.filter((p) => p.eventId === event.eventId).length
+      return { ...buildResults(event, rows, { viewerId: id, participants, updatedAt: new Date(clock.now()).toISOString() }) }
+    },
+
+    updateProfile(db, req, event) {
+      checkToken(req.token)
+      if (typeof req.consentSms !== 'boolean') fail('invalid_input')
+      if (writeLocked(event)) fail('write_locked')
+      const id = requireParticipant(db, req.token, event.eventId)
+      const p = db.participants.find((x) => x.id === id && x.eventId === event.eventId)
+      if (p) p.consentSms = req.consentSms
+      return { ok: true }
+    },
+
+    logClick(db, req, event) {
+      checkToken(req.token)
+      if (typeof req.productId !== 'string' || !event.order.includes(req.productId)) fail('invalid_input')
+      if (typeof req.type !== 'string' || !CLICK_TYPES.includes(req.type)) fail('invalid_input')
+      const id = requireParticipant(db, req.token, event.eventId)
+      db.clicks.push({
+        participantId: id,
+        eventId: event.eventId,
+        productId: req.productId,
+        type: req.type,
+        createdAt: new Date(clock.now()).toISOString(),
+      })
+      return { ok: true }
+    },
+  }
+
+  return {
+    handle(body) {
+      try {
+        if (!body || body.length > BODY_MAX) fail('invalid_input')
+        let req: unknown
+        try {
+          req = JSON.parse(body)
+        } catch {
+          fail('invalid_input')
+        }
+        if (!isObject(req)) fail('invalid_input')
+        const handler = typeof req.action === 'string' && Object.hasOwn(handlers, req.action) ? handlers[req.action] : undefined
+        if (!handler) fail('invalid_input')
+        if (typeof req.eventId !== 'string') fail('invalid_input')
+        const event = getEvent(req.eventId)
+        if (!event) fail('unknown_event')
+
+        const db = loadDb(storage)
+        if (seedEnabled() && !db.seeded.includes(event.eventId)) {
+          seedEvent(db, event, clock.now())
+          db.seeded.push(event.eventId)
+        }
+        const response = handler(db, req, event)
+        writeJson(storage, MOCK_KEYS.db, db)
+        return response
+      } catch (err) {
+        if (err instanceof MockError) return { ok: false, error: err.code }
+        return { ok: false, error: 'server_error' }
+      }
+    },
+    reset() {
+      removeKey(storage, MOCK_KEYS.db)
+    },
+  }
+}
+
+/** vp-mock:fail 값 해석. "network" → 항상, "timeout:0.3" → 30% */
+export function parseFailFlag(value: string | null): { error: ApiFailure; rate: number } | null {
+  if (!value) return null
+  const [code = '', rateText] = value.split(':')
+  const known: readonly string[] = ['network', 'timeout', ...API_ERROR_CODES]
+  if (!known.includes(code)) return null
+  const rate = rateText === undefined ? 1 : Number(rateText)
+  if (!Number.isFinite(rate)) return null
+  return { error: code as ApiFailure, rate: Math.min(1, Math.max(0, rate)) }
+}
+
+/** vp-mock:delay 값 해석. "300-900" → [300, 900], "0" → [0, 0] */
+export function parseDelayFlag(value: string | null, fallback: [number, number]): [number, number] {
+  if (!value) return fallback
+  const parts = value.split('-').map((x) => Number(x.trim()))
+  const min = parts[0] ?? NaN
+  const max = parts[1] ?? min
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) return fallback
+  return [min, max]
+}
+
+export interface MockTransportOptions {
+  storage: KeyValueStorage
+  server?: MockServer
+  clock?: Clock
+  random?: () => number
+  /** 응답 지연 범위(ms). 저장소 설정(vp-mock:delay)이 우선 */
+  delayMs?: [number, number]
+  /** 실패 주입 (개발, 테스트용). 저장소 설정(vp-mock:fail)보다 우선 */
+  fail?: (req: ApiRequest) => ApiFailure | null
+  /** 가짜 참석자 시드 (createMockServer의 seed) */
+  seed?: boolean
+  log?: (line: string) => void
+}
+
+export const DEFAULT_MOCK_DELAY: [number, number] = [300, 900]
+
+/**
+ * 목 전송. 지연 → 실패 주입 → 서버 처리 순서
+ * - network, busy, server_error 등: 서버가 처리하지 않음
+ * - timeout: 서버는 처리했지만 응답을 못 받은 경우 (재전송이 멱등인지 확인용)
+ */
+export function createMockTransport(options: MockTransportOptions): Transport {
+  const { storage, clock = systemClock, random = Math.random, log = devLog } = options
+  const server =
+    options.server ?? createMockServer({ storage, clock, random, ...(options.seed === undefined ? {} : { seed: options.seed }) })
+  const sleep = (ms: number) => new Promise<void>((resolve) => (ms > 0 ? clock.setTimeout(resolve, ms) : resolve()))
+
+  const send = async (req: ApiRequest): Promise<ApiResult<unknown>> => {
+    const [min, max] = parseDelayFlag(readText(storage, MOCK_KEYS.delay), options.delayMs ?? DEFAULT_MOCK_DELAY)
+    const delay = Math.round(min + (max - min) * random())
+    let injected: ApiFailure | null = options.fail?.(req) ?? null
+    if (!injected) {
+      const flag = parseFailFlag(readText(storage, MOCK_KEYS.fail))
+      if (flag && random() < flag.rate) injected = flag.error
+    }
+    await sleep(delay)
+    let result: ApiResult<unknown>
+    if (injected === 'timeout') {
+      server.handle(JSON.stringify(req))
+      result = { ok: false, error: 'timeout', ms: delay }
+    } else if (injected) {
+      result = { ok: false, error: injected, ms: delay }
+    } else {
+      // 직렬화를 거쳐 실제 응답과 같은 값만 넘긴다
+      const response = JSON.parse(JSON.stringify(server.handle(JSON.stringify(req)))) as unknown
+      result = toResult(response, delay)
+    }
+    log(`mock ${req.action} ${result.ok ? 'ok' : result.error} ${delay}ms`)
+    return result
+  }
+
+  return send as Transport
+}
+
+/** 개발용 목 설정 쓰기 (개발 패널이나 콘솔에서 사용) */
+export function createMockControls(storage: KeyValueStorage) {
+  const set = (key: string, value: string | null) => {
+    try {
+      if (value === null) storage.removeItem(key)
+      else storage.setItem(key, value)
+    } catch {
+      // 무시
+    }
+  }
+  return {
+    /** null이면 해제. rate는 0~1 */
+    setFailure(error: ApiFailure | null, rate = 1) {
+      set(MOCK_KEYS.fail, error === null ? null : rate >= 1 ? error : `${error}:${rate}`)
+    },
+    setDelay(min: number, max = min) {
+      set(MOCK_KEYS.delay, `${min}-${max}`)
+    },
+    setSeed(enabled: boolean) {
+      set(MOCK_KEYS.seed, enabled ? null : '0')
+    },
+    setWriteLocked(locked: boolean) {
+      set(MOCK_KEYS.writeLocked, locked ? '1' : null)
+    },
+    /** 목 데이터 삭제 (다음 요청 때 시드부터 다시) */
+    resetData() {
+      set(MOCK_KEYS.db, null)
+    },
+  }
+}
+
+export type MockControls = ReturnType<typeof createMockControls>

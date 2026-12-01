@@ -1,0 +1,313 @@
+// 화면이 쓰는 API 클라이언트. 세션, 재전송 큐, 결과 조회를 묶는다
+// 기록은 세션(localStorage)에 먼저 반영 → 큐로 백그라운드 전송. 화면은 반환값과 구독으로 상태를 본다
+
+import { getEvent } from '../content/index.ts'
+import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
+import { isWriteLocked } from '../lib/lock.ts'
+import { createEmptyRecord, getProductGroup, type TastingRecord, type TastingRecords } from '../lib/record.ts'
+import type { ResultsData } from '../lib/results.ts'
+import {
+  isRating,
+  normalizeMemo,
+  validateJoin,
+  validateMemo,
+  validateTags,
+  type JoinErrors,
+  type RatingInputError,
+} from '../lib/validate.ts'
+import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
+import { createMockTransport } from './mock.ts'
+import { createPoller, type Poller } from './poller.ts'
+import { createSyncQueue, ratingKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
+import { loadSession, removeSession, saveSession, type Session } from './session.ts'
+import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
+import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
+import type { ApiFailure, ApiResult, ClickType, JoinData, QueuedRequest, SaveRatingData, Transport } from './types.ts'
+
+/** 메모는 입력이 이만큼 멈춘 뒤 보낸다 */
+export const MEMO_DEBOUNCE_MS = 1_500
+
+export interface JoinInput {
+  name: string
+  /** 하이픈이 있어도 된다. 숫자만 보낸다 */
+  phone: string
+  consentPrivacy: boolean
+  consentSms: boolean
+}
+
+export type JoinOutcome =
+  | { ok: true; session: Session; restored: boolean }
+  /** invalid_input이면 fields에 항목별 사유 (입력 단계에서 걸린 경우) */
+  | { ok: false; error: ApiFailure; fields?: JoinErrors }
+
+export interface RatingPatch {
+  rating?: Rating
+  tags?: FlavorTag[]
+  memo?: string
+}
+
+export type LocalFailure = 'no_session' | 'unknown_event' | 'write_locked' | 'invalid_input'
+
+export type SaveOutcome =
+  /** queued: 서버 전송을 예약했는지 (선호가 없으면 세션에만 저장) */
+  | { ok: true; record: TastingRecord; queued: boolean }
+  | { ok: false; error: LocalFailure; reason?: RatingInputError }
+
+export type ActionOutcome = { ok: true } | { ok: false; error: LocalFailure }
+
+export type ResultsOutcome = ApiResult<ResultsData> | { ok: false; error: 'no_session'; ms: 0 }
+
+export interface ApiClient {
+  readonly mode: ApiMode
+  /** 입장. 같은 이름 + 전화번호면 서버가 기존 기록을 복원한다 */
+  join(eventId: string, input: JoinInput): Promise<JoinOutcome>
+  /** 입장 전이면 null. 바뀌기 전까지 같은 객체를 돌려준다 */
+  getSession(eventId: string): Session | null
+  subscribeSession(eventId: string, listener: (session: Session | null) => void): () => void
+  /** 이 기기에서 나가기 (다른 사람으로 입장). 보내지 못한 기록은 큐에 남아 계속 전송된다 */
+  clearSession(eventId: string): void
+  /**
+   * 기록 저장. 세션에 바로 반영하고 전송은 백그라운드로
+   * - 선호, 태그는 즉시, 메모만 바뀌면 1.5초 디바운스 (options.debounce로 덮어쓰기)
+   * - 선호가 아직 없으면 서버에 보내지 않는다 (서버는 선호 없는 기록을 받지 않음)
+   */
+  saveRating(eventId: string, productId: ProductId, patch: RatingPatch, options?: { debounce?: boolean }): SaveOutcome
+  updateConsentSms(eventId: string, consentSms: boolean): ActionOutcome
+  /** 자사몰 링크, 공유 클릭 기록 (쓰기 잠금 이후에도 허용) */
+  logClick(eventId: string, productId: ProductId, type: ClickType): ActionOutcome
+  /** 결과 조회. 기본으로 지금 보낼 수 있는 저장 요청이 끝나길 잠깐 기다린 뒤 조회한다 */
+  fetchResults(eventId: string, options?: { waitForSync?: boolean }): Promise<ResultsOutcome>
+  /** 결과 화면용 20초 폴링 (화면이 보일 때만) */
+  createResultsPoller(eventId: string, onResult: (result: ResultsOutcome) => void, options?: { intervalMs?: number }): Poller
+  getSaveStatus(): SaveStatus
+  subscribeSaveStatus(listener: (status: SaveStatus) => void): () => void
+  /** 백오프를 무시하고 지금 재전송 (예: 저장 상태를 눌렀을 때) */
+  retryNow(): void
+  /** 디바운스 대기 중인 메모를 지금 보낸다 (상세 화면을 떠날 때) */
+  flushPending(): void
+  dispose(): void
+}
+
+export interface ApiClientOptions {
+  transport: Transport
+  mode: ApiMode
+  storage: KeyValueStorage
+  clock?: Clock
+  env?: PageEnv
+  random?: () => number
+  backoff?: Partial<BackoffOptions>
+  queueStorageKey?: string
+}
+
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const { transport, mode, storage, clock = systemClock, env = browserEnv, random = Math.random } = options
+  const sessions = new Map<string, Session | null>()
+  const sessionListeners = new Map<string, Set<(session: Session | null) => void>>()
+
+  function getSession(eventId: string): Session | null {
+    if (!sessions.has(eventId)) sessions.set(eventId, loadSession(storage, eventId))
+    return sessions.get(eventId) ?? null
+  }
+
+  function setSession(eventId: string, session: Session | null): void {
+    sessions.set(eventId, session)
+    if (session) saveSession(storage, session)
+    else removeSession(storage, eventId)
+    for (const listener of [...(sessionListeners.get(eventId) ?? [])]) {
+      try {
+        listener(session)
+      } catch {
+        // 화면 쪽 오류는 무시
+      }
+    }
+  }
+
+  function updateSession(eventId: string, change: (session: Session) => Session): Session | null {
+    const current = getSession(eventId)
+    if (!current) return null
+    const next = { ...change(current), savedAt: new Date(clock.now()).toISOString() }
+    setSession(eventId, next)
+    return next
+  }
+
+  const queue: SyncQueue = createSyncQueue({
+    send: (req: QueuedRequest) => transport(req),
+    storage,
+    ...(options.queueStorageKey ? { storageKey: options.queueStorageKey } : {}),
+    clock,
+    env,
+    random,
+    ...(options.backoff ? { backoff: options.backoff } : {}),
+    onSuccess(req, data) {
+      if (req.action !== 'saveRating') return
+      // 다른 참석자로 바뀌었거나 기록이 없으면 건드리지 않는다
+      const record = getSession(req.eventId)?.records[req.productId]
+      if (getSession(req.eventId)?.token !== req.token || !record) return
+      const { updatedAt } = data as SaveRatingData
+      updateSession(req.eventId, (s) => ({ ...s, records: { ...s.records, [req.productId]: { ...record, updatedAt } } }))
+    },
+  })
+
+  function recordsFromJoin(eventId: string, data: JoinData): TastingRecords {
+    const fromServer: TastingRecords = {}
+    for (const r of data.ratings) {
+      fromServer[r.productId] = { productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, updatedAt: r.updatedAt }
+    }
+    const local = getSession(eventId)
+    if (!local || local.token !== data.token) return fromServer
+    // 같은 참석자로 다시 입장: 아직 못 보낸 기록과 선호 없는 초안은 기기 값을 지킨다
+    const merged: TastingRecords = { ...fromServer }
+    for (const [productId, record] of Object.entries(local.records)) {
+      if (!record) continue
+      const pending = queue.hasPending(ratingKey(eventId, data.token, productId))
+      if (pending || !fromServer[productId]) merged[productId] = record
+    }
+    return merged
+  }
+
+  async function join(eventId: string, input: JoinInput): Promise<JoinOutcome> {
+    if (!getEvent(eventId)) return { ok: false, error: 'unknown_event' }
+    const checked = validateJoin(input)
+    if (!checked.ok) return { ok: false, error: 'invalid_input', fields: checked.errors }
+    const result = await transport({
+      action: 'join',
+      eventId,
+      name: checked.value.name,
+      phone: checked.value.phone,
+      consentPrivacy: true,
+      consentSms: input.consentSms,
+    })
+    if (!result.ok) return { ok: false, error: result.error }
+    const session: Session = {
+      eventId,
+      token: result.data.token,
+      consentSms: result.data.consentSms,
+      records: recordsFromJoin(eventId, result.data),
+      savedAt: new Date(clock.now()).toISOString(),
+    }
+    setSession(eventId, session)
+    return { ok: true, session, restored: result.data.restored }
+  }
+
+  function saveRating(eventId: string, productId: ProductId, patch: RatingPatch, opts: { debounce?: boolean } = {}): SaveOutcome {
+    const event = getEvent(eventId)
+    if (!event) return { ok: false, error: 'unknown_event' }
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session' }
+    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    const group = getProductGroup(event, productId)
+    if (!group) return { ok: false, error: 'invalid_input', reason: 'product_unknown' }
+    if (patch.rating !== undefined && !isRating(patch.rating)) {
+      return { ok: false, error: 'invalid_input', reason: 'rating_invalid' }
+    }
+    if (patch.tags !== undefined) {
+      const tags = validateTags(patch.tags, group)
+      if (!tags.ok) return { ok: false, error: 'invalid_input', reason: tags.error }
+    }
+    if (patch.memo !== undefined) {
+      const memo = validateMemo(patch.memo)
+      if (!memo.ok) return { ok: false, error: 'invalid_input', reason: memo.error }
+    }
+
+    const prev = session.records[productId] ?? createEmptyRecord(productId)
+    const record: TastingRecord = { ...prev }
+    if (patch.rating !== undefined) record.rating = patch.rating
+    if (patch.tags !== undefined) record.tags = [...patch.tags]
+    // 입력 중인 원문을 그대로 둔다 (공백 정리는 보낼 때)
+    if (patch.memo !== undefined) record.memo = patch.memo
+    updateSession(eventId, (s) => ({ ...s, records: { ...s.records, [productId]: record } }))
+
+    if (record.rating === undefined) return { ok: true, record, queued: false }
+    const memoOnly = patch.rating === undefined && patch.tags === undefined && patch.memo !== undefined
+    const debounce = opts.debounce ?? memoOnly
+    queue.enqueue(
+      {
+        action: 'saveRating',
+        token: session.token,
+        eventId,
+        productId,
+        rating: record.rating,
+        tags: [...record.tags],
+        memo: normalizeMemo(record.memo),
+      },
+      debounce ? { debounceMs: MEMO_DEBOUNCE_MS } : {},
+    )
+    return { ok: true, record, queued: true }
+  }
+
+  function updateConsentSms(eventId: string, consentSms: boolean): ActionOutcome {
+    const event = getEvent(eventId)
+    if (!event) return { ok: false, error: 'unknown_event' }
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session' }
+    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    updateSession(eventId, (s) => ({ ...s, consentSms }))
+    queue.enqueue({ action: 'updateProfile', token: session.token, eventId, consentSms })
+    return { ok: true }
+  }
+
+  function logClick(eventId: string, productId: ProductId, type: ClickType): ActionOutcome {
+    const event = getEvent(eventId)
+    if (!event) return { ok: false, error: 'unknown_event' }
+    if (!event.order.includes(productId)) return { ok: false, error: 'invalid_input' }
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session' }
+    queue.enqueue({ action: 'logClick', token: session.token, eventId, productId, type })
+    return { ok: true }
+  }
+
+  async function fetchResults(eventId: string, opts: { waitForSync?: boolean } = {}): Promise<ResultsOutcome> {
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session', ms: 0 }
+    if (opts.waitForSync ?? true) await queue.whenSettled()
+    return transport({ action: 'results', token: session.token, eventId })
+  }
+
+  return {
+    mode,
+    join,
+    getSession,
+    subscribeSession(eventId, listener) {
+      let set = sessionListeners.get(eventId)
+      if (!set) sessionListeners.set(eventId, (set = new Set()))
+      set.add(listener)
+      return () => {
+        set.delete(listener)
+      }
+    },
+    clearSession: (eventId) => setSession(eventId, null),
+    saveRating,
+    updateConsentSms,
+    logClick,
+    fetchResults,
+    createResultsPoller: (eventId, onResult, opts = {}) =>
+      createPoller({
+        load: () => fetchResults(eventId),
+        onResult,
+        clock,
+        env,
+        ...(opts.intervalMs ? { intervalMs: opts.intervalMs } : {}),
+      }),
+    getSaveStatus: () => queue.getStatus(),
+    subscribeSaveStatus: (listener) => queue.subscribe(listener),
+    retryNow: () => queue.flush(),
+    flushPending: () => queue.flushDebounced(),
+    dispose: () => queue.dispose(),
+  }
+}
+
+let warnedMock = false
+
+/** 기본 클라이언트: 브라우저 localStorage + VITE_API_URL 유무로 실제 호출 또는 목 API */
+export function createDefaultApiClient(): ApiClient {
+  const storage = getBrowserStorage()
+  const url = getApiUrl()
+  const mode = getApiMode(url)
+  if (mode === 'mock' && import.meta.env.PROD && !warnedMock) {
+    warnedMock = true
+    // 배포본이 목 API로 돌면 기록이 시트에 가지 않는다
+    console.warn('[api] VITE_API_URL이 비어 있어 목 API로 동작합니다. 기록은 이 기기에만 남습니다')
+  }
+  const transport = mode === 'http' ? createHttpTransport({ url }) : createMockTransport({ storage })
+  return createApiClient({ transport, mode, storage })
+}

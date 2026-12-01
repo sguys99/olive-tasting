@@ -1,0 +1,63 @@
+// src/api 공개 API. 화면은 이 파일에서만 가져온다
+// 기본 클라이언트는 처음 쓸 때 만든다 (VITE_API_URL이 비어 있으면 목 API)
+
+import { createDefaultApiClient, type ApiClient } from './client.ts'
+import { createMockControls, type MockControls } from './mock.ts'
+import { getBrowserStorage } from './storage.ts'
+
+let client: ApiClient | undefined
+
+/** 앱 전체가 함께 쓰는 클라이언트 */
+export function getApiClient(): ApiClient {
+  client ??= createDefaultApiClient()
+  return client
+}
+
+// 화면용 함수 (기본 클라이언트에 위임)
+export const join: ApiClient['join'] = (...args) => getApiClient().join(...args)
+export const getSession: ApiClient['getSession'] = (...args) => getApiClient().getSession(...args)
+export const subscribeSession: ApiClient['subscribeSession'] = (...args) => getApiClient().subscribeSession(...args)
+export const clearSession: ApiClient['clearSession'] = (...args) => getApiClient().clearSession(...args)
+export const saveRating: ApiClient['saveRating'] = (...args) => getApiClient().saveRating(...args)
+export const updateConsentSms: ApiClient['updateConsentSms'] = (...args) => getApiClient().updateConsentSms(...args)
+export const logClick: ApiClient['logClick'] = (...args) => getApiClient().logClick(...args)
+export const fetchResults: ApiClient['fetchResults'] = (...args) => getApiClient().fetchResults(...args)
+export const createResultsPoller: ApiClient['createResultsPoller'] = (...args) =>
+  getApiClient().createResultsPoller(...args)
+export const getSaveStatus: ApiClient['getSaveStatus'] = () => getApiClient().getSaveStatus()
+export const subscribeSaveStatus: ApiClient['subscribeSaveStatus'] = (...args) =>
+  getApiClient().subscribeSaveStatus(...args)
+export const retryNow: ApiClient['retryNow'] = () => getApiClient().retryNow()
+export const flushPending: ApiClient['flushPending'] = () => getApiClient().flushPending()
+
+/** 'mock'이면 목 API (개발 표시용) */
+export function getApiModeInUse(): ApiClient['mode'] {
+  return getApiClient().mode
+}
+
+/** 목 API 개발 설정 (지연, 실패 주입, 시드, 쓰기 잠금, 데이터 초기화) */
+export function getMockControls(): MockControls {
+  return createMockControls(getBrowserStorage())
+}
+
+export { createApiClient, createDefaultApiClient, MEMO_DEBOUNCE_MS } from './client.ts'
+export type {
+  ActionOutcome,
+  ApiClient,
+  ApiClientOptions,
+  JoinInput,
+  JoinOutcome,
+  LocalFailure,
+  RatingPatch,
+  ResultsOutcome,
+  SaveOutcome,
+} from './client.ts'
+export type { Session } from './session.ts'
+export type { SaveState, SaveStatus } from './queue.ts'
+export type { Poller } from './poller.ts'
+export { RESULTS_POLL_MS } from './poller.ts'
+export { getApiMode, getApiUrl, type ApiMode } from './transport.ts'
+export { createMemoryStorage, type KeyValueStorage } from './storage.ts'
+export { MOCK_KEYS, type MockControls } from './mock.ts'
+export { isRetryable } from './types.ts'
+export type { ApiErrorCode, ApiFailure, ApiResult, ClickType } from './types.ts'
