@@ -31,12 +31,13 @@ paths:
 | 방향 3안 제작 | 방향마다 다른 스킬 + 서브에이전트: A `/hallmark`, B `/design-taste-frontend`, C `/impeccable` |
 | 컴포넌트 시안 (선택 2~4) | `/impeccable` 또는 `/hallmark` (확정 DESIGN.md를 입력으로) |
 | 시안 검수 | `/impeccable critique` + `/hallmark audit <경로>` |
-| 구현 | DESIGN.md 기준. impeccable 훅이 Edit, Write 후 자동 검출 (settings.local.json) |
+| 구현 | DESIGN.md 기준 + `frontend-design`(자동 적용). impeccable 훅이 Edit, Write 후 자동 검출 (settings.local.json) |
 | 마감 검수 | `/impeccable audit`, `/impeccable polish`, `/hallmark audit`, design-taste-frontend gate(390px) |
 | 화면 문구 | `/humanize-korean` |
 
 - 우선순위: 확정 DESIGN.md > CLAUDE.md 4장과 이 파일 > 스킬 기본값(문서 위치, 테마, 자체 질문 절차)
 - hallmark는 기존 디자인에 쓸 때 이름을 직접 불러야 동작한다(`/hallmark audit <경로>`). 전역 설치(`~/.claude/skills`)이므로 다른 기기에서는 설치 확인
+- frontend-design은 `.claude/skills/`에 설치된 프로젝트 스킬을 쓴다. 같은 이름의 플러그인은 중복 로드를 막기 위해 비활성
 - design-taste-frontend 제약: 390px 모바일만(1440 지적은 waiver에 사유 기록), 스톡 사진 금지(자사 이미지만), 페이지마다 히어로 연출 금지(연출 포인트 4곳만)
 - 방향 3안 비교 기간에는 루트에 DESIGN.md를 두지 않는다 (스킬이 확정 시스템으로 오인)
 - 스킬이 새 문서(PRODUCT.md 외)를 만들려 하면 먼저 확인받는다
