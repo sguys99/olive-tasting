@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { getEvent } from '../content/index.ts'
 import type { TastingEvent } from '../content/index.ts'
 import {
+  caretAfterDigits,
   charLength,
+  editPhone,
   formatPhone,
   validateJoin,
   validateMemo,
@@ -189,5 +191,25 @@ describe('saveRating 입력', () => {
       ok: false,
       error: 'rating_invalid',
     })
+  })
+})
+
+describe('editPhone, caretAfterDigits', () => {
+  it('숫자를 더하면 자동 하이픈', () => {
+    expect(editPhone('010-000', '010-0000', 8)).toEqual({ value: '010-0000', digitsBeforeCaret: 7 })
+    expect(editPhone('010-0000', '010-00001', 9)).toEqual({ value: '010-0000-1', digitsBeforeCaret: 8 })
+  })
+  it('하이픈 뒤에서 지우면 하이픈 앞 숫자를 지운다', () => {
+    // '010-|1234'에서 지우기: 브라우저는 '0101234', 커서 3을 넘긴다
+    expect(editPhone('010-1234', '0101234', 3)).toEqual({ value: '011-234', digitsBeforeCaret: 2 })
+  })
+  it('숫자가 아닌 글자와 11자리 초과는 버린다', () => {
+    expect(editPhone('', '010a1234b5678 9', 15).value).toBe('010-1234-5678')
+  })
+  it('숫자 n개 뒤의 커서 위치', () => {
+    expect(caretAfterDigits('010-1234-5678', 0)).toBe(0)
+    expect(caretAfterDigits('010-1234-5678', 3)).toBe(3)
+    expect(caretAfterDigits('010-1234-5678', 4)).toBe(5)
+    expect(caretAfterDigits('010-1234-5678', 20)).toBe(13)
   })
 })

@@ -1,0 +1,203 @@
+import { useId, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
+import { copy } from '../content/index.ts'
+import { caretAfterDigits, editPhone } from '../lib/validate.ts'
+import { InlineError } from './States.tsx'
+
+/*
+ * 입력 (DESIGN.md 5.8, 5.12, 8장)
+ * - 밑줄 입력: 라벨(label muted) 아래 4px, 52px, 1px line-2 밑줄. 포커스는 ink 밑줄, 오류는 warn 밑줄 + 아래 8px 오류 한 줄
+ * - 안내(caption muted)와 오류는 aria-describedby로 입력에 연결. 오류가 있으면 aria-invalid
+ * - 입력 글자는 16px 이상: 이름, 번호 19px(input-lg), 메모 16px(body)
+ */
+
+type NativeInputProps = Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'className' | 'value' | 'onChange' | 'size' | 'aria-invalid' | 'aria-describedby' | 'id'
+>
+
+export interface TextFieldProps extends NativeInputProps {
+  label: ReactNode
+  value: string
+  onValueChange: (value: string) => void
+  /** 오류 문구. 있으면 밑줄이 warn이 되고 아래에 한 줄 */
+  error?: string
+  /** 안내 문구 (caption muted). 오류가 있어도 남긴다 */
+  helper?: ReactNode
+  /** 라벨 줄 오른쪽 끝 (예: 메모 "n/60") */
+  aside?: ReactNode
+  /** 글자 크기: 이름, 번호는 lg(19px), 메모는 body(16px) */
+  textSize?: 'lg' | 'body'
+  id?: string
+  ref?: Ref<HTMLInputElement>
+}
+
+export function TextField({
+  label,
+  value,
+  onValueChange,
+  error,
+  helper,
+  aside,
+  textSize = 'lg',
+  id,
+  ref,
+  ...rest
+}: TextFieldProps) {
+  const autoId = useId()
+  const inputId = id ?? autoId
+  const helperId = `${inputId}-help`
+  const errorId = `${inputId}-error`
+  const describedBy = [helper ? helperId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
+
+  return (
+    <div>
+      <div className="mb-1 flex items-baseline justify-between gap-3 text-label text-muted">
+        <label htmlFor={inputId}>{label}</label>
+        {aside}
+      </div>
+      <input
+        ref={ref}
+        id={inputId}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        {...rest}
+        className={`field-line ${textSize === 'lg' ? 'text-input-lg' : 'text-body'}`}
+      />
+      {error ? (
+        <InlineError id={errorId} className="mt-2">
+          {error}
+        </InlineError>
+      ) : null}
+      {helper ? (
+        <p id={helperId} className="mt-2 text-caption text-muted">
+          {helper}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * 번호 입력: 숫자만 받아 010-0000-0000으로 자동 하이픈 (5.12)
+ * 값은 표시 형식 그대로 넘긴다. 저장, 검증은 validatePhone이 숫자만 꺼내 쓴다
+ * 하이픈이 끼어들어도 커서가 끝으로 튀지 않게 숫자 기준으로 되돌린다
+ */
+export function PhoneField(props: Omit<TextFieldProps, 'type' | 'inputMode' | 'autoComplete' | 'textSize'>) {
+  const { value, onValueChange, ref, ...rest } = props
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const caretDigits = useRef<number | null>(null)
+
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    const n = caretDigits.current
+    if (!el || n === null || document.activeElement !== el) return
+    caretDigits.current = null
+    const pos = caretAfterDigits(value, n)
+    el.setSelectionRange(pos, pos)
+  }, [value])
+
+  return (
+    <TextField
+      {...rest}
+      ref={(el) => {
+        inputRef.current = el
+        if (typeof ref === 'function') ref(el)
+        else if (ref) ref.current = el
+      }}
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel"
+      maxLength={13}
+      value={value}
+      onValueChange={(raw) => {
+        const el = inputRef.current
+        const next = editPhone(value, raw, el?.selectionStart ?? raw.length)
+        caretDigits.current = next.digitsBeforeCaret
+        onValueChange(next.value)
+      }}
+    />
+  )
+}
+
+export interface ConsentCheckProps {
+  label: ReactNode
+  /** true면 라벨 뒤에 "(필수)", false면 "(선택)" */
+  required: boolean
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  /** 보조 문구 (caption muted) */
+  helper?: ReactNode
+  /** 오류 문구. 상자 테두리가 warn이 되고 보조 문구 아래에 한 줄 */
+  error?: string
+  name?: string
+  id?: string
+  ref?: Ref<HTMLInputElement>
+}
+
+/**
+ * 동의 행: 최소 56px, 위아래 16px, 아래 1px line. 22px 정사각 상자, 체크 시 ink 면 + bg 색 체크 (5.12)
+ * 행 전체가 label이라 어디를 눌러도 바뀐다. 여러 행을 쌓으면 첫 행 위에 괘선을 두는 것은 부모가 맡는다
+ */
+export function ConsentCheck({
+  label,
+  required,
+  checked,
+  onCheckedChange,
+  helper,
+  error,
+  name,
+  id,
+  ref,
+}: ConsentCheckProps) {
+  const autoId = useId()
+  const inputId = id ?? autoId
+  const helperId = `${inputId}-help`
+  const errorId = `${inputId}-error`
+  const describedBy = [helper ? helperId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
+  const mark = required ? copy.ui.consent.required : copy.ui.consent.optional
+
+  return (
+    <label
+      htmlFor={inputId}
+      className="flex min-h-touch-lg cursor-pointer items-start gap-4 border-b border-line py-4"
+    >
+      <span className="relative flex-none">
+        <input
+          ref={ref}
+          id={inputId}
+          name={name}
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onCheckedChange(e.target.checked)}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className="peer check-box block"
+        />
+        <svg
+          viewBox="0 0 14 14"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 m-auto size-icon-check fill-none stroke-bg opacity-0 fx-state peer-checked:opacity-100"
+          style={{ strokeWidth: 'var(--icon-check-stroke)' }}
+        >
+          <path d="M2.5 7.5l3 3 6-7" />
+        </svg>
+      </span>
+      <span className="min-w-0 text-body-sm text-text">
+        {label} {mark}
+        {helper ? (
+          <span id={helperId} className="mt-px block text-caption text-muted">
+            {helper}
+          </span>
+        ) : null}
+        {error ? (
+          <span id={errorId} className="mt-px block text-caption text-warn">
+            {error}
+          </span>
+        ) : null}
+      </span>
+    </label>
+  )
+}

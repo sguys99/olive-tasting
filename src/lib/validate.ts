@@ -178,3 +178,32 @@ export function validateRatingInput(
   if (!memo.ok) return memo
   return pass({ productId: input.productId, rating: rating.value, tags: tags.value, memo: memo.value })
 }
+
+/**
+ * 번호 입력의 한 번 편집 결과 (자동 하이픈 입력용)
+ * 하이픈 바로 뒤에서 지우기를 누르면 하이픈만 지워져 형식이 그대로 돌아오므로, 그때는 하이픈 앞 숫자를 지운다
+ * prev: 직전 표시 값, raw: 브라우저가 넘긴 값, caret: raw 기준 커서 위치
+ * 반환: 새 표시 값과, 그 값에서 커서 앞에 와야 할 숫자 개수
+ */
+export function editPhone(prev: string, raw: string, caret: number): { value: string; digitsBeforeCaret: number } {
+  let digits = phoneDigits(raw)
+  let before = phoneDigits(raw.slice(0, caret)).length
+  const onlySeparatorRemoved = raw.length < prev.length && digits === phoneDigits(prev)
+  if (onlySeparatorRemoved && before > 0) {
+    digits = digits.slice(0, before - 1) + digits.slice(before)
+    before -= 1
+  }
+  const value = formatPhone(digits)
+  return { value, digitsBeforeCaret: Math.min(before, phoneDigits(value).length) }
+}
+
+/** 표시 값에서 숫자 n개 뒤의 문자 위치 (커서 복원용). n이 0이면 0 */
+export function caretAfterDigits(formatted: string, n: number): number {
+  if (n <= 0) return 0
+  let seen = 0
+  for (let i = 0; i < formatted.length; i += 1) {
+    if (/\d/.test(formatted[i] ?? '')) seen += 1
+    if (seen === n) return i + 1
+  }
+  return formatted.length
+}
