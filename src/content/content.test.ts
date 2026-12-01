@@ -145,11 +145,11 @@ describe('화면 문구 (copy.json)', () => {
     expect(JSON.stringify(copy)).not.toMatch(/[—·・!]/)
   })
 
-  it('대기 화면 안내에 회차 날짜가 한국 시간으로 들어간다', () => {
+  it('회차 날짜는 한국 시간 기준, 문구 자리 채우기', () => {
     expect(formatEventDay('2026-12-08T19:00:00+09:00')).toBe('12월 8일')
     // 한국 시간 새벽 1시는 UTC로 전날이어도 한국 날짜를 쓴다
     expect(formatEventDay('2026-12-09T01:00:00+09:00')).toBe('12월 9일')
-    expect(fillCopy(copy.waiting.note, { day: '12월 8일' })).toContain('12월 8일')
+    expect(fillCopy(copy.entry.formNote, { guests: '12' })).toContain('12')
     expect(fillCopy('{day}, {none}', { day: 'A' })).toBe('A, {none}')
   })
 

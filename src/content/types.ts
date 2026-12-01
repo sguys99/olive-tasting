@@ -176,8 +176,6 @@ export interface SiteCopy {
     /** 읽기 이름 보충 ("밝게" + " 보기" = "밝게 보기") */
     srSuffix: string
   }
-  /** 브랜드 대기 화면 (4단계 메인 구현 전). {day}는 회차 날짜 */
-  waiting: { note: string }
   /** 없는 회차 코드 */
   notFound: { title: string; body: string; link: string; linkSrSuffix: string }
   /** 공용 컴포넌트 문구 (DESIGN.md 5.2~5.14) */
@@ -232,11 +230,17 @@ export interface UiCopy {
   /** 공통 토스트 (5.11). offline은 연결 끊김, online은 복귀, network는 재전송 대기, generic은 그 밖의 실패 */
   toast: { offline: string; online: string; network: string; generic: string }
   /** 토큰이 서버에 없을 때 (invalid_token) */
-  session: { expired: string }
+  session: {
+    expired: string
+    /** 등록 실패 뒤 메인(입장)으로 돌아가는 링크 */
+    reenter: string
+  }
   /** 쓰기 잠금 이후 (write_locked) 공통 안내 */
   writeLocked: string
   /** 회차 안의 없는 화면 경로 */
   pageNotFound: { title: string; link: string }
+  /** TODO(확정 필요): 시음 순서, 결과, 내 기록 화면을 구현하기 전 임시 자리 안내 */
+  viewPending: string
 }
 
 /** 동의 행 하나. details는 펼침 상세 초안, {retention}은 보유 기간 */
@@ -265,6 +269,10 @@ export interface EntryCopy {
     detailsToggle: string
     /** TODO(확정 필요): {contact}는 운영팀 문의처 */
     contact: string
+    /** TODO(확정 필요): 상세의 {retention} 값. 비어 있으면 그 줄을 숨긴다 (운영팀 확정 전) */
+    retention: string
+    /** TODO(확정 필요): contact의 {contact} 값. 비어 있으면 문의 줄을 숨긴다 */
+    contactInfo: string
   }
   submit: string
   /** 입력 오류 (validate.ts 오류 코드와 짝). invalidSr은 제출 실패 sr-only 상태 */

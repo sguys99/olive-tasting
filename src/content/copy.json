@@ -31,9 +31,6 @@
     "toDark": "어둡게",
     "srSuffix": " 보기"
   },
-  "waiting": {
-    "note": "{day} 저녁, 이 주소에서 시음 노트가 열립니다."
-  },
   "notFound": {
     "title": "시음회를 찾을 수 없습니다",
     "body": "QR이나 받으신 링크의 주소가 맞는지 확인해 주세요.",
@@ -83,13 +80,15 @@
       "generic": "잠시 문제가 생겼어요. 다시 시도해 주세요"
     },
     "session": {
-      "expired": "입장 정보를 찾지 못했어요. 이름과 번호를 다시 적어 주세요"
+      "expired": "입장 정보를 찾지 못했어요. 이름과 번호를 다시 적어 주세요",
+      "reenter": "이름과 번호 다시 적기"
     },
     "writeLocked": "기록 기간이 끝나 읽기만 할 수 있습니다",
     "pageNotFound": {
       "title": "화면을 찾을 수 없습니다",
       "link": "시음 노트로 돌아가기"
-    }
+    },
+    "viewPending": "이 화면은 준비 중입니다."
   },
   "entry": {
     "lead": "잔과 엽서의 기호 순서대로 {lineup}을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝나요.",
@@ -126,7 +125,9 @@
         ]
       },
       "detailsToggle": "내용 보기",
-      "contact": "문의: {contact}"
+      "contact": "문의: {contact}",
+      "retention": "",
+      "contactInfo": ""
     },
     "submit": "시음 노트 시작하기",
     "errors": {
@@ -245,7 +246,9 @@
     ],
     "pending": [
       "TODO(확정 필요): ui.tabs.resultsPartial 오일 결과만 열린 상태의 결과 탭 부제 초안 \"발사믹 3종 뒤\" (선택 3에서 확정)",
-      "TODO(확정 필요): entry.consent.privacy.details, entry.consent.sms.details, entry.consent.contact 동의 상세 초안. {retention} 보유 기간, {contact} 문의처는 운영팀 검토 후 채움 (basic-plan 9.1)"
+      "TODO(확정 필요): entry.consent.privacy.details, entry.consent.sms.details, entry.consent.contact 동의 상세 초안. {retention} 보유 기간, {contact} 문의처는 운영팀 검토 후 채움 (basic-plan 9.1)",
+      "TODO(확정 필요): entry.consent.retention 보유 기간, entry.consent.contactInfo 문의처. 비어 있으면 동의 상세에서 그 줄을 숨긴다 (src/lib/entry.ts consentDetailLines). 운영팀 확정 기한 12/4 (basic-plan 12)",
+      "TODO(확정 필요): ui.viewPending 시음 순서, 결과, 내 기록 화면 구현 전 임시 자리 문구. 화면을 구현하면 지운다"
     ]
   }
 }

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { copy } from '../content/index.ts'
 import { caretAfterDigits, editPhone } from '../lib/validate.ts'
 import { InlineError } from './States.tsx'
@@ -131,6 +131,8 @@ export interface ConsentCheckProps {
   helper?: ReactNode
   /** 오류 문구 (label warn). 상자 테두리가 warn이 되고 보조 문구 아래에 한 줄 */
   error?: string
+  /** 동의 상세 줄 (수집 항목, 이용 목적, 보유 기간). 있으면 행 오른쪽에 "내용 보기"를 두고 행 아래에 펼친다 */
+  details?: readonly string[]
   name?: string
   id?: string
   ref?: Ref<HTMLInputElement>
@@ -138,9 +140,11 @@ export interface ConsentCheckProps {
 
 /**
  * 동의 행: 최소 56px, 위아래 16px, 아래 1px line. 22px 정사각 상자, 체크 시 ink 면 + bg 색 체크 (5.12)
- * 행 전체가 label이라 어디를 눌러도 바뀐다. 여러 행을 쌓으면 첫 행 위에 괘선을 두는 것은 부모가 맡는다
+ * 체크 영역(label)을 누르면 바뀐다. 여러 행을 쌓으면 첫 행 위에 괘선을 두는 것은 부모가 맡는다
  * 필수 동의는 aria-required만 둔다. 브라우저 기본 검증 말풍선 대신 5.12 흐름(오류 한 줄, 첫 오류로 포커스)을 쓰려면
  * 폼에 noValidate를 붙이고 제출 때 직접 검사한다
+ * 동의 상세(12/1 사용자 선택): 오른쪽 "내용 보기"(aria-expanded)가 행 아래 caption muted 목록을 펼친다.
+ * 체크 영역과 링크의 터치 영역을 나누고, 펼침은 grid-template-rows 0fr → 1fr(t-open). 닫힌 목록은 inert
  */
 export function ConsentCheck({
   label,
@@ -149,6 +153,7 @@ export function ConsentCheck({
   onCheckedChange,
   helper,
   error,
+  details,
   name,
   id,
   ref,
@@ -157,49 +162,75 @@ export function ConsentCheck({
   const inputId = id ?? autoId
   const helperId = `${inputId}-help`
   const errorId = `${inputId}-error`
+  const detailsId = `${inputId}-details`
   const describedBy = [helper ? helperId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
   const mark = required ? copy.ui.consent.required : copy.ui.consent.optional
+  const [open, setOpen] = useState(false)
+  const hasDetails = details !== undefined && details.length > 0
 
   return (
-    <label
-      htmlFor={inputId}
-      className="flex min-h-touch-lg cursor-pointer items-start gap-4 border-b border-line py-4"
-    >
-      <span className="relative flex-none">
-        <input
-          ref={ref}
-          id={inputId}
-          name={name}
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-          aria-required={required || undefined}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          className="peer check-box block"
-        />
-        <svg
-          viewBox="0 0 14 14"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-auto size-icon-check fill-none stroke-bg opacity-0 fx-state peer-checked:opacity-100"
-          style={{ strokeWidth: 'var(--icon-check-stroke)' }}
-        >
-          <path d="M2.5 7.5l3 3 6-7" />
-        </svg>
-      </span>
-      <span className="min-w-0 text-body-sm text-text">
-        {label} {mark}
-        {helper ? (
-          <span id={helperId} className="block text-caption text-muted">
-            {helper}
+    <div className="border-b border-line">
+      <div className="flex items-start gap-3">
+        <label htmlFor={inputId} className="flex min-h-touch-lg flex-1 cursor-pointer items-start gap-4 py-4">
+          <span className="relative flex-none">
+            <input
+              ref={ref}
+              id={inputId}
+              name={name}
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => onCheckedChange(e.target.checked)}
+              aria-required={required || undefined}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy}
+              className="peer check-box block"
+            />
+            <svg
+              viewBox="0 0 14 14"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 m-auto size-icon-check fill-none stroke-bg opacity-0 fx-state peer-checked:opacity-100"
+              style={{ strokeWidth: 'var(--icon-check-stroke)' }}
+            >
+              <path d="M2.5 7.5l3 3 6-7" />
+            </svg>
           </span>
-        ) : null}
-        {error ? (
-          <span id={errorId} className="mt-1 block text-label text-warn">
-            {error}
+          <span className="min-w-0 text-body-sm text-text">
+            {label} {mark}
+            {helper ? (
+              <span id={helperId} className="block text-caption text-muted">
+                {helper}
+              </span>
+            ) : null}
+            {error ? (
+              <span id={errorId} className="mt-1 block text-label text-warn">
+                {error}
+              </span>
+            ) : null}
           </span>
+        </label>
+        {hasDetails ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((v) => !v)}
+            className="mt-1 inline-flex min-h-touch flex-none items-center text-label whitespace-nowrap text-text link-rule fx-state hover:text-ink"
+          >
+            {copy.entry.consent.detailsToggle}
+          </button>
         ) : null}
-      </span>
-    </label>
+      </div>
+      {hasDetails ? (
+        <div id={detailsId} className="fx-open" data-open={open}>
+          <div inert={!open}>
+            <ul className="m-0 grid list-none gap-1 p-0 pb-4 pl-consent-indent text-caption text-muted">
+              {details.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }

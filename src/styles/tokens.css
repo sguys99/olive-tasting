@@ -96,6 +96,7 @@
   --dot-from: 0.3; /* 비선택 점의 scale (5.6) */
   --input-h: 52px; /* 밑줄 입력: 이름, 번호, 메모 */
   --check: 22px; /* 동의 체크 상자 */
+  --consent-indent: calc(var(--check) + 16px); /* 동의 상세 들여쓰기: 상자 + 간격 16px, 동의 글자와 같은 시작선 (5.12) */
   --icon-check: 14px; /* 체크 표시 (5.12) */
   --icon-check-stroke: 1.6;
   --link-rule-y: 9px; /* 텍스트 링크 밑줄: 영역 아래에서 (5.11) */
@@ -272,6 +273,7 @@
   /* 컴포넌트 상수 (5장): h-input, size-check, w-tab-line 등 */
   --spacing-input: var(--input-h);
   --spacing-check: var(--check);
+  --spacing-consent-indent: var(--consent-indent);
   --spacing-dot: var(--dot);
   --spacing-dot-sm: var(--dot-sm);
   --spacing-rail-w: var(--rail-btn-w);
