@@ -54,7 +54,7 @@
 - [ ] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고
 - [x] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션 (12/1 완료. 공개 API는 `src/api/index.ts`, 목 설정은 localStorage `vp-mock:*`, 테스트 59개)
 - [x] `src/lib/`: 체크 완료 판정(선호 선택), 결과 잠금, 집계, 입력 검증 + Vitest (12/1 완료. 서버 Code.gs와 같은 규칙, 테스트 66개)
-- [ ] `VITE_API_URL`을 GitHub Actions 변수로 주입, 커밋 금지 항목 점검
+- [x] `VITE_API_URL`을 GitHub Actions 변수로 주입, 커밋 금지 항목 점검 (12/1 완료. 값이 비거나 형식이 틀리면 배포 실패, 히스토리 점검 이상 없음. 번들 포함 여부는 4단계 메인이 `src/api`를 쓴 뒤 재확인)
 
 - 완료 기준: 배포 주소와 `/mockups/`가 열리고, 목 API와 실제 Apps Script 양쪽에서 join → saveRating → results 왕복 성공, `npm run check` 통과
 

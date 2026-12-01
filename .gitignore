@@ -34,3 +34,13 @@ Thumbs.db
 !.vscode/settings.json
 !.vscode/extensions.json
 .impeccable/config.local.json
+
+# 브라우저 검수 산출물
+.playwright-mcp/
+test-results/
+playwright-report/
+/*.png
+/*.jpg
+.eslintcache
+*.local
+.impeccable/hook.cache.json

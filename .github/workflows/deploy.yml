@@ -29,7 +29,21 @@ jobs:
 
       - run: npm ci
 
-      # typecheck + lint + test + build. 변수가 없으면 빈 값이 되어 목 API로 동작
+      # 실제 배포에 목 API가 실리지 않도록 VITE_API_URL 형식 확인 (값은 로그에 출력하지 않는다)
+      - name: Verify VITE_API_URL
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::저장소 변수 VITE_API_URL이 비어 있습니다"
+            exit 1
+          fi
+          case "$VITE_API_URL" in
+            https://script.google.com/macros/s/*/exec) echo "VITE_API_URL 형식 확인" ;;
+            *) echo "::error::VITE_API_URL이 Apps Script 실행 주소 형식(https://script.google.com/macros/s/.../exec)이 아닙니다"; exit 1 ;;
+          esac
+
+      # typecheck + lint + test + build. 위 단계에서 VITE_API_URL 형식을 확인한 뒤 실행
       - name: Check and build
         run: npm run check
         env:
