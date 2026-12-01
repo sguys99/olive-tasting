@@ -17,7 +17,7 @@ export interface SymbolRailProps {
   onSelect: (id: ProductId) => void
 }
 
-/** 기호 레일: 44x48 버튼, mark-md. 기본 dim, 기록됨 text + 아래 8px에 12x1 밑선, 현재 ink */
+/** 기호 레일: 44x48 버튼, mark-md. 기본 dim, 기록됨 muted + 아래 8px에 12x1 밑선, 현재 ink(기록됨이면 밑선 유지) */
 export function SymbolRail({ products, recorded, currentId, onSelect }: SymbolRailProps) {
   return (
     // 첫 기호의 글자가 gutter 선에 오도록 버튼 안 여백만큼 왼쪽으로
@@ -26,7 +26,7 @@ export function SymbolRail({ products, recorded, currentId, onSelect }: SymbolRa
         const isCurrent = p.id === currentId
         const isRecorded = recorded.has(p.id)
         const groupStarts = i > 0 && products[i - 1]?.group !== p.group
-        const color = isCurrent ? 'text-ink' : isRecorded ? 'text-text' : 'text-dim'
+        const color = isCurrent ? 'text-ink' : isRecorded ? 'text-muted' : 'text-dim'
         return (
           <Fragment key={p.id}>
             {groupStarts ? <span aria-hidden="true" className="mx-2 h-rail-sep w-px flex-none bg-line-2" /> : null}
