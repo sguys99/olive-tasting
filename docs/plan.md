@@ -51,7 +51,7 @@
 - [x] `src/content/`: 회차 JSON, 제품 6종 JSON(기호, 이름, 한 줄 특징, 지표, 자사몰 링크와 UTM, 향미 태그), 타입 정의 (12/1 완료. 미확정 값은 JSON `meta.pending`)
 - [x] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포 (12/1 완료, version 2026-12-01.1)
 - [x] `apps-script/Code.gs`: join, saveRating, results, updateProfile(수신 동의), logClick(event_id 포함). 상단 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시), LockService, 입력 검증, 서버 측 결과 잠금, 응답에 이름과 전화번호 미포함 (12/1 완료. setup()으로 시트 3종 생성, 설정 안내는 `apps-script/README.md`, 스텁 흐름 검증)
-- [ ] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고
+- [x] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고 (12/1 완료. preflight 없음, CORS 통과, 개인정보 미포함. 단건 중앙값 2.5~2.7초, 첫 호출 최대 4.9초, 12명 동시 최대 12.5초와 busy 1건 → 보고, 서버 잠금 구간 단축과 1초 모아 보내기로 대응)
 - [x] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션 (12/1 완료. 공개 API는 `src/api/index.ts`, 목 설정은 localStorage `vp-mock:*`, 테스트 59개)
 - [x] `src/lib/`: 체크 완료 판정(선호 선택), 결과 잠금, 집계, 입력 검증 + Vitest (12/1 완료. 서버 Code.gs와 같은 규칙, 테스트 66개)
 - [x] `VITE_API_URL`을 GitHub Actions 변수로 주입, 커밋 금지 항목 점검 (12/1 완료. 값이 비거나 형식이 틀리면 배포 실패, 히스토리 점검 이상 없음. 번들 포함 여부는 4단계 메인이 `src/api`를 쓴 뒤 재확인)
