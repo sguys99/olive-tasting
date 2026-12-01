@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark only">
+<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1c1d14">
+<script>
+  /* 화면 밝기: OS 설정과 무관하게 기본 어둡게. 사용자가 고른 값은 기기에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용)
+     첫 화면을 그리기 전에 적용해 깜박임을 막는다 */
+  (function () {
+    var t = 'dark';
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = new URLSearchParams(location.search).get('theme');
+    if (f === 'light' || f === 'dark') t = f;
+    document.documentElement.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+  })();
+</script>
 <meta name="page-type" content="product">
 <meta name="site-kind" content="other">
 <title>VANAPLACE 시음 노트, 캔들라이트</title>
@@ -37,10 +52,10 @@
 <style>
 /* =========================================================
    B 캔들라이트: 촛불처럼 한 번에 한 병만 비춘다
-   톤 고정(다크). 오일 골드는 선택한 선호 표시 한 점에만 쓴다
+   기본 어둡게, 사용자가 밝게로 전환 (data-theme="light"). 오일 골드는 선택한 선호 표시 한 점에만 쓴다
    ========================================================= */
 :root {
-  color-scheme: dark only;
+  color-scheme: dark;
   /* 색 */
   --bg: #1c1d14;        /* 올리브 블랙 바탕 */
   --bg-2: #25261b;      /* 한 단계 밝은 면 (입력 영역, 바) */
@@ -58,6 +73,16 @@
   --mask: #000;         /* 마스크 알파 기준 (색으로 보이지 않음) */
   --gold: #eaaf06;      /* 오일 골드, 선택 표시 한 점 */
   --warn: #e8a184;      /* 입력 오류, 테라코타 */
+  --stage: transparent; /* 병 무대 면 (어둡게에서는 바탕 그대로) */
+  --sel: var(--line-2); /* 글자 선택 면 */
+  /* 노출 연출의 출발 상태: 어둡게는 빛이 오른다 */
+  --enter-from: brightness(.08);
+  --enter-mid: brightness(.7);
+  --lamp-from: brightness(.15);
+  --flare: brightness(1.22);
+  --bottle-off: brightness(.32) saturate(.7);
+  --bottle-off-o: .55;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%231c1d14' stroke-width='1.6'/%3E%3C/svg%3E");
   /* 서체 */
   --f-ko: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
   --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
@@ -70,6 +95,44 @@
   --ease-out: cubic-bezier(.19, 1, .22, 1);
   --t-fast: 180ms;
   --t-light: 460ms;
+  --t-theme: 260ms;
+}
+
+/* 밝게: 포스터의 아이보리 바탕과 딥 올리브 글자. 바탕 #f9f1e8 대비 수치 */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8;        /* 아이보리 바탕 */
+  --bg-2: #f0e6d8;      /* 한 단계 짙은 면 (선택된 칸, 시작 버튼) */
+  --stage: #ece2d2;     /* 병 무대: 흰 캡, 흰 라벨이 바탕에 녹지 않게 한 단계 짙게 */
+  --ink: #2c2d08;       /* 딥 올리브 12.6:1 */
+  --text: #3b3a1f;      /* 본문 10.4:1 */
+  --muted: #5c5a42;     /* 보조 6.3:1 (무대 면 위 5.5:1) */
+  --brown: #6d5e5c;     /* 브랜드 보조 브라운 5.5:1 */
+  --dim: #69654f;       /* 잠금, placeholder 5.2:1 */
+  --line: #dcd1bf;      /* 괘선 (장식) */
+  --line-2: #797d58;    /* 올리브 선: 입력 밑줄, 강조 괘선 3.8:1 */
+  --floor: #d8cab2;     /* 병 아래 그늘 (빛 웅덩이 대신 부드러운 바닥 그림자) */
+  --shade: #a4977d;     /* 병 바닥 접지 그림자 */
+  --wash-1: rgba(44, 45, 8, .04);
+  --wash-2: rgba(44, 45, 8, .07);
+  --gold: #a87700;      /* 짙은 황토 골드 3.5:1 (선택 칸 면 위 3.2:1) */
+  --warn: #a3472a;      /* 입력 오류 5.4:1 */
+  --sel: #cccfab;       /* 세이지는 면에만 */
+  /* 노출 연출: 밝게는 종이 위에 사진이 현상되듯 (밝기만 움직임) */
+  --enter-from: brightness(1.3) saturate(.2);
+  --enter-mid: brightness(1.1) saturate(.65);
+  --lamp-from: brightness(1.18) saturate(.3);
+  --flare: brightness(1.08) saturate(1.12);
+  --bottle-off: saturate(.45) contrast(.85);
+  --bottle-off-o: .42;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23f9f1e8' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+/* 모드에 따라 바뀌는 이미지 (로고, 메인 장면) */
+:root:not([data-theme="light"]) .only-light, :root[data-theme="light"] .only-dark { display: none; }
+/* 모드 전환 시 색만 부드럽게 바뀐다 (움직임 줄이기, ?static이면 즉시) */
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -80,7 +143,7 @@ body {
   -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word;
 }
 img { display: block; max-width: 100%; }
-::selection { background: var(--line-2); color: var(--ink); }
+::selection { background: var(--sel); color: var(--ink); }
 h1, h2 { text-wrap: balance; }
 p { text-wrap: pretty; }
 button, input { font: inherit; color: inherit; }
@@ -176,8 +239,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease;
 }
 .check input:checked {
-  background-color: var(--ink); border-color: var(--ink);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%231c1d14' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-color: var(--ink); border-color: var(--ink); background-image: var(--check);
 }
 .check input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .check .txt { font-size: 15px; color: var(--text); line-height: 1.5; }
@@ -196,22 +258,22 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   animation: light-on 1400ms var(--ease-light) both;
 }
 @keyframes light-on {
-  0%   { --lit: 0%; filter: brightness(.08); transform: scale(1.035); }
-  45%  { filter: brightness(.7); }
-  100% { --lit: 140%; filter: brightness(1); transform: scale(1); }
+  0%   { --lit: 0%; filter: var(--enter-from); transform: scale(1.035); }
+  45%  { filter: var(--enter-mid); }
+  100% { --lit: 140%; filter: none; transform: scale(1); }
 }
 .m-enter .hero h1 span { animation: line-in 800ms var(--ease-light) both; }
 .m-enter .hero h1 span:nth-child(1) { animation-delay: 350ms; }
 .m-enter .hero h1 span:nth-child(2) { animation-delay: 470ms; }
 .m-enter .hero h1 span:nth-child(3) { animation-delay: 590ms; }
-.m-enter .hero-logo, .m-enter .startbar { animation: fade-in 500ms ease 600ms both; }
+.m-enter .hero-logo, .m-enter .hero .theme-btn, .m-enter .startbar { animation: fade-in 500ms ease 600ms both; }
 .m-enter .hero-when, .m-enter .hero-lede, .m-enter .entry-body { animation: fade-in 600ms ease 750ms both; }
 @keyframes line-in { from { opacity: 0; filter: blur(3px); color: var(--brown); } to { opacity: 1; filter: blur(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* =================== 시음 순서 =================== */
 .order-top { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 0 var(--g); border-bottom: 1px solid var(--line); }
-.order-top .row1 { display: flex; justify-content: space-between; align-items: center; height: 40px; padding-top: 6px; }
+.order-top .row1 { display: flex; justify-content: space-between; align-items: center; height: 44px; padding-top: 4px; }
 .save { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .save i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); transition: background-color var(--t-fast) ease; }
 .save[data-state="saving"] { color: var(--text); }
@@ -260,14 +322,14 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   position: relative; height: 236px; width: auto; z-index: 2;
   margin-bottom: calc(var(--sink, 0) * -236px); /* 임시 누끼의 아래 투명 여백만큼 내려 바닥 빛에 세운다 */
   clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0);
-  filter: brightness(.32) saturate(.7); opacity: .55;
+  filter: var(--bottle-off); opacity: var(--bottle-off-o);
   transition: filter var(--t-light) var(--ease-light), opacity var(--t-light) var(--ease-light);
 }
 .slide.is-lit .bottle { filter: none; opacity: 1; }
 .slide .copy { transition: opacity var(--t-light) var(--ease-light); opacity: .35; }
 .slide.is-lit .copy { opacity: 1; }
 .bottle.flare { animation: flare 620ms var(--ease-light); }
-@keyframes flare { 0% { filter: brightness(1); } 35% { filter: brightness(1.22); } 100% { filter: brightness(1); } }
+@keyframes flare { 0% { filter: none; } 35% { filter: var(--flare); } 100% { filter: none; } }
 
 .p-name { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 6px; }
 .p-name h2 { margin: 0; font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
@@ -343,7 +405,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .d-stage .mark { position: absolute; left: 0; top: 4px; font-size: 92px; letter-spacing: -.04em; z-index: 1; }
 .d-stage .bottle { position: relative; z-index: 2; height: 200px; width: auto; margin-bottom: calc(var(--sink, 0) * -200px); clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0); }
 .is-on .d-stage .bottle { animation: lamp 620ms var(--ease-light) 80ms both; }
-@keyframes lamp { from { filter: brightness(.15); opacity: .4; } to { filter: brightness(1); opacity: 1; } }
+@keyframes lamp { from { filter: var(--lamp-from); opacity: .4; } to { filter: none; opacity: 1; } }
 .d-body { padding: 8px var(--g) calc(120px + env(safe-area-inset-bottom)); }
 .d-body h1 { margin: 4px 0 0; font-size: 30px; line-height: 1.28; font-weight: 400; letter-spacing: -.03em; color: var(--ink); }
 .d-en { margin: 8px 0 0; font-family: var(--f-en); font-size: 15px; font-weight: 300; color: var(--muted); font-variation-settings: "wdth" 92; line-height: 1.45; }
@@ -381,6 +443,37 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .d-nav button[disabled] { color: var(--dim); cursor: default; }
 .d-nav button[disabled] .m { color: var(--dim); }
 
+/* =================== 밝기 전환 버튼 ===================
+   모든 화면 오른쪽 위 같은 자리. 전등 스위치처럼 "밝게"를 누르면 켜지고 다시 누르면 꺼진다 */
+.theme-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; min-width: 44px;
+  padding: 0 4px; margin-right: -4px; justify-content: center;
+  font-size: 14px; color: var(--muted); letter-spacing: -.005em; transition: color var(--t-fast) ease;
+}
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; }
+.theme-btn svg circle { fill: transparent; transition: fill var(--t-fast) ease; }
+.theme-btn:hover { color: var(--ink); }
+.theme-btn[aria-pressed="true"] { color: var(--ink); }
+.theme-btn[aria-pressed="true"] svg circle { fill: currentColor; }
+.hero .theme-btn { position: absolute; top: 14px; right: var(--g); z-index: 3; }
+.top-r { display: inline-flex; align-items: center; gap: 18px; }
+
+/* =================== 밝게 모드의 배치 차이 ===================
+   구조는 같다. 사진과 병 무대만 밝은 바탕에 맞춘다 */
+/* 메인 장면: 밝은 연출컷(바실라키스 테이블). 청회색 벽은 곱하기 합성으로 아이보리에 물들여 바탕과 잇는다 */
+[data-theme="light"] .hero-photo { background: var(--bg); }
+[data-theme="light"] .hero-photo .photo { object-position: 46% 62%; mix-blend-mode: multiply; }
+[data-theme="light"] .m-enter .hero-photo .photo {
+  -webkit-mask-image: radial-gradient(circle at 46% 58%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+          mask-image: radial-gradient(circle at 46% 58%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+}
+/* 병 무대: 화면 폭 띠. 넘길 때 옆 병의 띠와 이어져 한 테이블처럼 보인다 */
+[data-theme="light"] .stage { background: var(--stage); margin: 0 calc(var(--g) * -1) 18px; }
+[data-theme="light"] .stage .mark { left: var(--g); }
+[data-theme="light"] .d-stage { background: var(--stage); margin: 0; }
+[data-theme="light"] .d-stage .mark { left: var(--g); top: 16px; }
+[data-theme="light"] .d-body { padding-top: 28px; }
+
 /* 움직임 줄이기, 스크린샷용 정지 상태 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -400,10 +493,14 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   <main class="view" id="v-main" data-view="main">
     <section class="hero" data-enter>
       <div class="hero-photo">
-        <img class="photo" src="../assets/scene-pouring-dark.webp" width="860" height="1120"
+        <img class="photo only-dark" src="../assets/scene-pouring-dark.webp" width="860" height="1120" fetchpriority="high"
              alt="어두운 배경에서 병 입구로 흘러내린 올리브오일이 올리브 열매를 타고 유리 볼에 떨어지는 장면">
-        <img class="hero-logo" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+        <img class="photo only-light" src="../assets/scene-vassilakis-table.webp" width="1600" height="1067" loading="lazy"
+             alt="석회암 판 위에 놓인 바실라키스 올리브오일 두 병과 올리브 가지, 오일을 담은 유리 소스볼">
+        <img class="hero-logo only-dark" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+        <img class="hero-logo only-light" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE" loading="lazy">
       </div>
+      <button type="button" class="theme-btn" aria-pressed="false" data-theme-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></button>
       <div class="hero-copy">
         <p class="hero-when"><b>12.8 TUE 19:00</b><i aria-hidden="true"></i>PICB</p>
         <h1><span>그리스의 오일과</span><span>모데나의 발사믹,</span><span><em>그리고 피아이씨비의 저녁</em></span></h1>
@@ -455,7 +552,10 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
     <header class="order-top">
       <div class="row1">
         <span class="label-en" id="grp" aria-live="polite">Olive oil</span>
-        <span class="save" id="save" data-state="saved" role="status"><i aria-hidden="true"></i><span>저장됨</span></span>
+        <span class="top-r">
+          <span class="save" id="save" data-state="saved" role="status"><i aria-hidden="true"></i><span>저장됨</span></span>
+          <button type="button" class="theme-btn" aria-pressed="false" data-theme-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></button>
+        </span>
       </div>
       <div class="row2">
         <nav class="rail" aria-label="제품 순서" id="rail"></nav>
@@ -478,7 +578,10 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
         <svg viewBox="0 0 16 16" fill="none" stroke-width="1.2" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>
         <span>시음 순서로</span>
       </button>
-      <span class="d-pos" id="d-pos"></span>
+      <span class="top-r">
+        <span class="d-pos" id="d-pos"></span>
+        <button type="button" class="theme-btn" aria-pressed="false" data-theme-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></button>
+      </span>
     </header>
     <main id="d-main"></main>
     <nav class="d-nav fixed-w" aria-label="이전, 다음 제품">
@@ -775,6 +878,26 @@ function route() {
   if (name === "main") window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
+
+/* ---------- 밝기 전환: 기본 어둡게, 고른 값은 기기에 저장 ---------- */
+const root = document.documentElement;
+const themeBtns = document.querySelectorAll("[data-theme-toggle]");
+function syncTheme() {
+  const light = root.dataset.theme === "light";
+  themeBtns.forEach(b => b.setAttribute("aria-pressed", String(light)));
+  $('meta[name="color-scheme"]').content = light ? "light" : "dark";
+  $('meta[name="theme-color"]').content = light ? "#f9f1e8" : "#1c1d14";
+}
+let fadeTimer;
+function setTheme(t) {
+  const calm = root.classList.contains("is-static") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  syncTheme();
+}
+themeBtns.forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+syncTheme();
 refreshProgress();
 route();
 
