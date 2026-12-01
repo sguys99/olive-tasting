@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#f3eee7">
+<title>시음 기록지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  // 입장 연출 여부를 첫 페인트 전에 정한다 (?static, 동작 줄이기면 생략)
+  (function () {
+    var d = document.documentElement;
+    var still = /[?&]static\b/.test(location.search) ||
+      (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    d.classList.add(still ? 'static' : 'motion');
+    var h = location.hash;
+    if (!still && (!h || h === '#main')) d.classList.add('entering');
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: light only;
+    --paper: #f3eee7;
+    --paper-deep: #e6dfd3;
+    --ink: #2b2421;
+    --ink-2: #6d5e5c;
+    --rule: #cdc3b6;
+    --rule-ink: #6d5e5c;
+    --sage: #cccfab;
+    --sage-press: #b8bc8f;
+    --alert: #8b3a26;
+
+    --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --mono: "Courier Prime", "Courier New", ui-monospace, "IBM Plex Sans KR", monospace;
+
+    --gutter: 20px;
+    --sym-col: 56px;
+    --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-press: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; background: var(--paper); }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1;
+  }
+  ::selection { background: var(--sage); color: var(--ink); }
+  input { caret-color: var(--ink); }
+  button, input { font: inherit; color: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .sheet {
+    max-width: 430px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    position: relative;
+  }
+  @media (min-width: 470px) {
+    .sheet { box-shadow: -1px 0 0 var(--rule), 1px 0 0 var(--rule); }
+  }
+
+  .screen { display: none; }
+  .screen.on { display: block; }
+
+  /* 괘선: 모든 가로선은 ::after 한 줄로 그려 입장 때 인쇄되듯 그어진다 */
+  .ruled { position: relative; }
+  .ruled::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
+    background: var(--rule);
+    transform-origin: left center;
+  }
+  .ruled.ink::after { background: var(--rule-ink); }
+  .ruled.heavy::after { height: 2px; background: var(--ink); }
+  .ruled.top::after { top: 0; bottom: auto; }
+
+  .mono { font-family: var(--mono); }
+  .caps {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  /* 기호: 엽서와 잔에 찍힌 로트 번호. 원형 배지나 칩 없이 글자 그대로 */
+  .sym {
+    font-family: var(--mono);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  /* ========== 메인 ========== */
+  #main { padding: 0 var(--gutter) calc(112px + env(safe-area-inset-bottom)); }
+  .mast {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 28px 0 18px;
+  }
+  .mast img { display: block; width: 120px; height: auto; }
+  .mast .mono { font-size: 15px; color: var(--ink); }
+  .title-block { padding: 28px 0 24px; }
+  .title-block h1 {
+    font-size: 27px;
+    line-height: 1.38;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .title-block p { margin-top: 14px; color: var(--ink-2); font-size: 15px; }
+
+  .spec { margin: 0; }
+  .spec-row {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 12px;
+    padding: 11px 0;
+    align-items: baseline;
+  }
+  .spec-row dt { font-size: 14px; color: var(--ink-2); }
+  .spec-row dd { margin: 0; font-size: 15px; }
+
+  .lineup {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 0;
+  }
+  .lineup > div { padding: 12px 0 14px; }
+  .lineup > div + div { box-shadow: -1px 0 0 var(--rule); padding-left: 14px; }
+  .lineup .g { display: block; font-size: 14px; color: var(--ink-2); }
+  .lineup ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 18px; }
+  .lineup .sym { font-size: 24px; }
+
+  .fields { margin-top: 36px; }
+  .field { padding: 14px 0 6px; }
+  .field label { display: block; font-size: 14px; color: var(--ink-2); }
+  .field input {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-size: 18px;
+    padding: 6px 0 8px;
+    border-radius: 0;
+    outline: none;
+  }
+  .field input::placeholder { color: var(--ink-2); opacity: 1; }
+  .field:focus-within::after { background: var(--ink); height: 2px; }
+  .field .help { font-size: 13px; color: var(--ink-2); padding-top: 6px; }
+  .field.bad::after { background: var(--alert); height: 2px; }
+
+  .consent { display: block; margin-top: 8px; }
+  .check {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 14px 0;
+    min-height: 52px;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .box {
+    width: 22px; height: 22px;
+    margin-top: 1px;
+    border: 1.5px solid var(--ink);
+    background: transparent;
+    display: grid; place-items: center;
+  }
+  .box svg { width: 14px; height: 14px; opacity: 0; }
+  .check input:checked + .box { background: var(--sage); }
+  .check input:checked + .box svg { opacity: 1; }
+  .check input:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .need { font-family: var(--mono); font-size: 14px; color: var(--ink-2); margin-right: 6px; }
+  .form-msg { min-height: 22px; font-size: 14px; color: var(--alert); padding-top: 6px; }
+
+  .dock {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .dock-in {
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 12px var(--gutter) calc(14px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    box-shadow: 0 -1px 0 var(--rule-ink);
+    pointer-events: auto;
+  }
+  .btn-primary {
+    width: 100%;
+    min-height: 54px;
+    border: 0;
+    border-radius: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease-out);
+  }
+  .btn-primary:active { background: #463b36; }
+  .btn-primary .mono { font-size: 15px; font-weight: 400; color: var(--sage); }
+
+  /* ========== 시음 순서 ========== */
+  #order { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .order-head {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--paper);
+    padding: 16px var(--gutter) 0;
+  }
+  .order-head .row1 {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; padding-bottom: 12px;
+  }
+  .order-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .save {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 14px; color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .save i { width: 7px; height: 7px; background: var(--ink-2); display: inline-block; }
+  .save[data-s="saving"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+  .save[data-s="offline"] { color: var(--alert); }
+  .save[data-s="offline"] i { background: var(--alert); }
+
+  .tally {
+    display: grid;
+    grid-template-columns: 64px repeat(6, 1fr);
+    border-top: 1px solid var(--rule-ink);
+    border-bottom: 1px solid var(--rule-ink);
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    background: var(--paper);
+  }
+  .tally .count {
+    display: flex; align-items: center;
+    font-family: var(--mono); font-size: 18px; font-weight: 700;
+  }
+  .tally .count small { font-size: 14px; font-weight: 400; color: var(--ink-2); margin-left: 1px; }
+  .tally a {
+    display: grid; place-items: center;
+    min-height: 44px;
+    text-decoration: none;
+    font-family: var(--mono); font-weight: 700; font-size: 17px;
+    box-shadow: -1px 0 0 var(--rule);
+    transition: background-color 180ms var(--ease-out);
+  }
+  .tally a.done { background: var(--sage); }
+  .tally a.gap { box-shadow: -1px 0 0 var(--rule-ink); }
+
+  .group-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 28px var(--gutter) 10px;
+  }
+  .group-head .note { font-size: 14px; color: var(--ink-2); }
+  .group-head .note .mono { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .group-head.full::after { height: 3px; background: none; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+
+  .row {
+    display: grid;
+    grid-template-columns: var(--sym-col) 1fr;
+    margin: 0 var(--gutter);
+    scroll-margin-top: 120px;
+  }
+  .row > .sym {
+    font-size: 30px;
+    padding-top: 18px;
+    box-shadow: inset -1px 0 0 var(--rule);
+  }
+  .row > .body { padding: 16px 0 18px 14px; min-width: 0; }
+  .row .head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  }
+  .row h3 { font-size: 18px; font-weight: 600; line-height: 1.4; padding-top: 2px; }
+  .see {
+    flex: none;
+    min-height: 44px;
+    margin: -10px -6px -8px 0;
+    padding: 10px 6px 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+  .row .line { font-size: 14px; color: var(--ink-2); margin-top: 2px; line-height: 1.5; }
+
+  .pref {
+    margin: 14px 0 0; padding: 0; border: 0; min-width: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--rule-ink);
+    border-bottom: 1px solid var(--rule-ink);
+  }
+  .pref label { position: relative; display: block; cursor: pointer; }
+  .pref label + label { box-shadow: -1px 0 0 var(--rule); }
+  .pref input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .pref span {
+    display: grid; place-items: center;
+    min-height: 46px;
+    font-size: 15px;
+    color: var(--ink);
+    transition: background-color 160ms var(--ease-out);
+  }
+  .pref input:checked + span { background: var(--sage); font-weight: 600; position: relative; }
+  .pref input:checked + span::before {
+    content: ""; position: absolute; inset: 5px;
+    border: 1.5px solid var(--ink);
+    pointer-events: none;
+  }
+  .pref .pressed::before { animation: imprint 170ms var(--ease-press); }
+  @keyframes imprint { 0% { transform: scale(1.08); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+  .pref input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
+  .pref .pressed { animation: stamp 160ms var(--ease-press); }
+  @keyframes stamp {
+    0% { transform: scale(0.94); background-color: var(--sage-press); }
+    100% { transform: scale(1); background-color: var(--sage); }
+  }
+
+  .rec { display: none; }
+  .row.has .rec, .row.open .rec { display: block; }
+
+  .summary { margin-top: 12px; }
+  .summary .kv {
+    display: grid; grid-template-columns: 40px 1fr; gap: 8px;
+    font-size: 14px; line-height: 1.5; padding: 4px 0;
+  }
+  .summary .kv dt { color: var(--ink-2); }
+  .summary .kv dd { margin: 0; }
+  .summary .memo-q { font-size: 15px; }
+  .edit-link {
+    display: inline-flex; align-items: center;
+    min-height: 44px; margin-bottom: -10px;
+    background: none; border: 0; padding: 0;
+    font-size: 14px; color: var(--ink-2);
+    text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px;
+    cursor: pointer;
+  }
+  .row.open .summary { display: none; }
+  .row:not(.open) .editor { display: none; }
+
+  .editor { margin-top: 18px; }
+  .editor .lab {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 14px; color: var(--ink-2); margin-bottom: 8px;
+  }
+  .editor .lab .mono { font-size: 14px; }
+  .tags {
+    margin: 0; padding: 0; border: 0; min-width: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+  }
+  .tags label { position: relative; display: block; cursor: pointer; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .tags input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .tags span {
+    display: grid; place-items: center;
+    min-height: 44px; font-size: 14px;
+    transition: background-color 140ms var(--ease-out), color 140ms;
+  }
+  .tags input:checked + span { background: var(--sage); font-weight: 600; }
+  .tags input:disabled + span { color: #9b8d88; }
+  .tags input:disabled { cursor: default; }
+  .tags input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
+  .tags .pressed { animation: stamp 130ms var(--ease-press); }
+
+  .memo { margin-top: 18px; }
+  .memo input {
+    width: 100%; border: 0; border-radius: 0; background: transparent;
+    font-size: 16px; padding: 8px 0 9px; outline: none;
+    box-shadow: inset 0 -1px 0 var(--rule-ink);
+  }
+  .memo input:focus { box-shadow: inset 0 -2px 0 var(--ink); }
+  .memo input::placeholder { color: var(--ink-2); opacity: 1; }
+  .memo .hint { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); padding-top: 6px; }
+  .done-btn {
+    margin-top: 14px;
+    min-height: 44px; padding: 0 18px;
+    border: 1.5px solid var(--ink); border-radius: 0; background: transparent;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .done-btn:active { background: var(--paper-deep); }
+
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    pointer-events: none;
+  }
+  .tabs-in {
+    max-width: 430px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--paper);
+    box-shadow: 0 -1px 0 var(--rule-ink);
+    padding-bottom: env(safe-area-inset-bottom);
+    pointer-events: auto;
+  }
+  .tab {
+    min-height: 60px;
+    border: 0; border-radius: 0; background: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; padding: 6px 4px;
+    font-size: 15px; cursor: pointer;
+  }
+  .tab + .tab { box-shadow: -1px 0 0 var(--rule); }
+  .tab[aria-current="page"] { background: var(--sage); font-weight: 600; }
+  .tab small { font-size: 12px; color: var(--ink-2); line-height: 1.3; display: inline-flex; align-items: center; gap: 4px; }
+  .tab small svg { width: 11px; height: 11px; }
+  .tab[aria-disabled="true"] { color: var(--ink-2); cursor: default; }
+
+  .toast {
+    position: fixed; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 30;
+    pointer-events: none; display: flex; justify-content: center; padding: 0 var(--gutter);
+  }
+  .toast p {
+    max-width: 390px; width: 100%;
+    background: var(--ink); color: var(--paper);
+    font-size: 14px; padding: 12px 16px;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  }
+  .toast.on p { opacity: 1; transform: none; }
+
+  /* ========== 제품 상세 ========== */
+  #detail { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .d-top {
+    position: sticky; top: 0; z-index: 10; background: var(--paper);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 var(--gutter);
+    min-height: 56px;
+  }
+  .d-top .pos { font-family: var(--mono); font-size: 15px; color: var(--ink-2); }
+  .close {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; min-width: 44px; margin-right: -8px; padding: 0 8px;
+    border: 0; background: none; font-size: 15px; cursor: pointer; text-decoration: none;
+  }
+  .close svg { width: 18px; height: 18px; }
+
+  .label-block {
+    display: grid; grid-template-columns: 148px 1fr;
+    margin: 0 var(--gutter);
+  }
+  .bottle {
+    background: var(--paper-deep);
+    display: grid; place-items: end center;
+    height: 300px;
+    padding: 18px 0 16px;
+  }
+  .bottle img { display: block; width: auto; height: 100%; max-height: 268px; object-fit: contain; }
+  .bottle.lowres img { max-height: 200px; }
+  .label-copy { padding: 4px 0 0 16px; display: flex; flex-direction: column; }
+  .label-copy .sym { font-size: 56px; letter-spacing: -0.02em; }
+  .label-copy h1 { font-size: 23px; line-height: 1.32; font-weight: 700; margin-top: 14px; letter-spacing: -0.015em; }
+  .label-copy .en { font-size: 13px; color: var(--ink-2); line-height: 1.45; margin-top: 8px; word-break: normal; }
+  .label-copy .line { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+  .label-copy .origin { margin: auto 0 0; padding-top: 10px; }
+  .label-copy .origin dt { font-size: 13px; color: var(--ink-2); }
+  .label-copy .origin dd { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+
+  .d-sec { margin: 0 var(--gutter); }
+  .d-spec { margin-top: 8px; }
+  .story { padding: 20px 0 24px; font-size: 16px; line-height: 1.75; max-width: 65ch; }
+
+  .backlabel { margin: 8px var(--gutter) 0; }
+  .backlabel h2, .d-h2 { font-size: 16px; font-weight: 700; padding: 12px 0 10px; }
+  .metric {
+    display: grid; grid-template-columns: 88px 1fr; gap: 12px;
+    padding: 11px 0; align-items: baseline;
+  }
+  .metric dt { font-size: 14px; color: var(--ink-2); }
+  .metric dd { margin: 0; }
+  .metric .v { font-size: 16px; font-weight: 600; line-height: 1.45; }
+  .metric .fig { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .metric .n { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+
+  .pairing { padding: 0 0 16px; font-size: 15px; line-height: 1.65; }
+  .pairing.tbd { color: var(--ink-2); }
+
+  .mine { margin: 28px var(--gutter) 0; }
+  .mine-card { background: var(--sage); padding: 14px 16px 16px; }
+  .mine-card .kv { display: grid; grid-template-columns: 44px 1fr; gap: 8px; font-size: 15px; padding: 3px 0; }
+  .mine-card .kv dt { color: var(--ink); opacity: 0.78; }
+  .mine-card .kv dd { margin: 0; }
+  .mine-card .pv { font-weight: 700; }
+  .mine-empty {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 0; box-shadow: inset 0 1px 0 var(--rule), inset 0 -1px 0 var(--rule);
+    font-size: 15px; color: var(--ink-2);
+  }
+  .mine-empty a { color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 4px; }
+
+  .shop {
+    margin: 28px var(--gutter) 0;
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 54px; padding: 0 18px;
+    border: 1.5px solid var(--ink);
+    text-decoration: none; font-size: 16px; font-weight: 600;
+  }
+  .shop svg { width: 18px; height: 18px; }
+  .shop:active { background: var(--paper-deep); }
+  .src { margin: 12px var(--gutter) 0; font-size: 13px; color: var(--ink-2); }
+
+  .d-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
+  }
+  .d-nav-in {
+    max-width: 430px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr;
+    background: var(--paper);
+    box-shadow: 0 -1px 0 var(--rule-ink);
+    padding-bottom: env(safe-area-inset-bottom);
+    pointer-events: auto;
+  }
+  .d-nav a, .d-nav span.off {
+    min-height: 64px;
+    display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center;
+    padding: 10px var(--gutter);
+    text-decoration: none; font-size: 14px; line-height: 1.35;
+  }
+  .d-nav .next { box-shadow: -1px 0 0 var(--rule); grid-template-columns: 1fr auto; text-align: right; }
+  .d-nav .sym { font-size: 22px; }
+  .d-nav small { display: block; color: var(--ink-2); font-size: 13px; }
+  .d-nav span.off { color: var(--ink-2); }
+
+  /* ========== 입장 연출: 괘선이 인쇄되듯 그어지고, 그 뒤 글자가 앉는다 ========== */
+  html.entering #main .ruled::after {
+    animation: draw 380ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+  html.entering #main .lineup > div + div {
+    animation: vrule 380ms var(--ease-out) both;
+    animation-delay: 360ms;
+  }
+  html.entering #main .fx {
+    animation: settle 260ms ease-out both;
+    animation-delay: calc(520ms + var(--j, 0) * 70ms);
+  }
+  html.entering .dock-in .btn-primary {
+    animation: settle 260ms ease-out both;
+    animation-delay: 760ms;
+  }
+  @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes vrule { from { box-shadow: -1px 0 0 transparent; } to { box-shadow: -1px 0 0 var(--rule); } }
+  @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
+
+  html.static *, html.static *::before, html.static *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- 메인 -->
+  <section id="main" class="screen" aria-labelledby="main-title">
+    <header class="mast ruled heavy" style="--i:0">
+      <img class="fx" style="--j:0" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
+      <span class="mono fx" style="--j:0" id="m-date"></span>
+    </header>
+
+    <div class="title-block">
+      <h1 id="main-title" class="fx" style="--j:1"></h1>
+      <p class="fx" style="--j:2">잔과 엽서의 기호 순서대로 맛보고, 제품마다 한 줄씩 남깁니다.</p>
+    </div>
+
+    <dl class="spec">
+      <div class="spec-row ruled top ink" style="--i:1"><dt class="fx" style="--j:3">장소</dt><dd class="fx" style="--j:3" id="m-venue"></dd></div>
+      <div class="spec-row ruled" style="--i:2"><dt class="fx" style="--j:3">구성</dt><dd class="fx" style="--j:3" id="m-sub"></dd></div>
+    </dl>
+    <div class="lineup ruled ink" style="--i:3" id="m-lineup" aria-label="오늘의 시음 순서"></div>
+
+    <form id="entry" class="fields" novalidate>
+      <div class="field ruled ink" style="--i:7">
+        <label for="f-name" class="fx" style="--j:4">이름</label>
+        <input id="f-name" name="name" class="fx" style="--j:4" autocomplete="name" placeholder="홍길동" required>
+      </div>
+      <div class="field ruled ink" style="--i:8">
+        <label for="f-tel" class="fx" style="--j:4">전화번호</label>
+        <input id="f-tel" name="tel" class="fx" style="--j:4" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required aria-describedby="f-tel-help">
+      </div>
+      <p class="field-help fx" style="--j:5; font-size:13px; color:var(--ink-2); padding-top:8px" id="f-tel-help">기록을 다른 기기에서 다시 불러올 때만 씁니다.</p>
+
+      <fieldset class="consent" style="border:0; padding:0; margin:12px 0 0">
+        <legend class="sr">동의</legend>
+        <label class="check ruled" style="--i:9">
+          <input type="checkbox" id="c-req" required>
+          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#2b2421" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
+          <span class="fx" style="--j:5"><span class="need">필수</span>개인정보 수집, 이용 동의(기록 저장과 복원)</span>
+        </label>
+        <label class="check ruled" style="--i:10">
+          <input type="checkbox" id="c-sms">
+          <span class="box" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#2b2421" stroke-width="1.8"><path d="M2.5 7.4 5.6 10.3 11.5 3.8"/></svg></span>
+          <span class="fx" style="--j:5"><span class="need">선택</span>문자 수신 동의(다음 회차 안내)</span>
+        </label>
+      </fieldset>
+      <p class="form-msg" id="form-msg" role="alert"></p>
+    </form>
+
+    <div class="dock">
+      <div class="dock-in">
+        <button class="btn-primary" type="submit" form="entry">
+          <span>시음 기록 시작</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 시음 순서 -->
+  <section id="order" class="screen" aria-labelledby="order-title">
+    <div class="order-head">
+      <div class="row1">
+        <h1 id="order-title">시음 기록지</h1>
+        <span class="save" id="save" data-s="saved" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="save-text">저장됨 19:42</span></span>
+      </div>
+      <nav class="tally" id="tally" aria-label="기록 진행"></nav>
+    </div>
+    <div id="groups"></div>
+
+    <div class="tabs">
+      <div class="tabs-in" role="tablist" aria-label="화면">
+        <button class="tab" type="button" aria-current="page">시음</button>
+        <button class="tab" type="button" aria-disabled="true" aria-describedby="lock-note" id="tab-result">
+          결과
+          <small id="lock-note"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg><span id="lock-text">오일 3종 후 열림</span></small>
+        </button>
+        <button class="tab" type="button" id="tab-mine">내 기록</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 제품 상세 -->
+  <section id="detail" class="screen" aria-labelledby="d-name"></section>
+
+  <div class="toast" id="toast" aria-live="polite"><p id="toast-text"></p></div>
+</div>
+
+<script>
+const DATA = {
+  event: { title: "그리스의 오일과 모데나의 발사믹, 그리고 피아이씨비의 저녁", subtitle: "올리브오일 3종, 발사믹 3종, 스페셜 디너", dateLabel: "12.8 TUE 19:00", venue: "PICB" },
+  products: [
+    { symbol: "①", group: "oil", nameKo: "트로피코 4Drops", nameEn: "Trofico 4Drops Extra Virgin Olive Oil", producer: "Trofico S.A. (탐포스 가문)", origin: "크레타, 펠로폰네소스, 북부, 중부 블렌딩, 그리스", tagline: "풀 내음 뒤로 번지는 은은한 과일 향",
+      story: "1952년 그리스 아그리니오에서 탐포스 가문이 시작한 올리브 회사로, 지금은 3대째가 이끌고 있습니다. 크레타, 펠로폰네소스, 그리스 북부와 중부, 네 지역에서 자란 올리브를 한 병에 블렌딩합니다. 손으로 수확해 27도 이하의 낮은 온도에서 천천히 압착합니다.",
+      metrics: [{ label: "산도", value: "0.5% 이하", note: "엑스트라 버진 기준 0.8% 이하" }, { label: "원료", value: "유기농 올리브 100%" }, { label: "압착", value: "27°C 이하 저온 압착" }, { label: "수상", value: "런던 IOOC 2024 플래티넘" }],
+      pairing: null, image: "../assets/bottle-trofico.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=1&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+    { symbol: "②", group: "oil", nameKo: "바실라키스 MG200", nameEn: "Vassilakis MG200 My Olive Oil", producer: "바실라키스 가문 (Vassilakis)", origin: "크레타 미라벨로, 그리스", tagline: "부드럽고 둥근, 매일 곁에 두는 맛",
+      story: "1865년 크레타 북동부 미라벨로 계곡에 이 지역 최초의 석조 올리브 압착소를 세운 바실라키스 가문이 다섯 세대째 같은 땅을 지키고 있습니다. 석회암 토양과 해양성 기후에서 자란 코로네이키 품종을 손으로 수확합니다. MG200은 열매가 초록에서 보라로 물드는 시기에 거둬 쓴맛과 매운맛이 덜하고 질감이 부드럽습니다.",
+      metrics: [{ label: "산도", value: "0.29%", note: "국제 기준 0.8% 이하" }, { label: "폴리페놀", value: "844 mg/kg" }, { label: "과산화물가", value: "5.9", note: "국제 기준 20 이하" }, { label: "수확", value: "중기 수확 (Mid Harvest)" }],
+      pairing: "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜", image: "../assets/bottle-vassilakis-mg200.webp", lowres: true, shopUrl: "https://vanaplace.com/shop_view/?idx=4&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+    { symbol: "③", group: "oil", nameKo: "바실라키스 EG200", nameEn: "Vassilakis Estate EG200 Early Harvest", producer: "바실라키스 가문 (Vassilakis)", origin: "크레타 미라벨로, 그리스", tagline: "초록 올리브의 싱그러운 쌉싸름",
+      story: "바실라키스 가문이 1865년부터 올리브를 길러 온 크레타 미라벨로 계곡의 코로네이키 올리브로 만듭니다. EG200은 열매가 아직 초록일 때 일찍 거둔 첫 수확분만 담았습니다. 수확량은 적지만 풀향과 허브향이 가장 선명한 시기입니다.",
+      metrics: [{ label: "산도", value: "0.23%", note: "국제 기준 0.8% 이하" }, { label: "폴리페놀", value: "841 mg/kg" }, { label: "과산화물가", value: "6.7", note: "국제 기준 20 이하" }, { label: "수확", value: "조기 수확 (Early Harvest)" }],
+      pairing: "신선한 샐러드, 생선 카르파초, 브루스케타, 스테이크 마무리", image: "../assets/bottle-vassilakis-eg200.webp", lowres: true, shopUrl: "https://vanaplace.com/shop_view/?idx=3&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+    { symbol: "A", group: "balsamic", nameKo: "발레리 다크", nameEn: "Acetaia Valeri Aceto Balsamico di Modena IGP Custode", producer: "Acetaia Valeri", origin: "모데나, 이탈리아", tagline: "벨벳 같은 단맛, 길고 깨끗한 여운",
+      story: "모데나의 발사믹 공방 아세타이아 발레리가 만든 모데나 IGP 발사믹입니다. 람브루스코와 트레비아노 포도로 빚고 색소, 보존료, 농축제를 넣지 않았습니다. 잘 익은 과실 향으로 시작해 나무와 바닐라가 은은하게 스치고, 단맛과 산미가 함께 오래 남습니다.",
+      metrics: [{ label: "밀도", value: "1.35" }, { label: "인증", value: "모데나 IGP (DPC030 준수)" }, { label: "포도 품종", value: "람브루스코, 트레비아노" }, { label: "첨가물", value: "색소, 보존료, 농축제 없음" }],
+      pairing: "스테이크나 로스트 위 마지막 한 방울, 버섯 리소토, 파르미지아노 레지아노, 바닐라 젤라토", image: "../assets/bottle-valeri-dark.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=33&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+    { symbol: "B", group: "balsamic", nameKo: "카스텔리 이오티 화이트", nameEn: "Castelli White Balsamic Condiment, Il Barricato", producer: "Acetaia Castelli (이오티 가문)", origin: "리오 살리체토, 이탈리아", tagline: "살구와 배를 닮은 밝은 산미",
+      story: "1895년 이탈리아 리오 살리체토에서 주세페 폴리가 가족을 위해 발사믹을 빚기 시작했고, 네 세대째 같은 방식을 지키고 있습니다. 30ha 자가 포도밭에서 포도를 직접 기르고, 나무 배럴에서 오래 숙성합니다. 화이트는 스페르골라와 트레비아노로 만든 오크 숙성 콘디멘토로, 살구와 배의 산미 뒤에 균형 잡힌 단맛이 따라옵니다.",
+      metrics: [{ label: "밀도", value: "1.29" }, { label: "산도", value: "4.3%", note: "초산 함량" }, { label: "포도 품종", value: "스페르골라, 트레비아노" }, { label: "첨가물", value: "색소, 보존료, 농축제 없음" }],
+      pairing: "생선과 해산물, 샐러드와 채소, 반숙란 마무리, 과일 디저트", image: "../assets/bottle-castelli-white.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=27&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" },
+    { symbol: "C", group: "balsamic", nameKo: "카스텔리 이오티 다크", nameEn: "Castelli Balsamic Vinegar of Modena IGP", producer: "Acetaia Castelli (이오티 가문)", origin: "리오 살리체토, 이탈리아", tagline: "블랙체리와 무화과, 은은한 나무 향",
+      story: "1895년부터 네 세대에 걸쳐 발사믹을 빚어 온 카스텔리 가문의 모데나 IGP 발사믹입니다. 자가 포도밭의 람브루스코와 트레비아노를 쓰고, 캐러멜 색소 없이 나무 배럴에서 자연 숙성해 농도를 끌어올렸습니다. 블랙체리와 무화과의 과실 향에 나무 향이 조용히 녹아 있습니다.",
+      metrics: [{ label: "밀도", value: "1.35", note: "IGP 최소 기준 1.06" }, { label: "산도", value: "6%", note: "초산 함량" }, { label: "인증", value: "모데나 IGP (DPC030 준수)" }, { label: "포도 품종", value: "람브루스코, 트레비아노" }],
+      pairing: "스테이크 글레이즈, 숙성 치즈, 리소토와 파스타, 바닐라 아이스크림", image: "../assets/bottle-castelli-dark.webp", shopUrl: "https://vanaplace.com/shop_view/?idx=26&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb" }
+  ],
+  flavorTags: { oil: ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"], balsamic: ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"] },
+  preference: ["매우 좋음", "좋음", "보통"],
+  copy: { memoHint: "익명으로 결과에 공유됩니다" }
+};
+
+// 시안용 미리 채운 기록: ① 완료, ② 입력 중
+const rec = {
+  0: { pref: "매우 좋음", tags: ["풀향", "매운맛"], memo: "목 끝에 매운맛이 길게 남는다. 빵에 찍어 먹고 싶다" },
+  1: { pref: "좋음", tags: [], memo: "" }
+};
+let openRow = 1;
+let lastDetail = null;
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const P = DATA.products;
+
+/* ---------- 메인 ---------- */
+$("#m-date").textContent = DATA.event.dateLabel;
+$("#main-title").textContent = DATA.event.title;
+$("#m-venue").textContent = DATA.event.venue;
+$("#m-sub").textContent = DATA.event.subtitle;
+(function lineup() {
+  const col = (g, label) => `<div><span class="g fx" style="--j:3">${label}</span><ol class="fx" style="--j:3">` + P.filter(p => p.group === g)
+    .map(p => `<li><span class="sym" aria-hidden="true">${p.symbol}</span><span class="sr">${p.symbol} ${esc(p.nameKo)}</span></li>`).join("") + '</ol></div>';
+  $("#m-lineup").innerHTML = col("oil", "올리브오일") + col("balsamic", "발사믹");
+})();
+
+$("#entry").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#f-name"), tel = $("#f-tel"), req = $("#c-req");
+  const miss = [], need = [];
+  const badName = !name.value.trim(), badTel = !/^[0-9-\s]{9,}$/.test(tel.value.trim());
+  name.closest(".field").classList.toggle("bad", badName);
+  tel.closest(".field").classList.toggle("bad", badTel);
+  name.setAttribute("aria-invalid", badName);
+  tel.setAttribute("aria-invalid", badTel);
+  if (badName) miss.push("이름");
+  if (badTel) miss.push("전화번호");
+  if (miss.length) need.push(miss.join("과 ") + (badTel ? "를" : "을") + " 적어 주세요");
+  if (!req.checked) need.push("필수 동의에 체크해 주세요");
+  const msg = $("#form-msg");
+  if (need.length) {
+    msg.textContent = need.join(". ") + ".";
+    (!name.value.trim() ? name : !/^[0-9-\s]{9,}$/.test(tel.value.trim()) ? tel : req).focus();
+    return;
+  }
+  msg.textContent = "";
+  location.hash = "#order";
+});
+
+/* ---------- 시음 순서 ---------- */
+function done() { return Object.values(rec).filter(r => r.pref).length; }
+
+function renderTally() {
+  const n = done();
+  $("#tally").innerHTML = `<span class="count" aria-label="6종 중 ${n}종 기록">${n}<small>/6</small></span>` +
+    P.map((p, i) => `<a href="#p-${i}" data-jump="${i}" class="${rec[i] && rec[i].pref ? "done" : ""}${i === 3 ? " gap" : ""}" aria-label="${p.symbol} ${esc(p.nameKo)}${rec[i] && rec[i].pref ? ", 기록함" : ""}">${p.symbol}</a>`).join("");
+  const oilDone = [0, 1, 2].every(i => rec[i] && rec[i].pref);
+  [["oil", [0, 1, 2]], ["balsamic", [3, 4, 5]]].forEach(([k, idx]) => {
+    const c = idx.filter(i => rec[i] && rec[i].pref).length;
+    const el = document.querySelector(`[data-gcount="${k}"]`);
+    if (el) el.textContent = c + "/3";
+    const head = document.querySelector(`[data-group="${k}"]`);
+    if (head) head.classList.toggle("full", c === 3);
+  });
+  const t = $("#tab-result");
+  t.setAttribute("aria-disabled", oilDone ? "false" : "true");
+  $("#lock-note").style.display = oilDone ? "none" : "";
+}
+
+function summaryHTML(i) {
+  const r = rec[i];
+  if (!r || !r.pref) return "";
+  const rows = [];
+  rows.push(`<div class="kv"><dt>향미</dt><dd>${r.tags.length ? esc(r.tags.join(", ")) : "고르지 않음"}</dd></div>`);
+  if (r.memo) rows.push(`<div class="kv"><dt>메모</dt><dd class="memo-q">${esc(r.memo)}</dd></div>`);
+  return `<dl class="summary" style="margin:12px 0 0">${rows.join("")}<button class="edit-link" type="button" data-edit="${i}">고치기</button></dl>`;
+}
+
+function editorHTML(i) {
+  const p = P[i], r = rec[i] || { tags: [], memo: "" };
+  const tags = DATA.flavorTags[p.group];
+  const full = r.tags.length >= 3;
+  return `<div class="editor">
+    <div class="lab"><span id="tg-${i}">향미, 3개까지</span><span class="mono" data-tcount="${i}">${r.tags.length}/3</span></div>
+    <fieldset class="tags" aria-labelledby="tg-${i}">
+      ${tags.map(t => {
+        const on = r.tags.includes(t);
+        return `<label><input type="checkbox" value="${esc(t)}" data-tag="${i}" ${on ? "checked" : ""} ${full && !on ? "disabled" : ""}><span>${esc(t)}</span></label>`;
+      }).join("")}
+    </fieldset>
+    <div class="memo">
+      <label class="lab" for="memo-${i}" style="margin:0"><span>한 줄 메모</span></label>
+      <input id="memo-${i}" data-memo="${i}" maxlength="60" value="${esc(r.memo)}" placeholder="예: 끝맛이 고소하다" aria-describedby="mh-${i}">
+      <div class="hint" id="mh-${i}"><span>${DATA.copy.memoHint}</span><span class="mono" data-mcount="${i}">${r.memo.length}/60</span></div>
+    </div>
+    <button class="done-btn" type="button" data-close="${i}">기록 접기</button>
+  </div>`;
+}
+
+function rowHTML(i) {
+  const p = P[i], r = rec[i];
+  const cls = ["row", "ruled", i === 2 || i === 5 ? "ink" : ""];
+  if (r && r.pref) cls.push("has");
+  if (openRow === i) cls.push("open");
+  return `<article class="${cls.join(" ")}" id="p-${i}" aria-labelledby="n-${i}">
+    <div class="sym" aria-hidden="true">${p.symbol}</div>
+    <div class="body">
+      <div class="head"><h3 id="n-${i}"><span class="sr">${p.symbol} </span>${esc(p.nameKo)}</h3><a class="see" href="#detail-${i + 1}">제품 보기</a></div>
+      <p class="line">${esc(p.tagline)}</p>
+      <fieldset class="pref"><legend class="sr">${esc(p.nameKo)} 선호</legend>
+        ${DATA.preference.map(v => `<label><input type="radio" name="pref-${i}" value="${v}" data-pref="${i}" ${r && r.pref === v ? "checked" : ""}><span>${v}</span></label>`).join("")}
+      </fieldset>
+      <div class="rec" data-rec="${i}">${summaryHTML(i)}${editorHTML(i)}</div>
+    </div>
+  </article>`;
+}
+
+function renderGroups() {
+  const g = (key, label, note, idx) => `<div class="group-head ruled ink" data-group="${key}"><h2 class="caps">${label}</h2><span class="note"><span class="sr">${note} 중 </span><span class="mono" data-gcount="${key}"></span> 기록</span></div>` + idx.map(rowHTML).join("");
+  $("#groups").innerHTML = g("oil", "Olive Oil", "올리브오일 3종", [0, 1, 2]) + g("balsamic", "Balsamic", "발사믹 3종", [3, 4, 5]);
+}
+
+function refreshRow(i, keepFocus) {
+  const row = $("#p-" + i);
+  row.classList.toggle("has", !!(rec[i] && rec[i].pref));
+  row.classList.toggle("open", openRow === i);
+  const box = row.querySelector("[data-rec]");
+  box.innerHTML = summaryHTML(i) + editorHTML(i);
+}
+
+let saveTimer;
+function markSaving() {
+  const s = $("#save"), t = $("#save-text");
+  if (!navigator.onLine) { s.dataset.s = "offline"; t.textContent = "오프라인, 연결되면 보냄"; return; }
+  s.dataset.s = "saving"; t.textContent = "저장 중";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const d = new Date();
+    s.dataset.s = "saved";
+    t.textContent = "저장됨 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }, 700);
+}
+addEventListener("offline", () => markSaving());
+addEventListener("online", () => markSaving());
+
+function press(el) {
+  el.classList.remove("pressed");
+  void el.offsetWidth;
+  el.classList.add("pressed");
+}
+
+$("#groups").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.pref !== undefined) {
+    const i = +t.dataset.pref;
+    rec[i] = rec[i] || { tags: [], memo: "" };
+    rec[i].pref = t.value;
+    press(t.nextElementSibling);
+    const prev = openRow;
+    openRow = i;
+    if (prev !== null && prev !== i && $("#p-" + prev)) refreshRow(prev);
+    refreshRow(i);
+    renderTally();
+    markSaving();
+  } else if (t.dataset.tag !== undefined) {
+    const i = +t.dataset.tag, r = rec[i];
+    if (t.checked) { if (r.tags.length < 3) r.tags.push(t.value); press(t.nextElementSibling); }
+    else r.tags = r.tags.filter(x => x !== t.value);
+    const full = r.tags.length >= 3;
+    $("#p-" + i).querySelectorAll("[data-tag]").forEach(c => { c.disabled = full && !c.checked; });
+    $(`[data-tcount="${i}"]`).textContent = r.tags.length + "/3";
+    markSaving();
+  } else if (t.dataset.memo !== undefined) {
+    markSaving();
+  }
+});
+// 메모 입력 때 키보드와 하단 탭에 가리지 않게 줄을 가운데로
+$("#groups").addEventListener("focusin", e => {
+  if (e.target.dataset.memo !== undefined) setTimeout(() => e.target.scrollIntoView({ block: "center" }), 250);
+});
+$("#groups").addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.memo !== undefined) {
+    const i = +t.dataset.memo;
+    rec[i].memo = t.value;
+    $(`[data-mcount="${i}"]`).textContent = t.value.length + "/60";
+  }
+});
+$("#groups").addEventListener("click", e => {
+  const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]");
+  if (ed) {
+    const i = +ed.dataset.edit, prev = openRow;
+    openRow = i;
+    if (prev !== null && prev !== i && $("#p-" + prev)) refreshRow(prev);
+    refreshRow(i);
+    const first = $("#p-" + i + " [data-tag]");
+    first && first.focus();
+  } else if (cl) {
+    const i = +cl.dataset.close;
+    openRow = null;
+    refreshRow(i);
+    markSaving();
+    const btn = $("#p-" + i + " [data-edit]");
+    btn ? btn.focus() : $("#p-" + i + " .see").focus();
+  }
+});
+$("#tally").addEventListener("click", e => {
+  const a = e.target.closest("[data-jump]");
+  if (!a) return;
+  e.preventDefault();
+  $("#p-" + a.dataset.jump).scrollIntoView({ behavior: document.documentElement.classList.contains("static") ? "auto" : "smooth", block: "start" });
+});
+
+let toastTimer;
+function toast(msg) {
+  $("#toast-text").textContent = msg;
+  $("#toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("#toast").classList.remove("on"), 2200);
+}
+$("#tab-result").addEventListener("click", function () {
+  if (this.getAttribute("aria-disabled") === "true") toast("오일 ① ② ③을 모두 기록하면 테이블 결과가 열립니다.");
+  else toast("결과 화면은 이 시안에 없습니다.");
+});
+$("#tab-mine").addEventListener("click", () => toast("내 기록 화면은 이 시안에 없습니다."));
+
+/* ---------- 상세 ---------- */
+const ICON_CLOSE = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4l10 10M14 4 4 14"/></svg>';
+const ICON_OUT = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 4h8v8M14 4 4.5 13.5"/></svg>';
+
+// 수치만 모노로: 한글이 섞인 값에서 숫자와 단위만 타자 글씨로 찍는다
+const fig = s => esc(s).replace(/(^|[^A-Za-z\d])(\d[\d.,]*(?:\s?(?:%|mg\/kg|°C))?)/g, '$1<span class="fig">$2</span>');
+
+function renderDetail(n) {
+  const i = n - 1, p = P[i], r = rec[i];
+  lastDetail = i;
+  const group = p.group === "oil" ? "Olive Oil" : "Balsamic";
+  const inGroup = p.group === "oil" ? i + 1 : i - 2;
+  const mine = r && r.pref
+    ? `<dl class="mine-card">
+        <div class="kv"><dt>선호</dt><dd class="pv">${esc(r.pref)}</dd></div>
+        <div class="kv"><dt>향미</dt><dd>${r.tags.length ? esc(r.tags.join(", ")) : "고르지 않음"}</dd></div>
+        <div class="kv"><dt>메모</dt><dd>${r.memo ? esc(r.memo) : "없음"}</dd></div>
+      </dl>`
+    : `<div class="mine-empty"><span>아직 기록 전</span><a href="#order" data-goto="${i}">기록하러 가기</a></div>`;
+  const prev = P[i - 1], next = P[i + 1];
+  const nav = (q, k, dir) => q
+    ? `<a class="${dir}" href="#detail-${k + 1}">${dir === "prev" ? `<span class="sym" aria-hidden="true">${q.symbol}</span><span><small>이전</small>${esc(q.nameKo)}</span>` : `<span><small>다음</small>${esc(q.nameKo)}</span><span class="sym" aria-hidden="true">${q.symbol}</span>`}</a>`
+    : `<span class="off ${dir}"><span></span><span><small>${dir === "prev" ? "이전" : "다음"}</small>${dir === "prev" ? "첫 제품" : "마지막 제품"}</span></span>`;
+
+  $("#detail").innerHTML = `
+    <div class="d-top ruled ink">
+      <span class="pos"><span class="caps" style="font-family:var(--sans)">${group}</span>&nbsp; ${inGroup}/3</span>
+      <a class="close" href="#order">닫기 ${ICON_CLOSE}</a>
+    </div>
+    <div class="label-block ruled" style="padding-top:20px; padding-bottom:20px">
+      <div class="bottle${p.lowres ? " lowres" : ""}"><img src="${p.image}" alt="${esc(p.nameKo)} 병" loading="eager"></div>
+      <div class="label-copy">
+        <span class="sym" aria-hidden="true">${p.symbol}</span>
+        <h1 id="d-name"><span class="sr">${p.symbol} </span>${esc(p.nameKo)}</h1>
+        <p class="en" lang="en">${esc(p.nameEn)}</p>
+        <p class="line">${esc(p.tagline)}</p>
+        <dl class="origin ruled top ink"><dt>산지</dt><dd>${esc(p.origin)}</dd></dl>
+      </div>
+    </div>
+    <dl class="spec d-sec">
+      <div class="spec-row ruled"><dt>생산자</dt><dd>${esc(p.producer)}</dd></div>
+    </dl>
+    <p class="story d-sec">${esc(p.story)}</p>
+    <section class="backlabel" aria-labelledby="m-h">
+      <h2 id="m-h" class="ruled heavy">핵심 지표</h2>
+      <dl style="margin:0">
+        ${p.metrics.map(m => `<div class="metric ruled"><dt>${esc(m.label)}</dt><dd><span class="v">${fig(m.value)}</span>${m.note ? `<span class="n">${esc(m.note)}</span>` : ""}</dd></div>`).join("")}
+      </dl>
+    </section>
+    <section class="d-sec" aria-labelledby="pair-h" style="margin-top:20px">
+      <h2 id="pair-h" class="d-h2">어울리는 음식</h2>
+      <p class="pairing ruled${p.pairing ? "" : " tbd"}">${p.pairing ? esc(p.pairing) : "오늘 코스와의 페어링은 행사 당일 안내합니다."}</p>
+    </section>
+    <section class="mine" aria-labelledby="mine-h">
+      <h2 id="mine-h" class="d-h2" style="padding-top:0">내 기록</h2>
+      ${mine}
+    </section>
+    <a class="shop" href="${p.shopUrl}" target="_blank" rel="noopener">자사몰에서 보기 <span class="sr">(새 탭)</span>${ICON_OUT}</a>
+    <div class="d-nav"><div class="d-nav-in">${nav(prev, i - 1, "prev")}${nav(next, i + 1, "next")}</div></div>
+  `;
+}
+
+$("#detail").addEventListener("click", e => {
+  const g = e.target.closest("[data-goto]");
+  if (g) { lastDetail = +g.dataset.goto; }
+});
+
+/* ---------- 라우터 ---------- */
+function route() {
+  const h = location.hash || "#main";
+  const m = h.match(/^#detail-([1-6])$/);
+  let id = m ? "detail" : h === "#order" ? "order" : h.startsWith("#p-") ? "order" : "main";
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  if (id === "detail") { renderDetail(+m[1]); window.scrollTo(0, 0); }
+  else if (id === "order") {
+    if (lastDetail !== null) {
+      const el = $("#p-" + lastDetail);
+      lastDetail = null;
+      requestAnimationFrame(() => el && el.scrollIntoView({ block: "start" }));
+    } else window.scrollTo(0, 0);
+  } else window.scrollTo(0, 0);
+  document.title = id === "main" ? "VANAPLACE 시음회" : id === "order" ? "시음 기록지" : P[+m[1] - 1].nameKo;
+}
+
+renderGroups();
+renderTally();
+route();
+addEventListener("hashchange", route);
+setTimeout(() => document.documentElement.classList.remove("entering"), 1300);
+</script>
+</body>
+</html>
