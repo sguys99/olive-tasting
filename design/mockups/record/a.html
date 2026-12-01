@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/record/ → ../../../public/fonts/, 배포(dist/mockups/record/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(메모 입력)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>기록 카드 A, 카드 안 펼침</title>
+<meta name="description" content="선택 2 기록 카드 시안 A. 선호를 고르면 무대 아래에서 향미와 메모 칸이 열린다.">
+<style>
+/* =========================================================
+   기록 카드 A: 카드 안 펼침 (DESIGN.md 5.4~5.9, 7.3 그대로)
+   선호 칸 아래로 향미와 메모가 grid-rows로 열리고, 열린 영역이 탭에 가리면 그만큼만 올린다
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --flare: brightness(1.22);
+  --bottle-off: brightness(.32) saturate(.7); --bottle-off-o: .55;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px;
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms;
+  --t-light: 460ms; --t-lamp: 620ms;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --flare: brightness(1.08) saturate(1.12);
+  --bottle-off: saturate(.45) contrast(.85); --bottle-off-o: .42;
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 100px; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text); caret-color: var(--ink);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+
+/* ---------- 상단 바 (DESIGN.md 4.3, 5.2) ---------- */
+.top { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 0 var(--g); border-bottom: 1px solid var(--line); }
+.top .row1 { display: flex; justify-content: space-between; align-items: center; height: 44px; padding-top: 4px; }
+.label-en {
+  font-family: var(--f-en); font-size: 12px; font-weight: 500; letter-spacing: .18em; line-height: 1.4;
+  text-transform: uppercase; color: var(--muted); font-variation-settings: "wdth" 90;
+}
+.top-r { display: inline-flex; align-items: center; gap: 16px; }
+.save { font-size: 13px; line-height: 1.5; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.save i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.save[data-state="saving"] { color: var(--text); }
+.save[data-state="saving"] i { background: var(--text); animation: breathe 900ms ease-in-out infinite alternate; }
+.save[data-state="offline"] { color: var(--brown); }
+.save[data-state="offline"] i { background: transparent; border: 1px solid var(--brown); }
+@keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
+.top .row2 { display: flex; justify-content: space-between; align-items: center; height: 52px; }
+.rail { display: flex; align-items: center; margin-left: -12px; }
+.rail button {
+  position: relative; width: 44px; height: 48px; font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1;
+  color: var(--dim); transition: color var(--t-fast) ease;
+}
+.rail button.c { font-size: 25px; }
+.rail button::after {
+  content: ""; position: absolute; left: 50%; bottom: 8px; width: 12px; height: 1px; margin-left: -6px;
+  background: currentColor; opacity: 0; transition: opacity var(--t-fast) ease;
+}
+.rail button.is-done { color: var(--muted); }
+.rail button.is-done::after { opacity: 1; }
+.rail button[aria-current="true"] { color: var(--ink); }
+.rail .sep { width: 1px; height: 18px; background: var(--line-2); margin: 0 8px; }
+.prog { margin: 0; font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; color: var(--muted); white-space: nowrap; }
+.prog b { font-weight: 400; font-size: 22px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+
+/* 모드 버튼: 두 면을 한 칸에 겹쳐 폭 고정 (5.3) */
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* ---------- 무대와 슬라이드 (5.5) ---------- */
+.track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  align-items: flex-start; padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom));
+}
+.track::-webkit-scrollbar { display: none; }
+.slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 var(--g); }
+.stage { position: relative; height: 288px; display: grid; place-items: end center; padding-bottom: 24px; background: var(--stage); }
+.stage::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 300px; height: 52px; margin-left: -150px;
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%);
+  opacity: calc(var(--lux, .5) * var(--on, 0)); transition: opacity var(--t-lamp) var(--ease-light);
+}
+.stage::after {
+  content: ""; position: absolute; left: 50%; bottom: 20px; width: 120px; height: 12px; margin-left: -60px;
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1;
+}
+.slide.is-lit { --on: 1; }
+.stage .mark {
+  position: absolute; left: 0; top: 16px; z-index: 1; font-family: var(--f-mark); font-weight: 200; font-size: 92px;
+  line-height: 1; letter-spacing: -.04em; color: var(--ink); font-feature-settings: "tnum";
+}
+.stage .bottle {
+  position: relative; z-index: 2; height: 236px; width: auto;
+  margin-bottom: calc(var(--sink, 0) * -236px); clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0);
+  filter: var(--bottle-off); opacity: var(--bottle-off-o);
+  transition: filter var(--t-light) var(--ease-light), opacity var(--t-light) var(--ease-light);
+}
+.slide.is-lit .bottle { filter: none; opacity: 1; }
+.bottle.flare { animation: flare var(--t-lamp) var(--ease-light); }
+@keyframes flare { 0% { filter: none; } 35% { filter: var(--flare); } 100% { filter: none; } }
+:root[data-theme="light"] .stage { margin: 0 calc(var(--g) * -1) 16px; }
+:root[data-theme="light"] .stage .mark { left: var(--g); }
+.copy { opacity: .35; transition: opacity var(--t-light) var(--ease-light); }
+.slide.is-lit .copy { opacity: 1; }
+
+.p-name { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 8px; }
+.p-name h2 { margin: 0; font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
+.p-tag { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.see {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat;
+}
+.see:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+
+/* ---------- 선호 3단계 (5.6) ---------- */
+.prefs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.prefs button {
+  min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15px; line-height: 1.5; color: var(--muted); transition: color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+.prefs button + button { border-left: 1px solid var(--line); }
+.prefs button:active { background: var(--wash-1); }
+.pt { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); opacity: 0; transform: scale(.3);
+  transition: opacity var(--t-open) var(--ease-light), transform var(--t-light) var(--ease-out); }
+.prefs button[aria-pressed="true"] { color: var(--ink); background: var(--bg-2); }
+.prefs button[aria-pressed="true"] .pt { opacity: 1; transform: scale(1); }
+.hint { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); transition: opacity var(--t-fast) ease; }
+.is-open-card .hint { display: none; }
+
+/* ---------- 펼침: 향미 (5.7), 메모 (5.8) ---------- */
+.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-open) var(--ease-light); }
+.more > div { overflow: hidden; min-height: 0; }
+.more.is-open { grid-template-rows: 1fr; }
+.more:not(.is-open) > div { visibility: hidden; transition: visibility 0s var(--t-open); }
+.more-in { padding-top: 20px; }
+.more-h { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.more-h b { font-weight: 400; color: var(--text); font-family: var(--f-en); font-variation-settings: "wdth" 85; }
+.tags { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tags button {
+  min-height: 44px; font-size: 15px; line-height: 1.5; color: var(--text); border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-press) ease;
+}
+.tags button:active { transform: scale(.98); }
+.tags button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--bg-2); }
+.tags.is-full button[aria-pressed="false"] { color: var(--dim); }
+.memo { margin-top: 20px; }
+.memo label { display: flex; justify-content: space-between; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.memo .len { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; }
+.memo input {
+  display: block; width: 100%; height: 52px; padding: 0; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+  background: transparent; font-size: 16px; color: var(--ink); transition: border-color var(--t-fast) ease;
+}
+.memo input::placeholder { color: var(--dim); }
+.memo input:focus { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.memo p { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+.next-row { margin: 24px 0 0; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.next-row .pos { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; }
+.next-row button { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text); }
+.next-row .m { font-family: var(--f-mark); font-weight: 400; font-size: 18px; line-height: 1; color: var(--ink); }
+.next-row .m.c { font-size: 22px; }
+.next-row button .arr { transition: transform var(--t-fast) var(--ease-out); }
+.next-row button:hover .arr { transform: translateX(3px); }
+
+/* ---------- 하단 탭, 토스트 (5.10, 5.11) ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.tabs button small { font-size: 13px; color: var(--dim); }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; margin-left: -14px; height: 1px; background: var(--ink); }
+.tabs button.is-locked { color: var(--dim); }
+.toast {
+  bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#track">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="top">
+    <div class="row1">
+      <span class="label-en" id="grp" aria-live="polite">Olive oil</span>
+      <span class="top-r">
+        <span class="save" id="save" data-state="saved" role="status"><i aria-hidden="true"></i><span>저장됨</span></span>
+        <button type="button" class="theme-btn" data-theme-toggle>
+          <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+          <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+        </button>
+      </span>
+    </div>
+    <div class="row2">
+      <nav class="rail" id="rail" aria-label="제품 순서"></nav>
+      <p class="prog"><span class="sr-only" id="prog-sr"></span><span aria-hidden="true"><b id="prog-n">1</b>/6</span></p>
+    </div>
+  </header>
+
+  <main class="track" id="track" tabindex="-1" aria-label="시음 순서"></main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <button type="button" aria-current="page">시음</button>
+    <button type="button" class="is-locked" id="tab-result" aria-disabled="true">결과<small id="tab-result-sub">오일 3종 뒤</small></button>
+    <button type="button" id="tab-mine">내 기록</button>
+  </nav>
+  <div class="toast fixed-w" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* 제품, 문구: src/content/products/*.json, tasting.json, copy.json 그대로 (시안이라 인라인) */
+const PRODUCTS = [
+  { symbol: "①", group: "oil", nameKo: "트로피코 4Drops", tagline: "풀 내음 뒤로 번지는 은은한 과일 향", img: "bottle-trofico.webp", w: 482, h: 1200 },
+  { symbol: "②", group: "oil", nameKo: "바실라키스 MG200", tagline: "부드럽고 둥근, 매일 곁에 두는 맛", img: "bottle-vassilakis-mg200.webp", w: 232, h: 545 },
+  { symbol: "③", group: "oil", nameKo: "바실라키스 EG200", tagline: "초록 올리브의 싱그러운 쌉싸름", img: "bottle-vassilakis-eg200.webp", w: 228, h: 549 },
+  { symbol: "A", group: "balsamic", nameKo: "발레리 다크", tagline: "벨벳 같은 단맛, 길고 깨끗한 여운", img: "bottle-valeri-dark.webp", w: 378, h: 1185, sink: .093 },
+  { symbol: "B", group: "balsamic", nameKo: "카스텔리 이오티 화이트", tagline: "살구와 배를 닮은 밝은 산미", img: "bottle-castelli-white.webp", w: 396, h: 1200 },
+  { symbol: "C", group: "balsamic", nameKo: "카스텔리 이오티 다크", tagline: "블랙체리와 무화과, 은은한 나무 향", img: "bottle-castelli-dark.webp", w: 399, h: 1200 }
+];
+const FLAVOR = { oil: ["풀향", "과일향", "고소함", "쓴맛", "매운맛", "부드러움"], balsamic: ["단맛", "산미", "과일향", "숙성향", "진한 점도", "산뜻함"] };
+const PREFS = ["매우 좋음", "좋음", "보통"];
+const LUX = { "매우 좋음": 1, "좋음": .8, "보통": .62 };
+const GROUP_EN = { oil: "Olive oil", balsamic: "Balsamic" };
+
+/* 미리 채운 상태: ① 기록됨, ② 차례 (진행률 1/6) */
+const rec = PRODUCTS.map(() => ({ pref: null, tags: [], memo: "" }));
+Object.assign(rec[0], { pref: "매우 좋음", tags: ["풀향", "매운맛"], memo: "풀 내음이 먼저, 목 끝에 후추 같은 매운맛" });
+
+const q = new URLSearchParams(location.search);
+const root = document.documentElement;
+const calm = () => root.classList.contains("is-static") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, el = document) => el.querySelector(s);
+const circ = s => /[①-⑨]/.test(s) ? "c" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const doneCount = () => rec.filter(r => r.pref).length;
+const oilDone = () => rec.slice(0, 3).every(r => r.pref);
+
+const track = $("#track"), rail = $("#rail");
+rail.innerHTML = PRODUCTS.map((p, i) => (i === 3 ? '<span class="sep" aria-hidden="true"></span>' : "") +
+  `<button type="button" class="${circ(p.symbol)}" data-go="${i}" aria-label="${p.symbol} ${esc(p.nameKo)}">${p.symbol}</button>`).join("");
+
+track.innerHTML = PRODUCTS.map((p, i) => {
+  const r = rec[i], next = PRODUCTS[i + 1];
+  return `
+  <section class="slide ${r.pref ? "is-open-card" : ""}" data-i="${i}" aria-labelledby="pn-${i}" style="--lux:${r.pref ? LUX[r.pref] : .5}">
+    <div class="stage">
+      <span class="mark" aria-hidden="true">${p.symbol}</span>
+      <img class="bottle" src="../assets/${p.img}" width="${p.w}" height="${p.h}" style="--sink:${p.sink || 0}" alt="${esc(p.nameKo)} 병" ${i > 2 ? 'loading="lazy"' : ""}>
+    </div>
+    <div class="copy">
+      <div class="p-name">
+        <div>
+          <h2 id="pn-${i}"><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</h2>
+          <p class="p-tag">${esc(p.tagline)}</p>
+        </div>
+        <a class="see" href="#" data-see aria-label="제품 보기, ${p.symbol} ${esc(p.nameKo)}">제품 보기</a>
+      </div>
+      <div class="prefs" role="group" aria-label="${p.symbol} 선호">
+        ${PREFS.map(v => `<button type="button" data-pref="${v}" aria-pressed="${r.pref === v}"><span class="pt" aria-hidden="true"></span>${v}</button>`).join("")}
+      </div>
+      <p class="hint" aria-hidden="${!!r.pref}">선호를 고르면 향미와 메모 칸이 열려요</p>
+      <div class="more ${r.pref ? "is-open" : ""}"><div><div class="more-in">
+        <p class="more-h" id="th-${i}"><span>어떤 향미였나요</span><b><span class="cnt">${r.tags.length}</span>/3</b></p>
+        <div class="tags ${r.tags.length >= 3 ? "is-full" : ""}" role="group" aria-labelledby="th-${i}">
+          ${FLAVOR[p.group].map(t => `<button type="button" data-tag="${t}" aria-pressed="${r.tags.includes(t)}">${t}</button>`).join("")}
+        </div>
+        <div class="memo">
+          <label for="memo-${i}"><span>한 줄 메모</span><span class="len">${r.memo.length}/60</span></label>
+          <input id="memo-${i}" type="text" maxlength="60" enterkeyhint="done" value="${esc(r.memo)}" placeholder="첫맛, 끝맛, 떠오른 음식" aria-describedby="mh-${i}">
+          <p id="mh-${i}">익명으로 결과에 공유됩니다</p>
+        </div>
+      </div></div></div>
+      <div class="next-row">
+        <span class="pos">${i + 1}/6</span>
+        ${next ? `<button type="button" data-go="${i + 1}" aria-label="다음 제품 ${next.symbol} ${esc(next.nameKo)}">다음 <span class="m ${circ(next.symbol)}">${next.symbol}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></button>` : `<span>마지막 병</span>`}
+      </div>
+    </div>
+  </section>`;
+}).join("");
+
+/* ---------- 저장 상태 (5.9) ---------- */
+const save = $("#save");
+let saveTimer;
+function setSave(state) {
+  save.dataset.state = state;
+  save.lastElementChild.textContent = { saved: "저장됨", saving: "저장 중", offline: "오프라인, 연결되면 저장" }[state];
+}
+function touched(delay = 700) {
+  if (q.has("offline") || !navigator.onLine) return setSave("offline");
+  setSave("saving"); clearTimeout(saveTimer); saveTimer = setTimeout(() => setSave("saved"), delay);
+}
+addEventListener("offline", () => setSave("offline"));
+addEventListener("online", () => setSave("saved"));
+if (q.has("offline")) setSave("offline");
+
+function refreshProgress() {
+  const n = doneCount();
+  $("#prog-n").textContent = n; $("#prog-sr").textContent = `6병 중 ${n}병 기록`;
+  rail.querySelectorAll("button").forEach((b, i) => b.classList.toggle("is-done", !!rec[i].pref));
+  const t = $("#tab-result"), open = oilDone();
+  t.classList.toggle("is-locked", !open); t.setAttribute("aria-disabled", String(!open));
+  $("#tab-result-sub").textContent = open ? "열림" : "오일 3종 뒤";
+}
+
+/* ---------- 입력 ---------- */
+track.addEventListener("click", e => {
+  const slide = e.target.closest(".slide"); if (!slide) return;
+  const i = +slide.dataset.i, r = rec[i];
+  if (e.target.closest("[data-see]")) { e.preventDefault(); toast("제품 상세는 이 시안에 없어요"); return; }
+  const pb = e.target.closest("[data-pref]");
+  if (pb) {
+    const first = !r.pref;
+    r.pref = pb.dataset.pref;
+    slide.querySelectorAll("[data-pref]").forEach(b => b.setAttribute("aria-pressed", String(b === pb)));
+    slide.style.setProperty("--lux", LUX[r.pref]);
+    slide.classList.add("is-open-card"); $(".hint", slide).setAttribute("aria-hidden", "true");
+    $(".more", slide).classList.add("is-open");
+    const bt = $(".bottle", slide); bt.classList.remove("flare"); void bt.offsetWidth; bt.classList.add("flare");
+    refreshProgress(); touched();
+    if (first) setTimeout(() => reveal(slide), calm() ? 0 : 340);
+    return;
+  }
+  const tb = e.target.closest("[data-tag]");
+  if (tb) {
+    const t = tb.dataset.tag, on = r.tags.includes(t);
+    if (!on && r.tags.length >= 3) { toast("향미는 3개까지 고를 수 있어요"); return; }
+    r.tags = on ? r.tags.filter(x => x !== t) : [...r.tags, t];
+    tb.setAttribute("aria-pressed", String(!on));
+    $(".cnt", slide).textContent = r.tags.length;
+    $(".tags", slide).classList.toggle("is-full", r.tags.length >= 3);
+    touched();
+  }
+});
+/* 열린 향미와 메모 칸이 하단 탭에 가리면 그만큼만 올린다 (병은 대부분 위에 남는다) */
+function reveal(slide) {
+  const b = $(".memo input", slide).getBoundingClientRect().bottom;
+  const limit = innerHeight - 64 - 16;
+  if (b > limit) scrollBy({ top: b - limit, behavior: calm() ? "auto" : "smooth" });
+}
+let memoTimer;
+track.addEventListener("input", e => {
+  if (!e.target.matches("input")) return;
+  const slide = e.target.closest(".slide"), i = +slide.dataset.i;
+  rec[i].memo = e.target.value; $(".len", slide).textContent = `${e.target.value.length}/60`;
+  clearTimeout(memoTimer); setSave("saving"); memoTimer = setTimeout(() => touched(500), 1000);
+});
+track.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+
+/* ---------- 병 이동 ---------- */
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) goSlide(+g.dataset.go, true);
+});
+let current = -1;
+function goSlide(i, smooth) {
+  const s = track.children[i]; if (!s) return;
+  track.scrollTo({ left: s.offsetLeft, behavior: smooth && !calm() ? "smooth" : "auto" });
+  light(i);
+}
+function light(i) {
+  if (i === current) return;
+  if (current !== -1 && scrollY > 60) scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+  current = i;
+  [...track.children].forEach((s, k) => s.classList.toggle("is-lit", k === i));
+  rail.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  $("#grp").textContent = GROUP_EN[PRODUCTS[i].group];
+}
+const io = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting && en.intersectionRatio > .6) light(+en.target.dataset.i);
+}), { root: track, threshold: [.6] });
+[...track.children].forEach(s => io.observe(s));
+
+/* ---------- 토스트, 탭 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+$("#tab-result").addEventListener("click", () => toast(oilDone() ? "결과 화면은 선택 3 시안에서 다뤄요" : "오일 3종을 모두 기록하면 결과가 열립니다"));
+$("#tab-mine").addEventListener("click", () => toast("내 기록 화면은 이 시안에 없어요"));
+
+/* ---------- 모드 (5.3) ---------- */
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+
+refreshProgress();
+goSlide(Math.min(5, Math.max(0, +(q.get("s") || 2) - 1)), false);
+</script>
+</body>
+</html>
