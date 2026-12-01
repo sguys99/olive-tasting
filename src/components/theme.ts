@@ -47,7 +47,7 @@ export function setTheme(next: Theme): void {
   listeners.forEach((listener) => listener())
 }
 
-/** 현재 모드. 밝게 버튼이나 다른 탭에서 바뀌면 다시 그린다 */
+/** 현재 모드. 모드 버튼이나 다른 탭에서 바뀌면 다시 그린다 */
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, readTheme, () => 'dark')
 }

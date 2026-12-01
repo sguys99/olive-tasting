@@ -74,7 +74,7 @@
   animation-delay: 590ms;
 }
 
-/* 로고, 밝게 버튼은 600ms, 날짜와 그 아래 글은 750ms에 페이드 */
+/* 로고, 모드 버튼은 600ms, 날짜와 그 아래 글은 750ms에 페이드 */
 .m-enter .enter-chrome {
   animation: fade-in 500ms ease 600ms both;
 }

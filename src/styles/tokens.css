@@ -54,7 +54,7 @@
   --tab-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
-  /* 상단 로고, 밝게 버튼 줄의 위 여백. 로고 윗변이 약 32px에 온다 (5.2) */
+  /* 상단 로고, 모드 버튼 줄의 위 여백. 로고 윗변이 약 32px에 온다 (5.2) */
   --chrome-top: calc(16px + var(--safe-t));
   /* 고정 바가 없는 화면의 맨 아래 여백 */
   --page-bottom: calc(32px + var(--safe-b));
@@ -82,7 +82,7 @@
   --t-enter: 1400ms;
 }
 
-/* 색: 라이트 (DESIGN.md 2.2). 밝게 버튼으로만 켠다 */
+/* 색: 라이트 (DESIGN.md 2.2). 모드 버튼으로만 켠다 */
 :root[data-theme="light"] {
   color-scheme: light;
 

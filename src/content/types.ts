@@ -164,10 +164,12 @@ export interface SiteCopy {
     scene: { dark: ImageAsset; light: ImageAsset }
   }
   theme: {
-    /** 밝게 버튼의 보이는 글자. 상태에 따라 바꾸지 않는다 */
-    toggle: string
-    /** 읽기 이름 보충 ("밝게" + " 보기") */
-    toggleSrSuffix: string
+    /** 모드 버튼의 보이는 글자: 다크일 때 (누르면 라이트) */
+    toLight: string
+    /** 모드 버튼의 보이는 글자: 라이트일 때 (누르면 다크) */
+    toDark: string
+    /** 읽기 이름 보충 ("밝게" + " 보기" = "밝게 보기") */
+    srSuffix: string
   }
   /** 브랜드 대기 화면 (4단계 메인 구현 전). {day}는 회차 날짜 */
   waiting: { note: string }

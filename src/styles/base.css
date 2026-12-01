@@ -81,7 +81,7 @@
   }
 }
 
-/* 선 아이콘 (해, X, 체크, 화살표): 글자색을 따르고 끝을 둥글게 (5.3) */
+/* 선 아이콘 (해, 달, X, 체크, 화살표): 글자색을 따르고 끝을 둥글게 (5.3) */
 .icon-line {
   fill: none;
   stroke: currentColor;
@@ -100,6 +100,20 @@
     border-color var(--t-theme) var(--ease-light),
     fill var(--t-theme) var(--ease-light),
     stroke var(--t-theme) var(--ease-light) !important;
+}
+
+/* 모드 버튼 면 교체 (5.3, 7.4): 나가는 면이 먼저 사라지고 들어오는 면이 이어서 나타난다(합 t-theme)
+   위 .theme-fade * 보다 구체적이라 opacity, visibility 전환이 덮어쓰이지 않는다. 움직임 줄이기에서는 theme-fade가 붙지 않아 즉시 교체 */
+.theme-fade .theme-face {
+  transition:
+    opacity calc(var(--t-theme) / 2) var(--ease-light),
+    visibility 0s linear calc(var(--t-theme) / 2) !important;
+}
+
+.theme-fade .theme-face[data-active] {
+  transition:
+    opacity calc(var(--t-theme) / 2) var(--ease-light) calc(var(--t-theme) / 2),
+    visibility 0s linear calc(var(--t-theme) / 2) !important;
 }
 
 /* 움직임 줄이기 (7.5): ?static도 같은 결과 */

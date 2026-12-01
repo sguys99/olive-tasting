@@ -27,8 +27,9 @@
     }
   },
   "theme": {
-    "toggle": "밝게",
-    "toggleSrSuffix": " 보기"
+    "toLight": "밝게",
+    "toDark": "어둡게",
+    "srSuffix": " 보기"
   },
   "waiting": {
     "note": "{day} 저녁, 이 주소에서 시음 노트가 열립니다."
