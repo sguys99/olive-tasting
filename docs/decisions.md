@@ -31,3 +31,5 @@
 | 2026-12-01 | humanize-korean을 원본 v2.4.8로 갱신하고 실행 에이전트 3종을 .claude/agents/humanize/에 설치 | 기존 v2.3.2는 에이전트가 없어 실행 실패 |
 | 2026-12-01 | design-taste-frontend 검수 브라우저는 Playwright Chromium을 CHROME_PATH(.claude/settings.local.json env)로 지정 | WSL에 시스템 Chrome 없음. 기기별 경로라 커밋하지 않음 |
 | 2026-12-01 | 방향 3안의 휴대폰 확인은 claude.ai 비공개 아티팩트로 제공 (Pages 배포 전) | 사용자 선택. 저장소와 Pages 설정 변경 없음, WSL dev 서버는 같은 Wi-Fi 접속이 막힘 |
+| 2026-12-01 | 선택 1: B 캔들라이트로 확정. 다크, 라이트 두 모드를 만든다 | 사용자 선택. 어두운 식당 조명과 프리미엄 인상에 가장 맞음 (추천안) |
+| 2026-12-01 | 모드 전환: 기본 다크(OS 설정 무관) + 화면의 수동 전환, 선택은 localStorage 저장. A, C안은 design/mockups/direction/에 보관 | 사용자 선택. 참석자 다수가 OS 라이트 모드라 OS를 따르면 식당에서 밝은 화면이 뜸 |
