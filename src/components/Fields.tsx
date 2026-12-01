@@ -129,7 +129,7 @@ export interface ConsentCheckProps {
   onCheckedChange: (checked: boolean) => void
   /** 보조 문구 (caption muted) */
   helper?: ReactNode
-  /** 오류 문구. 상자 테두리가 warn이 되고 보조 문구 아래에 한 줄 */
+  /** 오류 문구 (label warn). 상자 테두리가 warn이 되고 보조 문구 아래에 한 줄 */
   error?: string
   name?: string
   id?: string
@@ -139,6 +139,8 @@ export interface ConsentCheckProps {
 /**
  * 동의 행: 최소 56px, 위아래 16px, 아래 1px line. 22px 정사각 상자, 체크 시 ink 면 + bg 색 체크 (5.12)
  * 행 전체가 label이라 어디를 눌러도 바뀐다. 여러 행을 쌓으면 첫 행 위에 괘선을 두는 것은 부모가 맡는다
+ * 필수 동의는 aria-required만 둔다. 브라우저 기본 검증 말풍선 대신 5.12 흐름(오류 한 줄, 첫 오류로 포커스)을 쓰려면
+ * 폼에 noValidate를 붙이고 제출 때 직접 검사한다
  */
 export function ConsentCheck({
   label,
@@ -171,7 +173,7 @@ export function ConsentCheck({
           type="checkbox"
           checked={checked}
           onChange={(e) => onCheckedChange(e.target.checked)}
-          required={required}
+          aria-required={required || undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className="peer check-box block"
@@ -188,12 +190,12 @@ export function ConsentCheck({
       <span className="min-w-0 text-body-sm text-text">
         {label} {mark}
         {helper ? (
-          <span id={helperId} className="mt-px block text-caption text-muted">
+          <span id={helperId} className="block text-caption text-muted">
             {helper}
           </span>
         ) : null}
         {error ? (
-          <span id={errorId} className="mt-px block text-caption text-warn">
+          <span id={errorId} className="mt-1 block text-label text-warn">
             {error}
           </span>
         ) : null}

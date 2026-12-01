@@ -10,20 +10,21 @@ import { Arrow } from './Arrow.tsx'
  * - 글자는 왼쪽 정렬. 화살표는 이동과 새 탭에만
  */
 
-type PrimaryButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'> & {
+type PrimaryButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children' | 'disabled'> & {
   children: ReactNode
 }
 
 /**
  * 주요 버튼: bg-2 면 + 1px muted 선, 56px. 화면당 하나, ActionBar 안에 두어 하단에 고정한다
  * 기본 type="button". 폼 제출은 type="submit"과 form을 넘긴다
+ * 비활성 상태는 두지 않는다. 시작 버튼도 늘 누를 수 있고, 누르면 검사해 첫 오류로 포커스를 옮긴다 (5.12)
  */
 export function PrimaryButton({ children, type = 'button', ...rest }: PrimaryButtonProps) {
   return (
     <button
       type={type}
       {...rest}
-      className="group flex min-h-touch-lg w-full items-center justify-between gap-3 border border-muted bg-bg-2 px-5 text-left text-body font-medium tracking-button text-ink fx-press hover:border-text disabled:cursor-default disabled:border-line-2 disabled:text-dim"
+      className="group flex min-h-touch-lg w-full items-center justify-between gap-3 border border-muted bg-bg-2 px-5 text-left text-body font-medium tracking-button text-ink fx-press hover:border-text"
     >
       {children}
     </button>

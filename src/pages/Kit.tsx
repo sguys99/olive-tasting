@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { LineButton, PrimaryButton, RecordLink, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck, PhoneField, TextField } from '../components/Fields.tsx'
@@ -24,6 +25,8 @@ export function Kit() {
   const event = getEvent(EVENT_ID)
   const products = getProducts(EVENT_ID) ?? []
   const [current, setCurrent] = useState(products[1]?.id ?? '')
+  // #/kit?bar=action: 하단 탭 대신 시작 버튼 바를 붙여 토스트 위치를 확인한다
+  const withActionBar = useSearchParams()[0].get('bar') === 'action'
   const recorded = new Set(products.slice(0, 2).map((p) => p.id))
   const currentProduct = products.find((p) => p.id === current) ?? products[0]
   const group = currentProduct?.group ?? 'oil'
@@ -47,8 +50,16 @@ export function Kit() {
           progress={<ProgressCount done={recorded.size} total={products.length} />}
         />
       }
-      bottom={<BottomTab eventId={EVENT_ID} current="tasting" resultsLocked />}
-      bottomSpace="tab"
+      bottom={
+        withActionBar ? (
+          <ActionBar>
+            <PrimaryButton onClick={() => showToast('입력하지 않은 항목이 있어요')}>시음 노트 시작하기</PrimaryButton>
+          </ActionBar>
+        ) : (
+          <BottomTab eventId={EVENT_ID} current="tasting" resultsLocked />
+        )
+      }
+      bottomSpace={withActionBar ? 'bar' : 'tab'}
     >
       <h1 className="pt-8 text-title text-ink">공용 컴포넌트</h1>
       <p className="mt-2 max-w-lede text-body-sm text-muted">개발 서버 전용. 배포 번들에 들어가지 않습니다.</p>
@@ -93,7 +104,6 @@ export function Kit() {
       <Section title="버튼과 링크">
         <div className="grid gap-4">
           <PrimaryButton>시음 노트 시작하기</PrimaryButton>
-          <PrimaryButton disabled>시음 노트 시작하기</PrimaryButton>
           <LineButton href={shopUrl}>바나플레이스에서 구매하기</LineButton>
         </div>
         <div className="mt-4 flex items-center justify-between">
@@ -151,6 +161,11 @@ export function Kit() {
           <TextLink onClick={() => showToast('향미는 3개까지 고를 수 있어요')}>토스트 띄우기</TextLink>
         </div>
         <Note>아래 하단 탭의 결과(잠김)를 눌러도 뜹니다.</Note>
+        <div className="mt-2">
+          <TextLink to={withActionBar ? '/kit' : '/kit?bar=action'}>
+            {withActionBar ? '하단 탭으로 보기' : '시작 버튼 바로 보기'}
+          </TextLink>
+        </div>
       </Section>
 
       <Section title="로딩, 빈 상태, 오류">

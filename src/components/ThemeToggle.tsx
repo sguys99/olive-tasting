@@ -13,7 +13,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     <button
       type="button"
       onClick={() => setTheme(next)}
-      className={`-mr-1 inline-grid min-h-touch min-w-touch flex-none items-center justify-items-end px-1 text-label text-muted transition-colors duration-(--t-fast) ease-light hover:text-ink active:text-ink ${className}`}
+      className={`-mr-1 inline-grid min-h-touch min-w-touch flex-none items-center justify-items-end px-1 text-label text-muted fx-state hover:text-ink active:text-ink ${className}`}
     >
       <ThemeFace target="light" active={next === 'light'} />
       <ThemeFace target="dark" active={next === 'dark'} />
