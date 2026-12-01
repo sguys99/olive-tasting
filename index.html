@@ -62,14 +62,21 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- 웹폰트 (3.1): Google Fonts가 한글을 unicode-range 조각으로 나눠 화면에 쓰인 글자 조각만 받는다
-         Bricolage는 opsz 축을 빼면 53KB 줄고 12~22px에서 모양 차이가 거의 없어 wdth, wght 축만 받는다 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wdth,wght@85..90,300..500&family=IBM+Plex+Sans+KR:wght@200;300;400;500&display=swap"
-    />
+    <!-- 웹폰트 (3.1): 같은 출처의 public/fonts/. @font-face는 번들 CSS(webfonts.css, 생성 파일)
+         preload: 메인(입장) 첫 화면의 4개(Tasting KR 300 제목, 400, 500, Bricolage)를 JS와 함께 받아 입장 연출 중 서체 교체가 없게 한다
+         입력 글자용 IBM Plex Sans KR 조각 목록은 첫 화면을 막지 않게 load 뒤에 붙인다 -->
+    <link rel="preload" href="/fonts/tasting-kr-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/tasting-kr-300.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/tasting-kr-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      addEventListener('load', function () {
+        var l = document.createElement('link')
+        l.rel = 'stylesheet'
+        l.href = '%BASE_URL%fonts/plex-kr/plex-kr.css'
+        document.head.appendChild(l)
+      })
+    </script>
   </head>
   <body>
     <div id="root"></div>

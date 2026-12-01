@@ -6,6 +6,9 @@ coverage/
 __pycache__/
 *.pyc
 
+# 웹폰트 원본 내려받기 캐시 (scripts/fonts/build-fonts.py)
+scripts/fonts/.cache/
+
 # 환경 변수 (.env.example만 커밋)
 .env*
 !.env.example

@@ -14,3 +14,4 @@ paths:
   - 습니다체로 단정하고 자연스럽게. 예: "기록이 저장되었습니다.", "오일 3종을 모두 기록하면 결과가 열립니다."
   - 문구 사전을 만들거나 크게 고친 뒤 `/humanize-korean`으로 AI 말투를 검수한다
 - 회차 교체 시 `apps-script/Code.gs`의 `CONFIG`(회차 코드, 제품 ID, 쓰기 잠금 일시)도 함께 수정한다
+- 콘텐츠 JSON을 바꾸면 `python3 scripts/fonts/build-fonts.py`로 웹폰트 서브셋을 다시 만든다 (`npm run test`의 webfonts.test.ts가 빠진 글자를 잡는다, DESIGN.md 3.1)

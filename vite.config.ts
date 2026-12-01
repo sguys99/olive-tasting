@@ -10,5 +10,7 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     passWithNoTests: true,
+    // webfonts.test.ts가 webfonts.css 원문(?raw)을 읽는다. 기본값은 CSS를 빈 문자열로 바꾼다
+    css: { include: [/webfonts\.css/] },
   },
 })

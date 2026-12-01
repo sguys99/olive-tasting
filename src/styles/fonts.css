@@ -1,9 +1,9 @@
 /* =========================================================
    웹폰트 대체 서체 보정 (DESIGN.md 3.1)
-   - 웹폰트(Google Fonts, display=swap)가 오기 전 대체 서체로 그린 글이 교체될 때 줄바꿈과 높이가 흔들리지 않게,
+   - 웹폰트(public/fonts/, webfonts.css, display=swap)가 오기 전 대체 서체로 그린 글이 교체될 때 줄바꿈과 높이가 흔들리지 않게,
      기기의 시스템 서체를 웹폰트 크기와 세로 지표에 맞춘 별도 이름으로 등록한다
    - 계산: size-adjust = 웹폰트 평균 폭 / 대체 서체 평균 폭, *-override = 웹폰트 지표 / UPM / size-adjust
-   - 웹폰트 지표는 fonts.gstatic.com의 woff2를 fontTools로 직접 읽었다 (2026-12-01)
+   - 웹폰트 지표는 Google Fonts woff2를 fontTools로 직접 읽었다 (2026-12-01). 같은 출처로 옮긴 서브셋(Tasting KR, Bricolage)도 지표가 같다
      IBM Plex Sans KR: UPM 1000, hhea와 win 1085 / -415 / 0, 한글 폭 892, 영문 평균 446
      Bricolage Grotesque wdth 90 wght 400: UPM 1000, typo(USE_TYPO_METRICS) 930 / -270 / 0, 영문 평균 424
    - 대체 서체 폭: Noto Sans KR 한글 920(woff2 실측), Arial 913/2048, Roboto 911/2048 (capsize 지표)
