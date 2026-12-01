@@ -5,13 +5,13 @@
 
 ## 진행 현황
 
-- 현재 단계: 2. 기반 구축, 3. 디자인 시스템 반영 (1단계 12/1 완료, 하루 앞당김)
-- 다음 할 일: Vite 기반 구축과 Pages 첫 배포, DESIGN.md 토큰을 CSS 변수와 Tailwind 테마에 연결
-- 막힌 점: 없음. 운영팀 요청 대기: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼. 운영팀 확인: 발레리 다크 "점도 1.35"(밀도로 표기), 트로피코 idx=1 라인
+- 현재 단계: 3. 디자인 시스템 반영 (2단계 12/1 완료, 하루 앞당김. 토큰 연결, 웹폰트는 2단계 대기 화면에서 앞당겨 반영)
+- 다음 할 일: (사용자) Code.gs 2026-12-01.2 교체, setup 재실행, 배포 관리 > 새 버전 → 12명 동시 입력 재측정. 3단계 이미지, 공용 컴포넌트, 모션 기반, 문구 사전
+- 막힌 점: 없음. 행사 전 시트 테스트 행 삭제(편집기에서 deleteTestData 실행). 운영팀 요청 대기: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼. 운영팀 확인: 발레리 다크 "점도 1.35"(밀도로 표기), 트로피코 idx=1 라인
 
 - [x] 0. 준비 (12/1 완료)
 - [x] 1. 방향 3안 → 선택 1 → DESIGN.md (12/1 완료)
-- [ ] 2. 기반 구축과 첫 배포 (12/2~12/3, 1단계와 병행)
+- [x] 2. 기반 구축과 첫 배포 (12/1 완료)
 - [ ] 3. 디자인 시스템 반영 (선택 1 직후~12/3 오전)
 - [ ] 4. 기록 카드 시안 → 선택 2 → 메인, 시음 순서 (12/3)
 - [ ] 5. 제품 상세, 내 기록 (12/4)
@@ -41,22 +41,13 @@
 - 브랜드 제약 5줄과 제품 사실 데이터(`design/mockups/direction/content.json`, 출처 페이지 포함)는 DESIGN.md와 2단계 `src/content/` 작성에 그대로 쓴다
 - 휴대폰 확인은 claude.ai 아티팩트로 제공(decisions.md). DESIGN.md의 TODO(확정 필요): 결과 공개, 취향 카드 모션, 저장 실패와 로딩 문구는 선택 3, 4와 3단계에서 정한다
 
-## 2. 기반 구축과 첫 배포 (12/2~12/3, 1단계와 병행)
+## 2. 기반 구축과 첫 배포 (12/1 완료)
 
-- 목표: 디자인 선택을 기다리는 동안 화면과 무관한 기반을 완성한다
-- 참조: basic-plan 5, 8.1, 9.1 / CLAUDE.md 5, 6, 7 / `.claude/rules/backend.md`
-
-- [x] 스캐폴딩: Vite + React + TypeScript(strict) + Tailwind, 해시 라우터, npm 스크립트(dev, typecheck, lint, test, build, check). 버전과 설정은 Context7로 확인 (12/1 완료: Vite 8, React 19, react-router 8, Tailwind 4, TS 6.0(typescript-eslint 지원 범위), Vitest 5)
-- [x] GitHub Actions 배포: base 경로 확정, `design/mockups/` → `dist/mockups/` 복사, 첫 배포(12/2 오전) → QR 주소 확정(회차 코드 포함) (12/1 완료. QR 주소 `https://sguys99.github.io/olive-tasting/#/e/20261208-picb`(bitly 연결), 루트는 최신 회차로 이동, 브랜드 대기 화면 배포. 토큰 계층과 웹폰트도 앞당겨 반영)
-- [x] `src/content/`: 회차 JSON, 제품 6종 JSON(기호, 이름, 한 줄 특징, 지표, 자사몰 링크와 UTM, 향미 태그), 타입 정의 (12/1 완료. 미확정 값은 JSON `meta.pending`)
-- [x] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포 (12/1 완료, version 2026-12-01.1)
-- [x] `apps-script/Code.gs`: join, saveRating, results, updateProfile(수신 동의), logClick(event_id 포함). 상단 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시), LockService, 입력 검증, 서버 측 결과 잠금, 응답에 이름과 전화번호 미포함 (12/1 완료. setup()으로 시트 3종 생성, 설정 안내는 `apps-script/README.md`, 스텁 흐름 검증)
-- [x] 왕복 검증: 단순 요청(preflight 없음)으로 호출, 응답 시간 실측. 3초를 넘으면 즉시 보고 (12/1 완료. preflight 없음, CORS 통과, 개인정보 미포함. 단건 중앙값 2.5~2.7초, 첫 호출 최대 4.9초, 12명 동시 최대 12.5초와 busy 1건 → 보고, 서버 잠금 구간 단축과 1초 모아 보내기로 대응)
-- [x] `src/api/`: 호출 클라이언트, 목 API, 재전송 큐, localStorage 세션 (12/1 완료. 공개 API는 `src/api/index.ts`, 목 설정은 localStorage `vp-mock:*`, 테스트 59개)
-- [x] `src/lib/`: 체크 완료 판정(선호 선택), 결과 잠금, 집계, 입력 검증 + Vitest (12/1 완료. 서버 Code.gs와 같은 규칙, 테스트 66개)
-- [x] `VITE_API_URL`을 GitHub Actions 변수로 주입, 커밋 금지 항목 점검 (12/1 완료. 값이 비거나 형식이 틀리면 배포 실패, 히스토리 점검 이상 없음. 번들 포함 여부는 4단계 메인이 `src/api`를 쓴 뒤 재확인)
-
-- 완료 기준: 배포 주소와 `/mockups/`가 열리고, 목 API와 실제 Apps Script 양쪽에서 join → saveRating → results 왕복 성공, `npm run check` 통과
+- 배포: GitHub Actions → `https://sguys99.github.io/olive-tasting/`, QR 주소 `#/e/20261208-picb`(bitly 연결), `/mockups/` 배포, 브랜드 대기 화면. `VITE_API_URL`이 비거나 형식이 틀리면 배포 실패
+- 코드: `src/content/`(회차, 제품 6종, 문구), `src/lib/`(잠금, 집계, 검증), `src/api/`(공개 API `index.ts`, 목 API `vp-mock:*`, 재전송 큐, 선호와 태그 1초 모아 보내기), `apps-script/`(Code.gs, 설정 안내 README). 테스트 145개
+- 왕복 검증: preflight 없음, CORS 통과, 응답에 개인정보 없음. 단건 2.5~2.7초(첫 호출 최대 4.9초), 12명 동시 최대 12.5초와 busy 1건 → 서버 잠금 구간 단축(v2026-12-01.2), 재배포 후 재측정 필요
+- 남은 일: 4단계 메인이 `src/api`를 쓴 뒤 번들에 실행 주소 포함 확인, og:image와 favicon 자산
+- 결정 내역은 decisions.md 12/1 항목
 
 ## 3. 디자인 시스템 반영 (선택 1 직후~12/3 오전)
 
