@@ -27,6 +27,7 @@
   --color-sage: #cccfab;       /* 세이지 띠, 화면당 하나 */
   --color-ink: #2c2d08;        /* 본문 12.6:1 */
   --color-ink-2: #55573a;      /* 보조 글자 6.7:1, 판 위 6.0:1 */
+  --color-ink-3: #6b6c52;      /* 입력 예시 글자 4.8:1 */
   --color-rule: #797d58;       /* 1px 괘선, 아직 적지 않은 기호 3.8:1(큰 글자) */
   --color-hair: #d6ccb8;       /* 항목 사이 가는 선 */
   --color-on-ink: #f9f1e8;
@@ -138,21 +139,22 @@ p { margin: 0; text-wrap: pretty; }
 .textbtn:hover, .textlink:hover { text-decoration-color: var(--color-ink); }
 
 /* ───────── 메인 ───────── */
-.main-head { padding-top: 28px; padding-bottom: var(--space-2xl); }
-.main-head img { width: 112px; height: auto; }
-.title { margin-top: var(--space-lg); font-size: var(--text-h1); line-height: 1.3; letter-spacing: -0.03em; }
+.main-head { padding-top: 22px; padding-bottom: 20px; }
+.main-head img { width: 104px; height: auto; }
+.title { margin-top: var(--space-md); font-size: var(--text-h1); line-height: 1.3; letter-spacing: -0.03em; }
 .title .ln { display: block; overflow: clip; padding-bottom: 0.06em; }
 .title .ln > span { display: block; }
 .subtitle { margin-top: var(--space-md); color: var(--color-ink-2); }
-.main-band { margin-top: var(--space-xl); }
-.main-band .figure { display: block; }
-.main-band p { margin-top: var(--space-xs); font-size: var(--text-cap); }
-.plate-photo { margin: var(--space-xl) 0 0; }
-.plate-photo .frame { background: var(--color-plate); padding: var(--space-xs); }
-.plate-photo img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 62%; }
-.plate-photo figcaption { margin-top: var(--space-xs); font-size: var(--text-cap); color: var(--color-ink-2); }
+.main-band { margin-top: var(--space-lg); }
+.main-band .figure { display: block; font-size: min(9vw, 2.25rem); white-space: nowrap; }
+.main-band p { margin-top: var(--space-2xs); font-size: var(--text-cap); }
+/* 연출컷: 지면 끝까지 닿는 전폭 사진. multiply로 청회색 배경이 아이보리에 스며 경계가 사라진다 */
+.lead-photo { margin: 0 calc(-1 * var(--gutter)) var(--space-lg); }
+.lead-photo img { width: 100%; aspect-ratio: 390 / 236; object-fit: cover; object-position: 50% 58%; mix-blend-mode: multiply; }
+.lead-photo figcaption { margin-top: var(--space-xs); padding: 0 var(--gutter); font-family: var(--font-serif); font-size: var(--text-cap); color: var(--color-ink-2); font-variation-settings: "opsz" 12; }
+.brandline.lead { font-size: 1.5rem; }
 
-.sign { margin-top: var(--space-2xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); padding-bottom: calc(var(--space-2xl) + 96px); }
+.sign { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); padding-bottom: calc(var(--space-xl) + 96px); scroll-margin-top: 12px; }
 .sign h2 { font-size: var(--text-h2); line-height: 1.3; }
 .sign > p { margin-top: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-cap); line-height: 1.65; }
 .field { margin-top: var(--space-lg); }
@@ -162,7 +164,7 @@ p { margin: 0; text-wrap: pretty; }
   border: 0; border-bottom: 1px solid var(--color-ink); border-radius: 0; background: transparent;
   font-family: var(--font-serif); font-size: var(--text-lead); padding: 0 0 var(--space-2xs);
 }
-.field input::placeholder { color: var(--color-ink-2); opacity: 0.75; }
+.field input::placeholder { color: var(--color-ink-3); opacity: 1; }
 .field input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
 .field input[aria-invalid="true"] { border-bottom-color: var(--color-error); }
 .consents { margin-top: var(--space-xl); border-top: 1px solid var(--color-hair); }
@@ -178,11 +180,15 @@ p { margin: 0; text-wrap: pretty; }
 .form-error { min-height: 1lh; margin-top: var(--space-md); color: var(--color-error); font-size: var(--text-cap); }
 
 /* 입장 연출: 포스터를 위에서부터 읽듯 한 줄씩 */
-.intro .rise { animation: surface var(--dur-line) var(--ease-out) both; animation-delay: calc(var(--i) * 140ms); }
-.intro .title .ln > span { animation: surface-line var(--dur-line) var(--ease-out) both; animation-delay: calc(var(--i) * 140ms); }
-.intro .main-band::before { animation: print var(--dur-line) var(--ease-out) both; animation-delay: 700ms; }
-.intro .main-band > * { animation: surface var(--dur-line) var(--ease-out) both; animation-delay: 840ms; }
-.intro .brandline::after { animation: print var(--dur-line) var(--ease-out) both; animation-delay: 120ms; }
+.intro .lead-photo img { animation: reveal 900ms var(--ease-out) both; }
+.intro .lead-photo figcaption { animation: fade var(--dur-read) var(--ease-out) both; animation-delay: 420ms; }
+.intro .rise { animation: surface var(--dur-line) var(--ease-out) both; animation-delay: calc(var(--i) * 120ms + 180ms); }
+.intro .title .ln > span { animation: surface-line var(--dur-line) var(--ease-out) both; animation-delay: calc(var(--i) * 120ms + 180ms); }
+.intro .main-band::before { animation: print var(--dur-line) var(--ease-out) both; animation-delay: 760ms; }
+.intro .main-band > * { animation: surface var(--dur-line) var(--ease-out) both; animation-delay: 900ms; }
+.intro .brandline::after { animation: print var(--dur-line) var(--ease-out) both; animation-delay: 300ms; }
+@keyframes reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes surface { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes surface-line { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
 @keyframes print { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -205,6 +211,7 @@ p { margin: 0; text-wrap: pretty; }
 .order-band p { font-size: var(--text-cap); line-height: 1.45; padding-bottom: 2px; }
 
 .group { margin-top: var(--space-2xl); }
+.order-head + .group { margin-top: var(--space-xl); }
 .group .brandline { margin-bottom: var(--space-xs); }
 .entry { display: grid; grid-template-columns: var(--col-sym) minmax(0, 1fr); padding: var(--space-lg) 0 var(--space-md); border-bottom: 1px solid var(--color-hair); scroll-margin-top: 64px; }
 .entry:last-child { border-bottom: 0; }
@@ -219,7 +226,12 @@ p { margin: 0; text-wrap: pretty; }
 .circ > span { font-size: 0.56em; transform: translateY(-0.02em); font-variant-numeric: lining-nums; }
 .sym .circ { display: grid; width: 0.8em; height: 0.8em; margin-top: 0.06em; }
 .pager .circ { font-size: 1.2em; vertical-align: 0.04em; margin-right: 0.1em; }
+.entry-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: var(--space-sm); align-items: start; }
 .entry-name { font-size: var(--text-h3); line-height: 1.3; }
+/* 병 견본: 잔 옆의 병과 맞춰 보는 작은 판. 트로피코 흰 캡이 서도록 한 단계 짙은 면 */
+.swatch { display: grid; place-items: center; width: 44px; height: 84px; background: var(--color-plate); }
+.swatch img { height: 70px; width: auto; }
+.swatch img.lowres { height: 62px; }
 .entry-tag { margin-top: var(--space-2xs); color: var(--color-ink-2); line-height: 1.5; }
 .entry .textlink { margin-top: var(--space-2xs); }
 
@@ -248,7 +260,7 @@ p { margin: 0; text-wrap: pretty; }
 .memo { margin-top: var(--space-lg); }
 .memo label { display: block; font-size: var(--text-cap); color: var(--color-ink-2); }
 .memo input { display: block; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--color-ink); border-radius: 0; background: transparent; font-family: var(--font-serif); font-size: var(--text-body); padding: 0; }
-.memo input::placeholder { color: var(--color-ink-2); opacity: 0.75; }
+.memo input::placeholder { color: var(--color-ink-3); opacity: 1; }
 .memo input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
 .hint { display: flex; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-xs); font-size: var(--text-cap); color: var(--color-ink-2); }
 .hint .count { font-variant-numeric: tabular-nums; }
@@ -347,7 +359,12 @@ p { margin: 0; text-wrap: pretty; }
     <img src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
   </header>
 
-  <p class="brandline rise" style="--i:0" lang="en">Tasting &amp; Dining</p>
+  <figure class="lead-photo">
+    <img src="../assets/scene-vassilakis-table.webp" width="1600" height="1067" alt="아이보리 석판 위 올리브 가지 옆에 놓인 바실라키스 오일 두 병과 오일을 담은 작은 볼" fetchpriority="high">
+    <figcaption>바실라키스 MG200과 EG200, 크레타 미라벨로</figcaption>
+  </figure>
+
+  <p class="brandline lead rise" style="--i:0" lang="en">Tasting &amp; Dining</p>
   <h1 class="title" id="main-title">
     <span class="ln"><span style="--i:1">그리스의 오일과</span></span>
     <span class="ln"><span style="--i:2">모데나의 발사믹,</span></span>
@@ -359,13 +376,6 @@ p { margin: 0; text-wrap: pretty; }
     <time class="figure" datetime="2026-12-08T19:00" lang="en">12.8 TUE 19:00</time>
     <p>PICB, 열두 명의 테이블</p>
   </div>
-
-  <figure class="plate-photo rise" style="--i:7">
-    <div class="frame">
-      <img src="../assets/scene-vassilakis-table.webp" width="1600" height="1067" alt="아이보리 석판 위 올리브 가지 옆에 놓인 바실라키스 오일 두 병과 오일을 담은 작은 볼">
-    </div>
-    <figcaption>바실라키스 MG200과 EG200, 크레타 미라벨로</figcaption>
-  </figure>
 
   <form class="sign" id="sign" novalidate aria-labelledby="sign-title">
     <h2 id="sign-title">여섯 잔, 잔마다 한 줄씩</h2>
@@ -520,9 +530,14 @@ p { margin: 0; text-wrap: pretty; }
     }
     return `<div class="sym${done ? " inked" : ""}${fresh === "pref" ? " fresh" : ""}" aria-hidden="true">${sym(p)}</div>
       <div>
-        <h3 class="entry-name" id="n${i}"><span class="sr">${p.symbol} </span>${p.nameKo}</h3>
-        <p class="entry-tag">${p.tagline}</p>
-        <a class="textlink" href="#detail-${i + 1}" aria-label="${p.symbol} ${p.nameKo} 제품 보기">제품 보기</a>
+        <div class="entry-head">
+          <div>
+            <h3 class="entry-name" id="n${i}"><span class="sr">${p.symbol} </span>${p.nameKo}</h3>
+            <p class="entry-tag">${p.tagline}</p>
+            <a class="textlink" href="#detail-${i + 1}" aria-label="${p.symbol} ${p.nameKo} 제품 보기">제품 보기</a>
+          </div>
+          <a class="swatch" href="#detail-${i + 1}" tabindex="-1" aria-hidden="true"><img src="../assets/${p.image}" width="${p.w}" height="${p.h}" alt=""${p.lowres ? ' class="lowres"' : ""} loading="lazy"></a>
+        </div>
         <div class="pref" role="group" aria-label="${p.symbol} ${p.nameKo} 선호">${prefBtns}</div>
         ${extra}
       </div>`;
@@ -661,9 +676,18 @@ p { margin: 0; text-wrap: pretty; }
 
   /* ── 입장 폼 ── */
   const form = $("#sign"), err = $("#form-error");
+  let touched = false;
+  form.addEventListener("focusin", () => { touched = true; });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("#f-name"), phone = $("#f-phone"), ok = $("#c-privacy");
+    if (!touched && !name.value.trim()) {
+      // 첫 화면에서 바로 누르면 꾸짖지 않고 입장 폼으로 내려가 이름 칸을 연다
+      touched = true;
+      form.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      name.focus({ preventScroll: true });
+      return;
+    }
     [name, phone].forEach((f) => f.removeAttribute("aria-invalid"));
     const digits = phone.value.replace(/\D/g, "");
     let bad = null, msg = "";
