@@ -24,3 +24,6 @@
 | 2026-12-01 | frontend-design을 프로젝트 스킬(.claude/skills/)로 설치해 화면, 컴포넌트 구현의 기본 지침으로 사용. 플러그인은 비활성 유지 | 사용자 요청. 플러그인과 함께 켜면 중복 로드 |
 | 2026-12-01 | reference/ 자료 색인을 .claude/rules/reference.md에 둔다 | 190MB PDF 등 큰 자료를 필요한 페이지만 열기 위함 |
 | 2026-12-01 | 내 기록, 하단 탭은 선택 1 결과와 DESIGN.md를 따라 시안 없이 구현하고 스크린샷으로 확인받는다 | 기존 컴포넌트의 조합이라 별도 시안의 효과가 작음 |
+| 2026-12-01 | plan.md 수정본 승인 | 사용자 승인 |
+| 2026-12-01 | 저장소는 개인 계정 `sguys99/olive-tasting` 유지, public 전환. 배포 주소 `https://sguys99.github.io/olive-tasting/`, Vite base `/olive-tasting/` | 사용자 선택. 무료 플랜 Pages는 public 저장소 필요, 조직 계정 생성 비용 없이 12/2 첫 배포 가능 (basic-plan 12의 조직 계정 제안 대체) |
+| 2026-12-01 | 시트와 Apps Script 소유 계정은 사용자 개인 Gmail. 운영팀에는 시트 편집 권한 공유. 계정 주소는 저장소에 기록하지 않음 | 사용자 선택. 회사 Workspace는 웹 앱 익명 접근이 막힐 위험 |

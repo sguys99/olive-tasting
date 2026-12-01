@@ -1,6 +1,6 @@
 # VANAPLACE 시음회 웹페이지 상세 작업계획서
 
-- 작성: 2026-12-01 / 기준: docs/basic-plan.md, CLAUDE.md / 상태: 수정본 승인 대기 (승인 전 구현 금지)
+- 작성: 2026-12-01 / 기준: docs/basic-plan.md, CLAUDE.md / 상태: 승인 (2026-12-01)
 - 읽는 법: 진행 현황 + 현재 단계의 절만. 규칙은 CLAUDE.md와 `.claude/rules/`에 있다
 
 ## 진행 현황
@@ -29,9 +29,9 @@
 - 목표: 승인, 도구, 주소, 자료를 갖춰 12/2 오전에 바로 착수한다
 - 참조: basic-plan 12 / CLAUDE.md 6, 7
 
-- [ ] (사용자) 수정된 plan.md 승인
-- [ ] (사용자) GitHub 계정과 저장소명 확정. QR 주소가 되므로 이후 변경 금지
-- [ ] (사용자) 시트를 소유할 Google 계정 확정
+- [x] (사용자) 수정된 plan.md 승인 (12/1)
+- [x] (사용자) GitHub 계정과 저장소명 확정: `sguys99/olive-tasting`, public 전환, 주소 `https://sguys99.github.io/olive-tasting/` (base `/olive-tasting/`). 이후 변경 금지
+- [x] (사용자) 시트를 소유할 Google 계정 확정: 사용자 개인 Gmail (주소는 저장소에 기록하지 않음)
 - [x] 디자인 스킬과 Playwright MCP 설치 (impeccable, hallmark, design-taste-frontend, humanize-korean)
 - [ ] 새 세션에서 점검: `/impeccable`, `/hallmark`, `/design-taste-frontend` 호출, 비활성 플러그인이 스킬 목록에서 빠졌는지, `.claude/rules/` 로드
 - [x] (사용자) `reference/`에 원본 자료 배치 → 색인 `.claude/rules/reference.md`
