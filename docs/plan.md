@@ -5,11 +5,11 @@
 
 ## 진행 현황
 
-- 현재 단계: 0. 준비 (수정된 plan.md 승인 대기)
-- 다음 할 일: plan.md 승인, GitHub 계정과 저장소명 확정, 새 세션에서 스킬 호출 점검
-- 막힌 점: 없음
+- 현재 단계: 1. 방향 3안 + 2. 기반 구축 (12/2 병행)
+- 다음 할 일: 방향 3안 제작(A hallmark, B design-taste-frontend, C impeccable), Vite 기반 구축과 Pages 첫 배포
+- 막힌 점: 없음. 운영팀 요청 대기: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼
 
-- [ ] 0. 준비 (12/1~12/2 오전)
+- [x] 0. 준비 (12/1 완료)
 - [ ] 1. 방향 3안 → 선택 1 → DESIGN.md (12/2)
 - [ ] 2. 기반 구축과 첫 배포 (12/2~12/3, 1단계와 병행)
 - [ ] 3. 디자인 시스템 반영 (선택 1 직후~12/3 오전)
@@ -24,23 +24,14 @@
 - 마일스톤: 12/2 QR 주소 확정, 12/4 P0 동작, 12/7 코드 동결, 12/8 19:00 행사
 - push: 단계를 마칠 때 사용자 확인 후 (CLAUDE.md 7)
 
-## 0. 준비 (12/1~12/2 오전)
+## 0. 준비 (12/1 완료)
 
-- 목표: 승인, 도구, 주소, 자료를 갖춰 12/2 오전에 바로 착수한다
-- 참조: basic-plan 12 / CLAUDE.md 6, 7
-
-- [x] (사용자) 수정된 plan.md 승인 (12/1)
-- [x] (사용자) GitHub 계정과 저장소명 확정: `sguys99/olive-tasting`, public 전환, 주소 `https://sguys99.github.io/olive-tasting/` (base `/olive-tasting/`). 이후 변경 금지
-- [x] (사용자) 시트를 소유할 Google 계정 확정: 사용자 개인 Gmail (주소는 저장소에 기록하지 않음)
-- [x] 디자인 스킬과 Playwright MCP 설치 (impeccable, hallmark, design-taste-frontend, humanize-korean)
-- [x] 새 세션에서 점검: 스킬 5종 로드, 비활성 플러그인 제외, `.claude/rules/` 로드 확인 (12/1). 후속 조치: humanize-korean v2.4.8과 에이전트 3종 설치, design-taste-frontend용 `CHROME_PATH`(settings.local.json), 대문자 라벨 규칙 정리
-- [x] (사용자) `reference/`에 원본 자료 배치 → 색인 `.claude/rules/reference.md`
-- [x] frontend-design 프로젝트 스킬 설치
-- [x] 템플릿 잔재 정리 (README, .env.example, shadcn MCP), `.gitignore`(`reference/`, `.env*`), Apple 분석 DESIGN.md → `reference/`
-- [x] `docs/decisions.md`, 루트 `PRODUCT.md` 작성, 문서 정합성 반영, 규칙을 `.claude/rules/`로 분리
-- [ ] 시안용 이미지 선정: 제품 6종 병 이미지, 연출컷 3~4장, 로고 → `design/mockups/assets/`에 WebP 최적화본
-
-- 완료 기준: 스킬 호출 확인, 저장소와 주소 확정, 시안에 쓸 이미지 준비
+- plan.md 승인. 저장소 `sguys99/olive-tasting`(public), 주소 `https://sguys99.github.io/olive-tasting/`, base `/olive-tasting/`. 이후 변경 금지
+- 시트와 Apps Script 소유: 사용자 개인 Gmail (주소는 저장소에 기록하지 않음)
+- 스킬 5종, Playwright MCP, `.claude/rules/` 로드 확인. humanize-korean v2.4.8과 에이전트 3종 설치, `CHROME_PATH` 지정
+- 시안 이미지: `design/mockups/assets/` WebP 12장(병 6, 연출컷 4, 로고 2), 출처는 같은 폴더 README
+- 운영팀 요청: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼
+- 결정 내역은 decisions.md 12/1 항목
 
 ## 1. 방향 3안, 선택 1, DESIGN.md (12/2)
 
