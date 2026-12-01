@@ -17,6 +17,8 @@ refs/
 .impeccable/questions/
 .impeccable/mocks/
 .impeccable/review/
+.hallmark/
+_workspace/
 
 # 로그, OS, IDE
 npm-debug.log*
