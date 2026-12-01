@@ -46,7 +46,7 @@
 - 목표: 디자인 선택을 기다리는 동안 화면과 무관한 기반을 완성한다
 - 참조: basic-plan 5, 8.1, 9.1 / CLAUDE.md 5, 6, 7 / `.claude/rules/backend.md`
 
-- [ ] 스캐폴딩: Vite + React + TypeScript(strict) + Tailwind, 해시 라우터, npm 스크립트(dev, typecheck, lint, test, build, check). 버전과 설정은 Context7로 확인
+- [x] 스캐폴딩: Vite + React + TypeScript(strict) + Tailwind, 해시 라우터, npm 스크립트(dev, typecheck, lint, test, build, check). 버전과 설정은 Context7로 확인 (12/1 완료: Vite 8, React 19, react-router 8, Tailwind 4, TS 6.0(typescript-eslint 지원 범위), Vitest 5)
 - [ ] GitHub Actions 배포: base 경로 확정, `design/mockups/` → `dist/mockups/` 복사, 첫 배포(12/2 오전) → QR 주소 확정(회차 코드 포함)
 - [ ] `src/content/`: 회차 JSON, 제품 6종 JSON(기호, 이름, 한 줄 특징, 지표, 자사몰 링크와 UTM, 향미 태그), 타입 정의
 - [ ] (사용자) Google Sheets 3종(participants, ratings, clicks) 생성, Apps Script 웹 앱 배포
