@@ -12,6 +12,9 @@ coverage/
 reference/
 refs/
 
+# 로컬 Claude 설정 (기기별 경로 포함)
+.claude/settings.local.json
+
 # 스킬 실행 산출물
 .taste-skill/
 .impeccable/questions/

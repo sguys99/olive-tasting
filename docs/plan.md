@@ -33,7 +33,7 @@
 - [x] (사용자) GitHub 계정과 저장소명 확정: `sguys99/olive-tasting`, public 전환, 주소 `https://sguys99.github.io/olive-tasting/` (base `/olive-tasting/`). 이후 변경 금지
 - [x] (사용자) 시트를 소유할 Google 계정 확정: 사용자 개인 Gmail (주소는 저장소에 기록하지 않음)
 - [x] 디자인 스킬과 Playwright MCP 설치 (impeccable, hallmark, design-taste-frontend, humanize-korean)
-- [ ] 새 세션에서 점검: `/impeccable`, `/hallmark`, `/design-taste-frontend` 호출, 비활성 플러그인이 스킬 목록에서 빠졌는지, `.claude/rules/` 로드
+- [x] 새 세션에서 점검: 스킬 5종 로드, 비활성 플러그인 제외, `.claude/rules/` 로드 확인 (12/1). 후속 조치: humanize-korean v2.4.8과 에이전트 3종 설치, design-taste-frontend용 `CHROME_PATH`(settings.local.json), 대문자 라벨 규칙 정리
 - [x] (사용자) `reference/`에 원본 자료 배치 → 색인 `.claude/rules/reference.md`
 - [x] frontend-design 프로젝트 스킬 설치
 - [x] 템플릿 잔재 정리 (README, .env.example, shadcn MCP), `.gitignore`(`reference/`, `.env*`), Apple 분석 DESIGN.md → `reference/`
