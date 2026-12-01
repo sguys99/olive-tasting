@@ -85,6 +85,16 @@ describe('낙관적 입장', () => {
     expect(dump).not.toContain('0100000')
   })
 
+  it('세션 알림 안에서 바로 읽어도 pending (화면 구독이 실패로 오인하지 않음)', () => {
+    const { client, hold } = setup()
+    hold()
+    const seen: (string | undefined)[] = []
+    client.subscribeSession(EVENT, () => seen.push(client.getSession(EVENT)?.registration))
+    expect(client.join(EVENT, PERSON).ok).toBe(true)
+    expect(seen).toEqual(['pending'])
+    expect(client.getSession(EVENT)?.registration).toBe('pending')
+  })
+
   it('입력 오류, 없는 회차는 세션을 만들지 않고 바로 거부', () => {
     const { client, sent } = setup()
     expect(client.join(EVENT, { ...PERSON, name: ' ' })).toMatchObject({ ok: false, error: 'invalid_input', fields: { name: 'name_required' } })

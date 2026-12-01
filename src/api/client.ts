@@ -259,7 +259,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       records: reuse?.records ?? {},
       savedAt: new Date(clock.now()).toISOString(),
     }
-    setSession(eventId, session)
+    // 등록 요청을 먼저 큐에 넣고 세션을 연다. 구독자가 알림 안에서 getSession을 부르면
+    // 큐에 등록 요청이 없는 pending 세션을 "요청이 사라짐"으로 보고 failed로 바꾸기 때문
     queue.enqueue({
       action: 'join',
       eventId,
@@ -269,6 +270,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       consentSms: input.consentSms,
       clientToken: session.token,
     })
+    setSession(eventId, session)
     return { ok: true, session, pending: true }
   }
 
