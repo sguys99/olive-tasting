@@ -48,6 +48,11 @@ export interface JoinRequest {
   phone: string
   consentPrivacy: true
   consentSms: boolean
+  /**
+   * 휴대폰이 미리 만든 토큰 (UUID, 선택). 신규 등록이면 서버가 이 값을 participants.id로 쓴다
+   * 같은 이름 + 전화번호가 이미 있으면(복원) 무시, 다른 사람이 이미 쓴 값이거나 형식 오류면 서버가 새로 발급
+   */
+  clientToken?: string
 }
 
 export interface SaveRatingRequest {
@@ -84,8 +89,11 @@ export interface LogClickRequest {
 export type ApiRequest = JoinRequest | SaveRatingRequest | ResultsRequest | UpdateProfileRequest | LogClickRequest
 export type ApiAction = ApiRequest['action']
 
-/** 재전송 큐로 보내는 쓰기 요청 */
-export type QueuedRequest = SaveRatingRequest | UpdateProfileRequest | LogClickRequest
+/** 재전송 큐로 보내는 쓰기 요청. join은 낙관적 입장의 백그라운드 등록 (clientToken 필수) */
+export type QueuedJoinRequest = JoinRequest & { clientToken: string }
+export type QueuedRequest = QueuedJoinRequest | SaveRatingRequest | UpdateProfileRequest | LogClickRequest
+/** 참석자 토큰이 필요한 쓰기 요청 (등록 전에는 큐에서 보류) */
+export type TokenRequest = SaveRatingRequest | UpdateProfileRequest | LogClickRequest
 
 /** join 응답의 기존 기록 (복원 시) */
 export interface JoinRating {

@@ -49,7 +49,8 @@ describe('API 클라이언트', () => {
     expect(client.saveRating(EVENT, 'trofico-4drops', { memo: ' 향긋함 ' })).toMatchObject({ ok: true, queued: false })
     await clock.advance(5_000)
     expect(sent).toHaveLength(0)
-    expect(client.getSaveStatus().state).toBe('idle')
+    // 입장 등록만 끝난 상태 (보낼 기록 없음)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
 
     client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
     expect(client.getSaveStatus().state).toBe('saving')
@@ -198,9 +199,11 @@ describe('API 클라이언트', () => {
     await clock.advance(RATING_COALESCE_MS)
     expect(client.getSaveStatus()).toMatchObject({ state: 'offline', pending: 1 })
 
-    // 끊긴 상태에서 복원 시도: 기기 값(선호 1)을 지킨다
+    // 끊긴 상태에서 복원 시도: 새 토큰으로 바로 입장 → 서버가 기존 토큰으로 복원 → 못 보낸 기기 값(선호 1)을 지킨다
     storage.removeItem(MOCK_KEYS.fail)
-    await client.join(EVENT, PERSON)
+    client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ registration: 'registered' })
     expect(client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(1)
 
     env.goOnline()

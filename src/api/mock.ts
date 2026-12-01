@@ -12,10 +12,11 @@ import type { FlavorTag, ProductId, Rating, TastingEvent } from '../content/inde
 import { isWriteLocked } from '../lib/lock.ts'
 import { getGroupProductIds, PRODUCT_GROUPS } from '../lib/record.ts'
 import { buildResults, type ResultRow } from '../lib/results.ts'
-import { validateJoin, validateRatingInput } from '../lib/validate.ts'
+import { isUuid, validateJoin, validateRatingInput } from '../lib/validate.ts'
 import { devLog, systemClock, type Clock } from './env.ts'
 import { isObject, readJson, readText, removeKey, writeJson, type KeyValueStorage } from './storage.ts'
 import { toResult } from './transport.ts'
+import { createUuid } from './uuid.ts'
 import {
   API_ERROR_CODES,
   type ApiErrorCode,
@@ -36,7 +37,6 @@ export const MOCK_KEYS = {
 
 /** Code.gs CONFIG.LIMITS.BODY_MAX */
 const BODY_MAX = 4000
-const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CLICK_TYPES = ['shop', 'share']
 const DB_VERSION = 1
 
@@ -106,15 +106,6 @@ function seededRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-}
-
-/** UUID v4 형식. crypto.randomUUID가 없는 환경(LAN 주소의 http)도 고려해 직접 만든다 */
-export function createUuid(random: () => number): string {
-  const hex = Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16))
-  hex[12] = '4'
-  hex[16] = ((parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-  const s = hex.join('')
-  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`
 }
 
 function emptyDb(): MockDb {
@@ -204,14 +195,14 @@ export function createMockServer(options: MockServerOptions): MockServer {
     readText(storage, MOCK_KEYS.writeLocked) === '1' || isWriteLocked(event, clock.now())
 
   function requireParticipant(db: MockDb, token: unknown, eventId: string): string {
-    if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) fail('invalid_token')
+    if (!isUuid(token)) fail('invalid_token')
     const id = token.toLowerCase()
     if (!db.participants.some((p) => p.id === id && p.eventId === eventId)) fail('invalid_token')
     return id
   }
 
   function checkToken(token: unknown): void {
-    if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) fail('invalid_token')
+    if (!isUuid(token)) fail('invalid_token')
   }
 
   function restore(db: MockDb, p: MockParticipant, event: TastingEvent) {
@@ -231,7 +222,9 @@ export function createMockServer(options: MockServerOptions): MockServer {
       const found = db.participants.find((p) => p.eventId === event.eventId && p.identity === identity)
       if (found) return restore(db, found, event)
       if (writeLocked(event)) fail('write_locked')
-      const id = createUuid(random)
+      // Code.gs와 같은 규칙: 아직 쓰이지 않은 clientToken이면 그대로 id, 형식 오류나 이미 쓰인 값이면 새로 발급
+      const clientToken = isUuid(req.clientToken) ? req.clientToken.toLowerCase() : null
+      const id = clientToken && !db.participants.some((p) => p.id === clientToken) ? clientToken : createUuid(random)
       db.participants.push({
         id,
         eventId: event.eventId,

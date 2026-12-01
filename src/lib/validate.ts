@@ -109,6 +109,13 @@ export function validateJoin(input: {
   return { ok: false, errors }
 }
 
+/** 참석자 토큰(participants.id) 형식: UUID. Code.gs TOKEN_PATTERN과 같다 (대소문자 무관) */
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value)
+}
+
 /** 메모 정규화: NFC, 줄바꿈 통일(\n), 줄바꿈 외 제어 문자 제거, 앞뒤 공백 제거 */
 export function normalizeMemo(value: string): string {
   return stripControls(value.normalize('NFC').replace(/\r\n?/g, '\n'), true).trim()

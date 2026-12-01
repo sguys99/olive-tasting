@@ -33,7 +33,7 @@ export function toResult(raw: unknown, ms: number): ApiResult<unknown> {
 
 export interface HttpTransportOptions {
   url: string
-  /** 응답 대기 상한. 서버 LockService 대기(10초)보다 길게 둔다 */
+  /** 응답 대기 상한. 기본 DEFAULT_TIMEOUT_MS */
   timeoutMs?: number
   fetch?: typeof globalThis.fetch
   clock?: Clock
@@ -41,7 +41,11 @@ export interface HttpTransportOptions {
   log?: (line: string) => void
 }
 
-export const DEFAULT_TIMEOUT_MS = 15_000
+/**
+ * 응답 대기 상한 20초. 서버 잠금 대기(Code.gs LOCK_WAIT_MS 13초) + 잠금 안 실행(약 1초) + 302 리다이렉트 왕복보다 길게
+ * 이보다 짧으면 서버는 처리했는데 휴대폰은 timeout으로 보고 다시 보내는 일이 늘어난다
+ */
+export const DEFAULT_TIMEOUT_MS = 20_000
 
 export function createHttpTransport(options: HttpTransportOptions): Transport {
   const { url, timeoutMs = DEFAULT_TIMEOUT_MS, clock = systemClock, log = devLog } = options

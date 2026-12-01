@@ -1,24 +1,40 @@
 // 회차별 세션 (localStorage `vp-session:<eventId>`)
-// 토큰, 문자 수신 동의, 내 기록만 둔다. 이름과 전화번호는 저장하지 않는다 (다시 입장하면 서버 join으로 복원)
+// 토큰, 등록 상태, 문자 수신 동의, 내 기록만 둔다. 이름과 전화번호는 저장하지 않는다 (다시 입장하면 서버 join으로 복원)
+// 저장 형식: v2 (registration 추가). v1은 서버 응답을 받은 뒤에만 만들었으므로 registered로 읽는다
 
 import { getEvent } from '../content/index.ts'
 import type { FlavorTag, ProductId } from '../content/index.ts'
 import type { TastingRecord, TastingRecords } from '../lib/record.ts'
 import { isRating } from '../lib/validate.ts'
 import { isObject, readJson, removeKey, writeJson, type KeyValueStorage } from './storage.ts'
+import { isApiErrorCode, type ApiFailure, type SaveRatingRequest } from './types.ts'
 
 export const SESSION_PREFIX = 'vp-session:'
-const SESSION_VERSION = 1
+const SESSION_VERSION = 2
+
+/**
+ * 서버 등록 상태 (낙관적 입장)
+ * - pending: 기기에서 만든 토큰으로 바로 입장, 등록 요청을 백그라운드로 보내는 중. 기록은 저장되고 전송은 등록 뒤로 보류
+ * - registered: 서버 등록 완료 (토큰이 participants.id와 같다)
+ * - failed: 재시도해도 안 되는 오류(invalid_input, unknown_event, write_locked 등)로 등록 실패. 기록은 지우지 않고
+ *   전송만 보류한다. 같은 기기에서 다시 입장(join)하면 같은 토큰과 기록으로 등록을 다시 시도한다
+ */
+export type Registration = 'pending' | 'registered' | 'failed'
 
 export interface Session {
   eventId: string
-  /** participants.id (UUID) */
+  /** participants.id (UUID). pending이면 기기에서 만든 값, 복원되면 서버 값으로 바뀐다 */
   token: string
+  registration: Registration
+  /** failed일 때 서버 오류 코드 */
+  joinError?: ApiFailure
   consentSms: boolean
   records: TastingRecords
   /** 마지막으로 세션을 쓴 시각 (ISO 8601) */
   savedAt: string
 }
+
+const REGISTRATIONS: readonly Registration[] = ['pending', 'registered', 'failed']
 
 export function sessionKey(eventId: string): string {
   return `${SESSION_PREFIX}${eventId}`
@@ -42,7 +58,7 @@ function parseRecord(productId: string, raw: unknown): TastingRecord | undefined
  * 기록은 손상된 제품만 버리고 나머지는 살린다
  */
 export function parseSession(raw: unknown, eventId: string): Session | null {
-  if (!isObject(raw) || raw.v !== SESSION_VERSION || raw.eventId !== eventId) return null
+  if (!isObject(raw) || (raw.v !== 1 && raw.v !== SESSION_VERSION) || raw.eventId !== eventId) return null
   if (typeof raw.token !== 'string' || !raw.token) return null
   if (typeof raw.consentSms !== 'boolean') return null
   const allowed = new Set<ProductId>(getEvent(eventId)?.order ?? [])
@@ -54,13 +70,59 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
       if (record) records[productId] = record
     }
   }
-  return {
+  let registration: Registration = 'registered'
+  if (raw.v === SESSION_VERSION) {
+    if (!REGISTRATIONS.includes(raw.registration as Registration)) return null
+    registration = raw.registration as Registration
+  }
+  const session: Session = {
     eventId,
     token: raw.token,
+    registration,
     consentSms: raw.consentSms,
     records,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '',
   }
+  const joinError = raw.joinError
+  if (registration === 'failed' && (isApiErrorCode(joinError) || joinError === 'network' || joinError === 'timeout')) {
+    session.joinError = joinError
+  }
+  return session
+}
+
+function time(iso: string | undefined): number {
+  const t = iso ? Date.parse(iso) : NaN
+  return Number.isFinite(t) ? t : 0
+}
+
+/**
+ * join 응답의 서버 기록과 기기 기록을 제품별로 합친다 (다른 기기에서 쓴 기록 복원)
+ * 1) 아직 보내지 않은 변경(pending: 큐에 남은 saveRating)이 있으면 기기 값. 기기 기록이 없으면 보낼 요청 값
+ * 2) 한쪽에만 있으면 그쪽
+ * 3) 둘 다 있으면 updatedAt(서버 저장 시각)이 더 늦은 쪽. 기기 기록에 updatedAt이 없으면(선호 없는 초안 등) 서버
+ */
+export function mergeJoinRecords(
+  server: TastingRecords,
+  local: TastingRecords,
+  pending: Partial<Record<ProductId, SaveRatingRequest>>,
+): TastingRecords {
+  const merged: TastingRecords = {}
+  const ids = new Set<ProductId>([...Object.keys(server), ...Object.keys(local), ...Object.keys(pending)])
+  for (const productId of ids) {
+    const s = server[productId]
+    const l = local[productId]
+    const p = pending[productId]
+    let pick: TastingRecord | undefined
+    if (p) {
+      pick = l && l.rating !== undefined ? l : { productId, rating: p.rating, tags: [...p.tags], memo: p.memo }
+    } else if (!s || !l) {
+      pick = s ?? l
+    } else {
+      pick = l.updatedAt !== undefined && time(l.updatedAt) > time(s.updatedAt) ? l : s
+    }
+    if (pick) merged[productId] = pick
+  }
+  return merged
 }
 
 /** 읽기 실패, 손상이면 null */

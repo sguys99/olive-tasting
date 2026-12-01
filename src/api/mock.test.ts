@@ -68,6 +68,27 @@ describe('목 API join', () => {
     expect(a.ok && b.ok && a.data.token !== b.data.token).toBe(true)
   })
 
+  it('clientToken: 신규면 그 값(소문자)을 id로, 재전송은 복원, 이미 쓰인 값이나 형식 오류는 새로 발급, 복원이면 무시', async () => {
+    const { api } = setup()
+    const ct = '0f0e0d0c-0b0a-4908-8706-050403020100'
+    const first = await api({ ...PERSON, clientToken: ct.toUpperCase() })
+    expect(first.ok && first.data).toMatchObject({ token: ct, restored: false })
+    expect((await api({ action: 'saveRating', token: ct, eventId: EVENT, productId: 'valeri-dark', rating: 2, tags: [], memo: '' })).ok).toBe(true)
+    // 같은 clientToken 재전송: 같은 이름 + 번호이므로 복원 (멱등)
+    const again = await api({ ...PERSON, clientToken: ct })
+    expect(again.ok && again.data).toMatchObject({ token: ct, restored: true, ratings: [{ productId: 'valeri-dark' }] })
+    // 다른 사람이 같은 clientToken: 새 UUID
+    const other = await api({ ...PERSON, phone: '01000000001', clientToken: ct })
+    expect(other.ok && other.data.restored).toBe(false)
+    expect(other.ok && other.data.token).not.toBe(ct)
+    // 형식 오류는 거부하지 않고 새 UUID
+    const bad = await api({ ...PERSON, phone: '01000000002', clientToken: 'abc' })
+    expect(bad.ok && bad.data.token).toMatch(/^[0-9a-f-]{36}$/)
+    // 기존 참석자가 새 clientToken으로 들어오면 기존 토큰으로 복원
+    const restored = await api({ ...PERSON, clientToken: '11111111-1111-4111-8111-111111111111' })
+    expect(restored.ok && restored.data).toMatchObject({ token: ct, restored: true })
+  })
+
   it('입력 오류와 회차 오류는 서버와 같은 코드', async () => {
     const { api } = setup()
     expect(await api({ ...PERSON, consentPrivacy: false as unknown as true })).toMatchObject({ ok: false, error: 'invalid_input' })

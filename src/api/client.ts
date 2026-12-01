@@ -1,5 +1,6 @@
 // 화면이 쓰는 API 클라이언트. 세션, 재전송 큐, 결과 조회를 묶는다
 // 기록은 세션(localStorage)에 먼저 반영 → 큐로 백그라운드 전송. 화면은 반환값과 구독으로 상태를 본다
+// 입장은 낙관적: 기기에서 토큰을 만들어 바로 세션을 열고, 서버 등록(join)은 큐로 보낸다 (decisions.md 2026-12-01)
 
 import { getEvent } from '../content/index.ts'
 import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
@@ -18,11 +19,21 @@ import {
 import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
 import { createMockTransport } from './mock.ts'
 import { createPoller, type Poller } from './poller.ts'
-import { createSyncQueue, ratingKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
-import { loadSession, removeSession, saveSession, type Session } from './session.ts'
+import { createSyncQueue, joinKey, profileKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
+import { loadSession, mergeJoinRecords, removeSession, saveSession, type Session } from './session.ts'
 import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
 import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
-import type { ApiFailure, ApiResult, ClickType, JoinData, QueuedRequest, SaveRatingData, Transport } from './types.ts'
+import type {
+  ApiResult,
+  ClickType,
+  JoinData,
+  QueuedJoinRequest,
+  QueuedRequest,
+  SaveRatingData,
+  SaveRatingRequest,
+  Transport,
+} from './types.ts'
+import { createClientToken } from './uuid.ts'
 
 /** 메모는 입력이 이만큼 멈춘 뒤 보낸다 */
 export const MEMO_DEBOUNCE_MS = 1_500
@@ -43,9 +54,10 @@ export interface JoinInput {
 }
 
 export type JoinOutcome =
-  | { ok: true; session: Session; restored: boolean }
-  /** invalid_input이면 fields에 항목별 사유 (입력 단계에서 걸린 경우) */
-  | { ok: false; error: ApiFailure; fields?: JoinErrors }
+  /** 바로 입장. 서버 등록은 백그라운드 (session.registration으로 확인, subscribeSession으로 변화 수신) */
+  | { ok: true; session: Session; pending: true }
+  /** invalid_input이면 fields에 항목별 사유 */
+  | { ok: false; error: 'invalid_input' | 'unknown_event'; fields?: JoinErrors }
 
 export interface RatingPatch {
   rating?: Rating
@@ -62,12 +74,18 @@ export type SaveOutcome =
 
 export type ActionOutcome = { ok: true } | { ok: false; error: LocalFailure }
 
-export type ResultsOutcome = ApiResult<ResultsData> | { ok: false; error: 'no_session'; ms: 0 }
+/** not_registered: 서버 등록이 아직 안 끝났거나 실패해 조회할 수 없음 (session.registration 확인) */
+export type ResultsOutcome = ApiResult<ResultsData> | { ok: false; error: 'no_session' | 'not_registered'; ms: 0 }
 
 export interface ApiClient {
   readonly mode: ApiMode
-  /** 입장. 같은 이름 + 전화번호면 서버가 기존 기록을 복원한다 */
-  join(eventId: string, input: JoinInput): Promise<JoinOutcome>
+  /**
+   * 입장 (낙관적, 동기). 입력 검증 후 기기에서 만든 토큰으로 세션을 바로 열고(registration: 'pending')
+   * 서버 등록은 큐로 보낸다. 등록 전 저장, 동의 변경, 클릭 기록은 큐에서 보류했다가 등록 뒤 보낸다
+   * - 같은 이름 + 전화번호가 서버에 있으면(다른 기기에서 입장) 서버 토큰으로 바꾸고 서버 기록과 병합해 세션을 갱신
+   * - 등록이 재시도 불가 오류로 끝나면 registration: 'failed' (기록은 남김). 다시 join하면 같은 토큰으로 재시도
+   */
+  join(eventId: string, input: JoinInput): JoinOutcome
   /** 입장 전이면 null. 바뀌기 전까지 같은 객체를 돌려준다 */
   getSession(eventId: string): Session | null
   subscribeSession(eventId: string, listener: (session: Session | null) => void): () => void
@@ -108,16 +126,33 @@ export interface ApiClientOptions {
   random?: () => number
   backoff?: Partial<BackoffOptions>
   queueStorageKey?: string
+  /** 입장 토큰 생성 (테스트용). 기본 createClientToken */
+  createToken?: () => string
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const { transport, mode, storage, clock = systemClock, env = browserEnv, random = Math.random } = options
+  const createToken = options.createToken ?? (() => createClientToken())
   const sessions = new Map<string, Session | null>()
   const sessionListeners = new Map<string, Set<(session: Session | null) => void>>()
+  let queueReady = false
 
-  function getSession(eventId: string): Session | null {
+  /** 저장된 세션 그대로 (상태 보정 없음). 큐 생성 중에도 부를 수 있다 */
+  function peekSession(eventId: string): Session | null {
     if (!sessions.has(eventId)) sessions.set(eventId, loadSession(storage, eventId))
     return sessions.get(eventId) ?? null
+  }
+
+  function getSession(eventId: string): Session | null {
+    const session = peekSession(eventId)
+    if (session?.registration === 'pending' && queueReady && !queue.hasPending(joinKey(eventId, session.token))) {
+      // 등록 요청이 사라짐(저장소 손상 등). 이름과 전화번호를 남기지 않으므로 다시 보낼 수 없다 → 다시 입장 안내
+      const failed: Session = { ...session, registration: 'failed' }
+      sessions.set(eventId, failed)
+      saveSession(storage, failed)
+      return failed
+    }
+    return session
   }
 
   function setSession(eventId: string, session: Session | null): void {
@@ -134,7 +169,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   function updateSession(eventId: string, change: (session: Session) => Session): Session | null {
-    const current = getSession(eventId)
+    const current = peekSession(eventId)
     if (!current) return null
     const next = { ...change(current), savedAt: new Date(clock.now()).toISOString() }
     setSession(eventId, next)
@@ -149,7 +184,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     env,
     random,
     ...(options.backoff ? { backoff: options.backoff } : {}),
+    // 등록에 실패한 세션의 요청은 다시 입장할 때까지 보류 (보내면 invalid_token으로 버려진다)
+    isHeld(req) {
+      const s = peekSession(req.eventId)
+      return s !== null && s.token === req.token && s.registration !== 'registered'
+    },
     onSuccess(req, data) {
+      if (req.action === 'join') {
+        onJoined(req, data as JoinData)
+        return
+      }
       if (req.action !== 'saveRating') return
       // 다른 참석자로 바뀌었거나 기록이 없으면 건드리지 않는다
       const record = getSession(req.eventId)?.records[req.productId]
@@ -157,47 +201,75 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const { updatedAt } = data as SaveRatingData
       updateSession(req.eventId, (s) => ({ ...s, records: { ...s.records, [req.productId]: { ...record, updatedAt } } }))
     },
+    onReject(req, error) {
+      if (req.action !== 'join') return
+      // 전송 중 다시 입장해 최신 입력이 남아 있으면 그 결과를 기다린다
+      if (queue.hasPending(joinKey(req.eventId, req.clientToken))) return
+      const s = peekSession(req.eventId)
+      if (!s || s.token !== req.clientToken || s.registration === 'registered') return
+      updateSession(req.eventId, (cur) => ({ ...cur, registration: 'failed', joinError: error }))
+    },
   })
+  queueReady = true
 
-  function recordsFromJoin(eventId: string, data: JoinData): TastingRecords {
+  /** 큐에 남은 (아직 서버에 반영되지 않은) 제품별 saveRating */
+  function pendingRatings(eventId: string, token: string): Partial<Record<ProductId, SaveRatingRequest>> {
+    const out: Partial<Record<ProductId, SaveRatingRequest>> = {}
+    for (const req of queue.list()) {
+      if (req.action === 'saveRating' && req.eventId === eventId && req.token === token) out[req.productId] = req
+    }
+    return out
+  }
+
+  /**
+   * 등록 완료. 서버 토큰이 기기 토큰과 다르면(같은 이름 + 전화번호가 이미 있어 복원, 또는 토큰 충돌)
+   * 보류 중인 요청의 토큰을 서버 토큰으로 바꾸고, 서버 기록과 기기 기록을 병합한다
+   */
+  function onJoined(req: QueuedJoinRequest, data: JoinData): void {
+    const { eventId, clientToken } = req
+    if (queue.hasPending(joinKey(eventId, clientToken))) return
+    const token = data.token
+    // 세션이 바뀌었어도(나가기) 보류된 기록은 서버 토큰으로 보낸다
+    if (token !== clientToken) queue.retoken(eventId, clientToken, token)
+    const s = peekSession(eventId)
+    if (!s || s.token !== clientToken) return
     const fromServer: TastingRecords = {}
     for (const r of data.ratings) {
       fromServer[r.productId] = { productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, updatedAt: r.updatedAt }
     }
-    const local = getSession(eventId)
-    if (!local || local.token !== data.token) return fromServer
-    // 같은 참석자로 다시 입장: 아직 못 보낸 기록과 선호 없는 초안은 기기 값을 지킨다
-    const merged: TastingRecords = { ...fromServer }
-    for (const [productId, record] of Object.entries(local.records)) {
-      if (!record) continue
-      const pending = queue.hasPending(ratingKey(eventId, data.token, productId))
-      if (pending || !fromServer[productId]) merged[productId] = record
-    }
-    return merged
+    const records = mergeJoinRecords(fromServer, s.records, pendingRatings(eventId, token))
+    // 수신 동의는 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값)
+    const consentSms = queue.hasPending(profileKey(eventId, token)) ? s.consentSms : data.consentSms
+    const next: Session = { eventId, token, registration: 'registered', consentSms, records, savedAt: new Date(clock.now()).toISOString() }
+    setSession(eventId, next)
   }
 
-  async function join(eventId: string, input: JoinInput): Promise<JoinOutcome> {
+  function join(eventId: string, input: JoinInput): JoinOutcome {
     if (!getEvent(eventId)) return { ok: false, error: 'unknown_event' }
     const checked = validateJoin(input)
     if (!checked.ok) return { ok: false, error: 'invalid_input', fields: checked.errors }
-    const result = await transport({
+    // 등록이 끝나지 않은 세션(전송 중, 실패)은 같은 토큰과 기록을 이어 쓴다 (다시 입장 = 등록 재시도)
+    const current = getSession(eventId)
+    const reuse = current && current.registration !== 'registered' ? current : null
+    const session: Session = {
+      eventId,
+      token: reuse?.token ?? createToken(),
+      registration: 'pending',
+      consentSms: input.consentSms,
+      records: reuse?.records ?? {},
+      savedAt: new Date(clock.now()).toISOString(),
+    }
+    setSession(eventId, session)
+    queue.enqueue({
       action: 'join',
       eventId,
       name: checked.value.name,
       phone: checked.value.phone,
       consentPrivacy: true,
       consentSms: input.consentSms,
+      clientToken: session.token,
     })
-    if (!result.ok) return { ok: false, error: result.error }
-    const session: Session = {
-      eventId,
-      token: result.data.token,
-      consentSms: result.data.consentSms,
-      records: recordsFromJoin(eventId, result.data),
-      savedAt: new Date(clock.now()).toISOString(),
-    }
-    setSession(eventId, session)
-    return { ok: true, session, restored: result.data.restored }
+    return { ok: true, session, pending: true }
   }
 
   function saveRating(eventId: string, productId: ProductId, patch: RatingPatch, opts: { debounce?: boolean } = {}): SaveOutcome {
@@ -269,12 +341,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   async function fetchResults(eventId: string, opts: { waitForSync?: boolean } = {}): Promise<ResultsOutcome> {
-    const session = getSession(eventId)
-    if (!session) return { ok: false, error: 'no_session', ms: 0 }
+    if (!getSession(eventId)) return { ok: false, error: 'no_session', ms: 0 }
     if (opts.waitForSync ?? true) {
       queue.flushDebounced()
       await queue.whenSettled()
     }
+    // 기다리는 동안 등록이 끝나 토큰이 바뀌었을 수 있다
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session', ms: 0 }
+    if (session.registration !== 'registered') return { ok: false, error: 'not_registered', ms: 0 }
     return transport({ action: 'results', token: session.token, eventId })
   }
 

@@ -52,7 +52,7 @@ export type {
   ResultsOutcome,
   SaveOutcome,
 } from './client.ts'
-export type { Session } from './session.ts'
+export type { Registration, Session } from './session.ts'
 export type { SaveState, SaveStatus } from './queue.ts'
 export type { Poller } from './poller.ts'
 export { RESULTS_POLL_MS } from './poller.ts'

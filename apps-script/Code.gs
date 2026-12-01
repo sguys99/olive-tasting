@@ -17,7 +17,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-01.2',
+  VERSION: '2026-12-01.3',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -53,7 +53,7 @@ const CONFIG = {
     BODY_MAX: 4000 // 요청 본문 최대 길이 (문자)
   },
 
-  LOCK_WAIT_MS: 10000, // 쓰기 잠금 획득 대기 시간
+  LOCK_WAIT_MS: 13000, // 쓰기 잠금 획득 대기 시간 (12명 동시 저장 실측 최대 13초. 클라이언트 응답 대기 20초보다 짧게)
   ADMIN_LOCK_WAIT_MS: 30000, // 운영 함수(deleteTestData)의 잠금 대기 시간
   RESULTS_CACHE_SECONDS: 5, // results 집계 캐시 (쓰기 시 즉시 무효화)
   IDS_CACHE_SECONDS: 300, // 토큰 확인용 참석자 id 목록 캐시 (신규 입장 시 갱신)
@@ -260,6 +260,9 @@ const HANDLERS = {
 /**
  * join: 같은 회차 + 같은 이름 + 같은 전화번호면 기존 참석자 복원, 아니면 신규 등록
  * - 복원은 쓰기 잠금 이후에도 허용, 신규 등록은 거부
+ * - clientToken(선택): 휴대폰이 미리 만든 UUID. 신규 등록 때 아직 쓰이지 않은 값이면 그대로 id로 쓴다
+ *   (낙관적 입장: 휴대폰은 응답 전에 이 토큰으로 기록을 쌓아 둔다). 형식이 어긋나거나 이미 쓰인 값이면 서버 UUID
+ * - 같은 clientToken으로 다시 오면(재전송) 이름과 전화번호가 같으므로 복원으로 응답한다 (멱등)
  * - 응답에 이름과 전화번호를 넣지 않는다
  */
 function handleJoin_(req, eventId, event) {
@@ -267,6 +270,7 @@ function handleJoin_(req, eventId, event) {
   const phone = cleanPhone_(req.phone);
   if (req.consentPrivacy !== true) fail_('invalid_input');
   if (typeof req.consentSms !== 'boolean') fail_('invalid_input');
+  const clientToken = cleanClientToken_(req.clientToken);
 
   // 잠금 없이 먼저 찾아본다 (복원은 쓰기가 없음)
   const found = findParticipantByIdentity_(readColumns_('participants', 'consent_sms').rows, eventId, name, phone);
@@ -274,13 +278,14 @@ function handleJoin_(req, eventId, event) {
 
   if (isWriteLocked_(event)) fail_('write_locked');
 
-  const id = Utilities.getUuid();
   const outcome = withLock_(function () {
-    // 연속 탭으로 같은 사람이 두 번 들어오는 경우를 막기 위해 잠금 안에서 다시 확인
+    // 연속 탭, 재전송으로 같은 사람이 두 번 들어오는 경우를 막기 위해 잠금 안에서 다시 확인
     const table = readColumns_('participants', 'consent_sms');
     const again = findParticipantByIdentity_(table.rows, eventId, name, phone);
     if (again) return { found: again };
 
+    // 다른 사람이 이미 쓴 clientToken이면 서버 UUID (id는 회차와 무관하게 유일)
+    const id = clientToken && !hasParticipantId_(table.rows, clientToken) ? clientToken : Utilities.getUuid();
     const now = new Date();
     writeNewRow_(table.sheet, 'participants', table.lastRow + 1, {
       id: id,
@@ -291,14 +296,14 @@ function handleJoin_(req, eventId, event) {
       consent_sms: req.consentSms,
       created_at: now
     });
-    return { ids: participantIdsOf_(table.rows, eventId).concat(id) };
+    return { id: id, ids: participantIdsOf_(table.rows, eventId).concat(id) };
   });
 
   // 복원 응답 조립(ratings 읽기)과 캐시 갱신은 잠금을 푼 뒤에 한다
   if (outcome.found) return restoreResponse_(outcome.found, eventId, event);
   invalidateResults_(eventId);
   putParticipantIds_(eventId, outcome.ids);
-  return { ok: true, token: id, consentSms: req.consentSms, restored: false, ratings: [] };
+  return { ok: true, token: outcome.id, consentSms: req.consentSms, restored: false, ratings: [] };
 }
 
 /** saveRating: 참석자 x 제품당 1행 upsert. hidden은 기존 값 유지(신규 false) */
@@ -633,6 +638,15 @@ function findParticipantByIdentity_(rows, eventId, name, phone) {
   return null;
 }
 
+/** 회차와 무관하게 participants에 이 id가 있는지 */
+function hasParticipantId_(rows, id) {
+  const c = COL.participants;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][c.id]).trim().toLowerCase() === id) return true;
+  }
+  return false;
+}
+
 /** 토큰에 해당하는 참석자의 데이터 행 인덱스(0부터). 없으면 -1 */
 function findParticipantRow_(rows, token, eventId) {
   const c = COL.participants;
@@ -876,6 +890,12 @@ function cleanTags_(value, group) {
 
 function cleanToken_(value) {
   if (typeof value !== 'string' || !TOKEN_PATTERN.test(value)) fail_('invalid_token');
+  return value.toLowerCase();
+}
+
+/** join의 clientToken: UUID 형식이면 소문자로, 없거나 어긋나면 null (오류로 막지 않고 서버 UUID로 대체) */
+function cleanClientToken_(value) {
+  if (typeof value !== 'string' || !TOKEN_PATTERN.test(value)) return null;
   return value.toLowerCase();
 }
 

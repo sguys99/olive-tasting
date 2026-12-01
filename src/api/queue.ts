@@ -1,4 +1,6 @@
-// 재전송 큐. 쓰기 요청(saveRating, updateProfile, logClick)을 localStorage에 남겨 두고 성공할 때까지 보낸다
+// 재전송 큐. 쓰기 요청(join, saveRating, updateProfile, logClick)을 localStorage에 남겨 두고 성공할 때까지 보낸다
+// - join(낙관적 입장의 등록)이 큐에 있는 동안 그 clientToken을 쓰는 요청은 보류한다 (등록 전에 보내면 invalid_token)
+//   등록이 끝나면 보류가 풀리고, 서버가 다른 토큰을 주면(복원) retoken으로 보류 요청의 토큰을 바꾼다
 // - 같은 키(같은 참석자, 같은 제품의 saveRating 등)는 마지막 값 하나로 합친다
 // - 같은 키가 전송 중이면 끝난 뒤 최신 값으로 한 번만 다시 보낸다 (연속 탭 중복 전송 방지)
 // - 모아 보내기 창: debounceMs 동안 같은 키 입력이 멈추면 보낸다 (선호와 태그 1초, 메모 1.5초)
@@ -8,7 +10,8 @@
 
 import { browserEnv, systemClock, type Clock, type PageEnv, type TimerHandle } from './env.ts'
 import { isObject, readJson, writeJson, type KeyValueStorage } from './storage.ts'
-import { isRetryable, type ApiFailure, type ApiResult, type QueuedRequest } from './types.ts'
+import { isUuid } from '../lib/validate.ts'
+import { isRetryable, type ApiFailure, type ApiResult, type QueuedRequest, type TokenRequest } from './types.ts'
 
 export const QUEUE_STORAGE_KEY = 'vp-queue'
 const QUEUE_VERSION = 1
@@ -55,15 +58,27 @@ export function ratingKey(eventId: string, token: string, productId: string): st
   return `saveRating|${eventId}|${token}|${productId}`
 }
 
+/** updateProfile 합치기 키 */
+export function profileKey(eventId: string, token: string): string {
+  return `updateProfile|${eventId}|${token}`
+}
+
+/** join 키. 같은 clientToken의 등록은 마지막 입력 하나로 합친다 */
+export function joinKey(eventId: string, clientToken: string): string {
+  return `join|${eventId}|${clientToken}`
+}
+
 let clickSeq = 0
 
 /** 요청의 합치기 키. logClick은 클릭마다 따로 */
 export function queueKey(req: QueuedRequest): string {
   switch (req.action) {
+    case 'join':
+      return joinKey(req.eventId, req.clientToken)
     case 'saveRating':
       return ratingKey(req.eventId, req.token, req.productId)
     case 'updateProfile':
-      return `updateProfile|${req.eventId}|${req.token}`
+      return profileKey(req.eventId, req.token)
     case 'logClick':
       return `logClick|${req.eventId}|${req.token}|${req.productId}|${req.type}|${Date.now()}-${++clickSeq}`
   }
@@ -98,6 +113,11 @@ export interface SyncQueueOptions {
   maxConcurrent?: number
   onSuccess?: (req: QueuedRequest, data: unknown) => void
   onReject?: (req: QueuedRequest, error: ApiFailure) => void
+  /**
+   * 큐 밖의 이유로 보류할 요청 (예: 등록에 실패한 세션의 기록). 같은 clientToken의 join이 큐에 있으면 묻지 않고 보류
+   * 보류가 풀릴 조건이 바뀌면 flush()로 다시 확인시킨다
+   */
+  isHeld?: (req: TokenRequest) => boolean
 }
 
 export interface EnqueueOptions {
@@ -114,6 +134,13 @@ export interface SyncQueue {
   /** 모아 보내기 창에서 기다리는 요청(선호, 태그, 메모)을 지금 보낸다 (화면을 떠날 때, 결과 조회 직전) */
   flushDebounced(): void
   hasPending(key: string): boolean
+  /** 남아 있는 요청 (보류 포함, 넣은 순서) */
+  list(): QueuedRequest[]
+  /**
+   * from 토큰으로 쌓인 요청(join 제외)을 to 토큰으로 바꾼다 (복원으로 서버 토큰이 다를 때)
+   * 같은 키가 이미 있으면 옮겨 온 요청이 최신 값으로 덮는다
+   */
+  retoken(eventId: string, from: string, to: string): void
   getStatus(): SaveStatus
   /** 상태가 바뀔 때마다 호출. 해제 함수를 돌려준다 */
   subscribe(listener: (status: SaveStatus) => void): () => void
@@ -125,17 +152,23 @@ export interface SyncQueue {
   dispose(): void
 }
 
-const QUEUED_ACTIONS = new Set(['saveRating', 'updateProfile', 'logClick'])
+const TOKEN_ACTIONS = new Set(['saveRating', 'updateProfile', 'logClick'])
+
+function isStoredRequest(req: Record<string, unknown>): boolean {
+  if (typeof req.eventId !== 'string' || typeof req.action !== 'string') return false
+  if (req.action === 'join') {
+    return isUuid(req.clientToken) && typeof req.name === 'string' && typeof req.phone === 'string' && typeof req.consentSms === 'boolean'
+  }
+  return TOKEN_ACTIONS.has(req.action) && typeof req.token === 'string'
+}
 
 function parseStored(raw: unknown): { key: string; req: QueuedRequest }[] {
   if (!isObject(raw) || raw.v !== QUEUE_VERSION || !Array.isArray(raw.entries)) return []
   const out: { key: string; req: QueuedRequest }[] = []
   for (const item of raw.entries as unknown[]) {
     if (!isObject(item) || typeof item.key !== 'string' || !isObject(item.req)) continue
-    const req = item.req
-    if (typeof req.action !== 'string' || !QUEUED_ACTIONS.has(req.action)) continue
-    if (typeof req.token !== 'string' || typeof req.eventId !== 'string') continue
-    out.push({ key: item.key, req: req as unknown as QueuedRequest })
+    if (!isStoredRequest(item.req)) continue
+    out.push({ key: item.key, req: item.req as unknown as QueuedRequest })
   }
   return out
 }
@@ -151,6 +184,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     maxConcurrent = 2,
     onSuccess,
     onReject,
+    isHeld,
   } = options
   const backoff: BackoffOptions = { ...DEFAULT_BACKOFF, ...options.backoff }
 
@@ -179,13 +213,28 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     })
   }
 
+  /** 등록(join)이 끝나지 않은 토큰의 요청이면 보내지 않고 둔다 */
+  function held(e: Entry): boolean {
+    const req = e.req
+    if (req.action === 'join') return false
+    if (entries.has(joinKey(req.eventId, req.token))) return true
+    try {
+      return isHeld?.(req) ?? false
+    } catch {
+      return false
+    }
+  }
+
   function computeStatus(): SaveStatus {
     const pending = entries.size
     if (pending === 0) {
       if (lastRejected) return { state: 'error', pending, error: lastRejected, lastSavedAt }
       return { state: lastSavedAt === undefined ? 'idle' : 'saved', pending, lastSavedAt }
     }
-    const waitingRetry = [...entries.values()].every((e) => e.attempts > 0 && !inFlight.has(e.key))
+    const active = [...entries.values()].filter((e) => !held(e))
+    // 남은 요청이 모두 보류: 등록 실패로 막혀 있다 (다시 입장해야 풀림)
+    if (active.length === 0) return { state: 'error', pending, error: lastRejected, lastSavedAt }
+    const waitingRetry = active.every((e) => e.attempts > 0 && !inFlight.has(e.key))
     if (!env.isOnline() || waitingRetry) return { state: 'offline', pending, error: lastRetryable, lastSavedAt }
     return { state: 'saving', pending, lastSavedAt }
   }
@@ -222,7 +271,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
 
   function isSettled(): boolean {
     const now = clock.now()
-    return inFlight.size === 0 && ![...entries.values()].some((e) => readyAt(e) <= now)
+    return inFlight.size === 0 && ![...entries.values()].some((e) => readyAt(e) <= now && !held(e))
   }
 
   function scheduleWake(): void {
@@ -230,7 +279,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     const now = clock.now()
     let next = Infinity
     for (const e of entries.values()) {
-      if (inFlight.has(e.key)) continue
+      if (inFlight.has(e.key) || held(e)) continue
       const at = readyAt(e)
       if (at > now && at < next) next = at
     }
@@ -255,7 +304,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     const now = clock.now()
     for (const entry of entries.values()) {
       if (inFlight.size >= maxConcurrent) break
-      if (inFlight.has(entry.key) || readyAt(entry) > now) continue
+      if (inFlight.has(entry.key) || readyAt(entry) > now || held(entry)) continue
       dispatch(entry)
     }
     scheduleWake()
@@ -362,6 +411,38 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     pump()
   }
 
+  function retoken(eventId: string, from: string, to: string): void {
+    if (disposed || from === to) return
+    let moved = false
+    for (const entry of [...entries.values()]) {
+      const req = entry.req
+      if (req.action === 'join' || req.eventId !== eventId || req.token !== from) continue
+      // 보류 중인 요청은 전송 중일 수 없다. 혹시 전송 중이면 끝난 결과를 따른다
+      if (inFlight.has(entry.key)) continue
+      const next: QueuedRequest = { ...req, token: to }
+      const key = queueKey(next)
+      entries.delete(entry.key)
+      const existing = entries.get(key)
+      if (existing) {
+        existing.req = next
+        existing.version += 1
+        existing.attempts = 0
+        existing.retryAt = 0
+        existing.debounceUntil = Math.max(existing.debounceUntil, entry.debounceUntil)
+        if (entry.maxWaitUntil > 0) {
+          existing.maxWaitUntil = existing.maxWaitUntil > 0 ? Math.min(existing.maxWaitUntil, entry.maxWaitUntil) : entry.maxWaitUntil
+        }
+      } else {
+        entries.set(key, { ...entry, key, req: next })
+      }
+      moved = true
+    }
+    if (moved) {
+      persist()
+      pump()
+    }
+  }
+
   const unsubscribes = [env.onOnline(flush), env.onVisible(flush), env.onHidden(flushDebounced)]
 
   // 복원한 요청이 있으면 시작하자마자 보낸다
@@ -372,6 +453,8 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     flush,
     flushDebounced,
     hasPending: (key) => entries.has(key),
+    list: () => [...entries.values()].map((e) => e.req),
+    retoken,
     getStatus: () => status,
     subscribe(listener) {
       listeners.add(listener)

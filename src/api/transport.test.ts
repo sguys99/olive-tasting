@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeClock } from './test-helpers.ts'
-import { createHttpTransport, getApiMode, toResult } from './transport.ts'
+import { createHttpTransport, DEFAULT_TIMEOUT_MS, getApiMode, toResult } from './transport.ts'
 
 const URL = 'https://script.google.com/macros/s/TEST/exec'
 const req = { action: 'results', token: '00000000-0000-4000-8000-000000000001', eventId: '20261208-picb' } as const
@@ -60,7 +60,6 @@ describe('전송 계층', () => {
     let signal: AbortSignal | undefined
     const api = createHttpTransport({
       url: URL,
-      timeoutMs: 15_000,
       clock,
       log: () => {},
       fetch: (_url, init) => {
@@ -70,10 +69,10 @@ describe('전송 계층', () => {
     })
     let result: unknown
     void api(req).then((r) => (result = r))
-    await clock.advance(14_999)
+    await clock.advance(DEFAULT_TIMEOUT_MS - 1)
     expect(result).toBeUndefined()
     await clock.advance(1)
-    expect(result).toMatchObject({ ok: false, error: 'timeout', ms: 15_000 })
+    expect(result).toMatchObject({ ok: false, error: 'timeout', ms: 20_000 })
     expect(signal?.aborted).toBe(true)
   })
 

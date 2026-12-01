@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { backoffDelay, createSyncQueue, DEFAULT_BACKOFF, QUEUE_STORAGE_KEY, type SaveStatus } from './queue.ts'
 import { createMemoryStorage } from './storage.ts'
-import { createFakeClock, createFakeEnv, deferred, type Deferred } from './test-helpers.ts'
+import { createFakeClock, createFakeEnv, deferred, flushPromises, type Deferred } from './test-helpers.ts'
 import type { ApiFailure, ApiResult, QueuedRequest, SaveRatingRequest } from './types.ts'
 
 const TOKEN = '00000000-0000-4000-8000-000000000001'
@@ -338,5 +338,53 @@ describe('재전송 큐', () => {
     queue.enqueue(click)
     await clock.advance(0)
     expect(calls).toHaveLength(2)
+  })
+
+  it('join이 큐에 있으면 같은 토큰 요청은 보류, retoken으로 서버 토큰으로 바꾸고 같은 키는 최신 값으로 덮는다', async () => {
+    const { calls, send } = manualSend()
+    const { queue, clock } = setup(send)
+    const SERVER = '00000000-0000-4000-8000-000000000002'
+    queue.enqueue({ action: 'join', eventId: EVENT, name: '홍길동', phone: '01000000000', consentPrivacy: true, consentSms: false, clientToken: TOKEN })
+    queue.enqueue(rating('trofico-4drops', 3))
+    queue.enqueue({ action: 'updateProfile', token: TOKEN, eventId: EVENT, consentSms: true })
+    // 이전 방문에서 서버 토큰으로 못 보낸 같은 제품 기록 (전송 중)
+    queue.enqueue({ ...rating('trofico-4drops', 1), token: SERVER })
+    await clock.advance(10_000)
+    expect(calls.map((c) => c.req.action)).toEqual(['join', 'saveRating'])
+    expect(calls[1]?.req).toMatchObject({ token: SERVER, rating: 1 })
+    let settled = false
+    void queue.whenSettled().then(() => (settled = true))
+    await clock.advance(0)
+    expect(settled).toBe(false)
+
+    queue.retoken(EVENT, TOKEN, SERVER)
+    calls[0]?.reply.resolve({ ok: true, data: {}, ms: 1 })
+    await clock.advance(0)
+    expect(calls[2]?.req).toMatchObject({ action: 'updateProfile', token: SERVER })
+    // 전송 중이던 같은 키는 끝난 뒤 옮겨 온 최신 값(선호 3)으로 한 번 더
+    calls[1]?.reply.resolve(OK)
+    await clock.advance(0)
+    expect(calls[3]?.req).toMatchObject({ action: 'saveRating', token: SERVER, rating: 3 })
+    expect(queue.list().every((r) => r.action !== 'join' && r.token === SERVER)).toBe(true)
+    calls[2]?.reply.resolve(OK)
+    calls[3]?.reply.resolve(OK)
+    await clock.advance(0)
+    expect(queue.getStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    expect(settled).toBe(true)
+  })
+
+  it('isHeld: 밖에서 보류한 요청만 남으면 error 상태, 풀리면 flush로 보낸다', async () => {
+    const { calls, send } = scriptedSend(() => OK)
+    let hold = true
+    const queue = createSyncQueue({ send, storage: createMemoryStorage(), clock: createFakeClock(), env: createFakeEnv(), isHeld: () => hold })
+    queue.enqueue(rating('trofico-4drops', 3))
+    await flushPromises()
+    expect(calls).toHaveLength(0)
+    expect(queue.getStatus()).toMatchObject({ state: 'error', pending: 1 })
+    hold = false
+    queue.flush()
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+    expect(queue.getStatus()).toMatchObject({ state: 'saved', pending: 0 })
   })
 })

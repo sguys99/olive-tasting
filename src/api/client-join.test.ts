@@ -1,0 +1,262 @@
+// 낙관적 입장: 즉시 반환, 등록 전 요청 보류(게이트), 복원 시 토큰 교체와 병합, 재전송 멱등, 등록 실패 상태
+import { describe, expect, it } from 'vitest'
+import { createApiClient, RATING_COALESCE_MS, type ResultsOutcome } from './client.ts'
+import { createMockServer, createMockTransport, MOCK_KEYS } from './mock.ts'
+import { QUEUE_STORAGE_KEY } from './queue.ts'
+import { sessionKey, type Session } from './session.ts'
+import { createMemoryStorage } from './storage.ts'
+import { createFakeClock, createFakeEnv, deferred, type FakeClock } from './test-helpers.ts'
+import type { ApiFailure, ApiRequest, Transport } from './types.ts'
+
+const EVENT = '20261208-picb'
+// 테스트 데이터는 가짜 값만
+const PERSON = { name: '홍길동', phone: '010-0000-0000', consentPrivacy: true, consentSms: false }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+interface SetupOptions {
+  /** 목 서버 데이터 저장소 (기기 두 대가 같은 서버를 쓰는 경우 공유) */
+  serverStorage?: ReturnType<typeof createMemoryStorage>
+  storage?: ReturnType<typeof createMemoryStorage>
+  clock?: FakeClock
+  fail?: (req: ApiRequest) => ApiFailure | null
+}
+
+/** hold()를 부르면 그 뒤 join 응답을 release()까지 붙잡는다 */
+function setup(options: SetupOptions = {}) {
+  const serverStorage = options.serverStorage ?? createMemoryStorage()
+  const storage = options.storage ?? createMemoryStorage()
+  const clock = options.clock ?? createFakeClock()
+  const env = createFakeEnv()
+  const server = createMockServer({ storage: serverStorage, clock, seed: false })
+  const mock = createMockTransport({
+    storage: serverStorage,
+    server,
+    clock,
+    delayMs: [0, 0],
+    log: () => {},
+    ...(options.fail ? { fail: options.fail } : {}),
+  })
+  const sent: ApiRequest[] = []
+  let gate: ReturnType<typeof deferred<void>> | undefined
+  const transport = (async (req: ApiRequest) => {
+    sent.push(req)
+    if (req.action === 'join' && gate) await gate.promise
+    return mock(req)
+  }) as Transport
+  const client = createApiClient({ transport, mode: 'mock', storage, clock, env, random: () => 0.5 })
+  return {
+    client,
+    storage,
+    serverStorage,
+    clock,
+    env,
+    sent,
+    hold: () => void (gate = deferred<void>()),
+    release: () => {
+      gate?.resolve()
+      gate = undefined
+    },
+  }
+}
+
+const actions = (sent: ApiRequest[]) => sent.map((r) => r.action)
+
+describe('낙관적 입장', () => {
+  it('입력 검증 후 기기 토큰으로 바로 세션을 열고, 등록은 백그라운드로 보낸다', async () => {
+    const { client, clock, sent, storage, hold, release } = setup()
+    hold()
+    const out = client.join(EVENT, PERSON)
+    // Promise가 아닌 즉시 결과
+    expect(out).toMatchObject({ ok: true, pending: true })
+    if (!out.ok) return
+    expect(out.session.token).toMatch(UUID)
+    expect(client.getSession(EVENT)).toMatchObject({ token: out.session.token, registration: 'pending', consentSms: false, records: {} })
+    expect(sent[0]).toMatchObject({ action: 'join', phone: '01000000000', clientToken: out.session.token })
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saving', pending: 1 })
+
+    release()
+    await clock.advance(0)
+    // 신규 등록: 서버가 clientToken을 그대로 id로 쓴다
+    expect(client.getSession(EVENT)).toMatchObject({ token: out.session.token, registration: 'registered' })
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    // 등록이 끝나면 기기 저장소에 이름과 전화번호가 남지 않는다
+    const dump = JSON.stringify(storage.dump())
+    expect(dump).not.toContain('홍길동')
+    expect(dump).not.toContain('0100000')
+  })
+
+  it('입력 오류, 없는 회차는 세션을 만들지 않고 바로 거부', () => {
+    const { client, sent } = setup()
+    expect(client.join(EVENT, { ...PERSON, name: ' ' })).toMatchObject({ ok: false, error: 'invalid_input', fields: { name: 'name_required' } })
+    expect(client.join('nope', PERSON)).toEqual({ ok: false, error: 'unknown_event' })
+    expect(client.getSession(EVENT)).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('게이트: 등록 전 저장, 동의 변경, 클릭은 보류했다가 등록 뒤 같은 토큰으로 보낸다', async () => {
+    const { client, clock, sent, hold, release } = setup()
+    hold()
+    client.join(EVENT, PERSON)
+    const token = client.getSession(EVENT)?.token
+    expect(client.saveRating(EVENT, 'trofico-4drops', { rating: 3, tags: ['풀향'] })).toMatchObject({ ok: true, queued: true })
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
+    expect(client.logClick(EVENT, 'trofico-4drops', 'shop')).toEqual({ ok: true })
+    // 세션(화면)에는 바로 반영
+    expect(client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(3)
+    await clock.advance(RATING_COALESCE_MS + 5_000)
+    expect(actions(sent)).toEqual(['join'])
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saving', pending: 4 })
+
+    // 등록 전 결과 조회는 not_registered
+    const results = client.fetchResults(EVENT)
+    await clock.advance(5_000)
+    expect(await results).toEqual({ ok: false, error: 'not_registered', ms: 0 })
+
+    release()
+    await clock.advance(0)
+    expect(actions(sent).slice(1).sort()).toEqual(['logClick', 'saveRating', 'updateProfile'])
+    expect(sent.slice(1).every((r) => 'token' in r && r.token === token)).toBe(true)
+    // 서버가 받아들였다 (invalid_token으로 버려지지 않음)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: true, records: { 'trofico-4drops': { updatedAt: expect.any(String) } } })
+    const res: ResultsOutcome = await client.fetchResults(EVENT)
+    expect(res.ok).toBe(true)
+  })
+
+  it('복원: 다른 기기에서 같은 이름 + 전화번호로 들어오면 서버 토큰으로 바꾸고 기록을 병합한다', async () => {
+    const serverStorage = createMemoryStorage()
+    const clock = createFakeClock()
+    // 기기 A: 2종 저장, 문자 수신 동의
+    const a = setup({ serverStorage, clock })
+    a.client.join(EVENT, { ...PERSON, consentSms: true })
+    a.client.saveRating(EVENT, 'trofico-4drops', { rating: 3, memo: 'A 메모' })
+    a.client.saveRating(EVENT, 'vassilakis-mg200', { rating: 2, tags: ['고소함'] })
+    await clock.advance(RATING_COALESCE_MS)
+    const tokenA = a.client.getSession(EVENT)?.token
+    expect(a.client.getSaveStatus().state).toBe('saved')
+
+    // 기기 B: 등록 응답 전에 1종은 다시 저장(아직 안 보낸 변경), 1종은 선호 없는 초안
+    const b = setup({ serverStorage, clock })
+    b.hold()
+    b.client.join(EVENT, PERSON)
+    const tokenB = b.client.getSession(EVENT)?.token
+    expect(tokenB).not.toBe(tokenA)
+    b.client.saveRating(EVENT, 'trofico-4drops', { rating: 1 })
+    b.client.saveRating(EVENT, 'valeri-dark', { tags: ['단맛'] })
+    const seen: Session['registration'][] = []
+    b.client.subscribeSession(EVENT, (s) => s && seen.push(s.registration))
+    await clock.advance(RATING_COALESCE_MS)
+    b.release()
+    await clock.advance(0)
+
+    const session = b.client.getSession(EVENT)
+    expect(session).toMatchObject({ token: tokenA, registration: 'registered', consentSms: true })
+    expect(seen).toContain('registered')
+    // 아직 안 보낸 기기 변경 우선, 기기에 없는 제품은 서버 기록, 서버에 없는 초안은 유지
+    expect(session?.records['trofico-4drops']).toMatchObject({ rating: 1, memo: '' })
+    expect(session?.records['vassilakis-mg200']).toMatchObject({ rating: 2, tags: ['고소함'], updatedAt: expect.any(String) })
+    expect(session?.records['valeri-dark']).toMatchObject({ tags: ['단맛'] })
+    expect(session?.records['valeri-dark']?.rating).toBeUndefined()
+    // 보류했던 저장은 서버 토큰으로 바뀌어 전송
+    const saves = b.sent.filter((r) => r.action === 'saveRating')
+    expect(saves).toEqual([expect.objectContaining({ token: tokenA, productId: 'trofico-4drops', rating: 1 })])
+    expect(b.client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    expect(JSON.stringify(b.storage.dump())).not.toContain(tokenB)
+
+    // 서버에도 기기 B의 변경이 반영됐다 (기기 A가 다시 들어오면 보인다)
+    const c = setup({ serverStorage, clock })
+    c.client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(c.client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(1)
+  })
+
+  it('재전송 멱등: 서버는 처리했는데 응답만 timeout이면 다시 보내 같은 토큰으로 복원 응답', async () => {
+    let joins = 0
+    const { client, clock, sent, serverStorage } = setup({
+      fail: (req) => (req.action === 'join' && ++joins === 1 ? 'timeout' : null),
+    })
+    client.join(EVENT, PERSON)
+    const token = client.getSession(EVENT)?.token
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 2 })
+    await clock.advance(0)
+    expect(client.getSession(EVENT)?.registration).toBe('pending')
+    expect(client.getSaveStatus()).toMatchObject({ state: 'offline', error: 'timeout' })
+
+    await clock.advance(2_000) // 첫 백오프
+    expect(actions(sent)).toEqual(['join', 'join', 'saveRating'])
+    expect(sent[1]).toMatchObject({ clientToken: token })
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    // 서버 참석자는 1명
+    const db = JSON.parse(serverStorage.getItem(MOCK_KEYS.db) ?? '{}') as { participants: unknown[] }
+    expect(db.participants).toHaveLength(1)
+  })
+
+  it('등록 실패(write_locked 등): 실패 상태를 알리고 기록은 지키며, 다시 입장하면 같은 토큰으로 재시도', async () => {
+    const { client, clock, sent, serverStorage } = setup()
+    serverStorage.setItem(MOCK_KEYS.writeLocked, '1')
+    const seen: (string | undefined)[] = []
+    client.subscribeSession(EVENT, (s) => seen.push(s ? `${s.registration}${s.joinError ? `:${s.joinError}` : ''}` : undefined))
+    client.join(EVENT, PERSON)
+    const token = client.getSession(EVENT)?.token
+    client.saveRating(EVENT, 'trofico-4drops', { rating: 3 })
+    await clock.advance(RATING_COALESCE_MS + 60_000)
+
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'failed', joinError: 'write_locked' })
+    expect(seen).toContain('failed:write_locked')
+    expect(client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(3)
+    // 보류한 저장은 보내지 않고 남겨 둔다 (보내면 invalid_token으로 버려짐)
+    expect(actions(sent)).toEqual(['join'])
+    expect(client.getSaveStatus()).toMatchObject({ state: 'error', pending: 1, error: 'write_locked' })
+    expect(await client.fetchResults(EVENT)).toEqual({ ok: false, error: 'not_registered', ms: 0 })
+
+    // 다시 입장: 같은 토큰, 기록 유지
+    serverStorage.removeItem(MOCK_KEYS.writeLocked)
+    const again = client.join(EVENT, PERSON)
+    expect(again.ok && again.session).toMatchObject({ token, registration: 'pending', records: { 'trofico-4drops': { rating: 3 } } })
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+    expect(client.getSession(EVENT)?.joinError).toBeUndefined()
+    expect(actions(sent)).toEqual(['join', 'join', 'saveRating'])
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+  })
+
+  it('새로고침: 등록 요청과 보류한 기록이 저장소에 남아 이어서 보낸다', async () => {
+    const storage = createMemoryStorage()
+    const serverStorage = createMemoryStorage()
+    const clock = createFakeClock()
+    const first = setup({ storage, serverStorage, clock })
+    first.hold()
+    first.client.join(EVENT, PERSON)
+    const token = first.client.getSession(EVENT)?.token
+    first.client.saveRating(EVENT, 'trofico-4drops', { rating: 2 })
+    first.client.flushPending()
+    first.client.dispose()
+    // 응답 전에 페이지가 닫힘
+    expect(storage.getItem(sessionKey(EVENT))).toContain('"registration":"pending"')
+    expect(storage.getItem(QUEUE_STORAGE_KEY)).toContain('"action":"join"')
+
+    const second = setup({ storage, serverStorage, clock })
+    expect(second.client.getSession(EVENT)).toMatchObject({ token, registration: 'pending' })
+    await clock.advance(0)
+    expect(actions(second.sent)).toEqual(['join', 'saveRating'])
+    expect(second.client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+    expect(second.client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+  })
+
+  it('등록 요청이 사라진 pending 세션은 실패로 바꿔 다시 입장을 안내한다', () => {
+    const storage = createMemoryStorage({
+      [sessionKey(EVENT)]: JSON.stringify({
+        v: 2,
+        eventId: EVENT,
+        token: '00000000-0000-4000-8000-000000000009',
+        registration: 'pending',
+        consentSms: false,
+        records: {},
+        savedAt: '',
+      }),
+    })
+    const { client } = setup({ storage })
+    expect(client.getSession(EVENT)?.registration).toBe('failed')
+  })
+})
