@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { completionNotice, isNearIndex, memoCounter, pickStartIndex, revealScrollDelta, visibleSaveState } from './tastingFlow.ts'
+import { getEvent, type TastingEvent } from '../content/index.ts'
+import { completionNotice, groupResultsLink, isNearIndex, memoCounter, pickStartIndex, revealScrollDelta, visibleSaveState } from './tastingFlow.ts'
 
 const ORDER = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
 
@@ -100,5 +101,37 @@ describe('visibleSaveState', () => {
     expect(visibleSaveState('saving', confirmed)).toBe('saving')
     expect(visibleSaveState('offline', confirmed)).toBe('offline')
     expect(visibleSaveState('error', { registration: 'registered', records: {} })).toBe('error')
+  })
+})
+
+describe('groupResultsLink', () => {
+  const event = getEvent('20261208-picb') as TastingEvent
+  const [o1, o2, o3, b1, b2, b3] = event.order as [string, string, string, string, string, string]
+  const open = { oil: true, balsamic: true }
+
+  it('묶음 마지막 병이고 다음 묶음이 있으면, 그 묶음이 열렸을 때만', () => {
+    expect(groupResultsLink(event, o3, open)).toBe('oil')
+    expect(groupResultsLink(event, o3, { oil: false, balsamic: false })).toBeNull()
+    expect(groupResultsLink(event, o3, { oil: false, balsamic: true })).toBeNull()
+  })
+
+  it('묶음 중간 병과 회차 마지막 병(기록 마치기 자리)에는 두지 않는다', () => {
+    for (const id of [o1, o2, b1, b2, b3]) expect(groupResultsLink(event, id, open)).toBeNull()
+  })
+
+  it('묶음 순서가 바뀐 회차는 앞 묶음의 마지막 병에', () => {
+    const swapped: TastingEvent = {
+      ...event,
+      groups: [...event.groups].reverse(),
+      order: [b1, b2, b3, o1, o2, o3],
+    }
+    expect(groupResultsLink(swapped, b3, open)).toBe('balsamic')
+    expect(groupResultsLink(swapped, o3, open)).toBeNull()
+  })
+
+  it('회차에 없는 제품, 묶음이 하나인 회차는 null', () => {
+    expect(groupResultsLink(event, 'unknown', open)).toBeNull()
+    const single: TastingEvent = { ...event, groups: event.groups.slice(0, 1), order: [o1, o2, o3] }
+    expect(groupResultsLink(single, o3, open)).toBeNull()
   })
 })

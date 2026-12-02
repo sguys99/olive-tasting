@@ -309,6 +309,8 @@ export interface TastingCopy {
   /** {group}은 tasting.json 묶음 이름 */
   nextGroup: string
   unlocked: Record<ProductGroup, string> & { action: string }
+  /** 묶음 마지막 병 아래 결과 링크 ("오일 결과 보기 →"). 묶음이 열렸을 때만 (src/lib/tastingFlow.ts groupResultsLink) */
+  resultsLink: Record<ProductGroup, string>
   /** {total}은 회차 제품 수 */
   allDone: string
   writeLocked: string

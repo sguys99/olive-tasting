@@ -37,6 +37,7 @@ import { isCircledSymbol } from '../lib/symbol.ts'
 import { isTagsFull } from '../lib/tastingInput.ts'
 import {
   completionNotice,
+  groupResultsLink,
   isNearIndex,
   memoCounter,
   pickStartIndex,
@@ -53,6 +54,7 @@ import { EventNotFound } from './EventNotFound.tsx'
  * - 지금 보는 병은 주소 ?p=<제품 ID>에 남긴다(replace). 새로고침, 상세에서 돌아올 때 같은 병을 연다
  * - 입력은 useTastingRecords가 세션에 먼저 반영하고 큐가 보낸다. 화면을 떠나면(상세, 결과, 내 기록) 모아 둔 저장을 바로 보낸다
  * - 레일은 아직 서버에 가지 않은 병을 절반 밑선으로 보여 주고, 마지막 병 "다음" 자리에는 "기록 마치기"를 둔다 (12/2 저장 개선)
+ * - 묶음 결과가 열리면 그 묶음 마지막 병(③)의 "다음 A" 줄 아래에 "오일 결과 보기 →" (12/2 결정, tastingFlow groupResultsLink)
  */
 
 /** 병이 바뀔 때 이만큼 넘게 내려가 있으면 맨 위로 올린다 (7.4) */
@@ -262,6 +264,19 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     if (product.id !== products[currentRef.current]?.id) r.flushProduct(product.id)
   }
 
+  /** "오일 결과 보기 →": 남은 기록을 백오프 없이 지금 보내고(기다리지 않음) 결과로 간다. 결과 조회가 전송이 끝나길 기다린 뒤 묻는다 */
+  const resultsLink = (product: Product) => {
+    const group = groupResultsLink(event, product.id, r.unlocked)
+    if (!group) return undefined
+    return (
+      <div className="flex justify-end">
+        <RecordLink to={eventPath(eventId, 'results')} onClick={() => void r.flushAll()} arrow>
+          {copy.tasting.resultsLink[group]}
+        </RecordLink>
+      </div>
+    )
+  }
+
   const failed = session.registration === 'failed'
   const saveState = visibleSaveState(r.saveStatus.state, session)
 
@@ -320,6 +335,7 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
             onTag={(tag) => onTag(product, tag)}
             onMemo={(memo) => onMemo(product, memo)}
             onNext={() => goTo(i + 1)}
+            resultsLink={resultsLink(product)}
             // 마지막 병: "다음" 자리에 기록 마치기. 기록 기간이 끝났으면 보낼 것이 없으므로 "마지막 병" 그대로
             renderFooter={
               i === products.length - 1 && !r.writeLocked
@@ -366,6 +382,8 @@ interface TastingSlideProps {
   onNext: () => void
   /** 위치("n/6")와 "다음" 줄을 대신 그린다 (마지막 병의 기록 마치기) */
   renderFooter?: (position: ReactNode) => ReactNode
+  /** "다음" 줄 아래 한 줄 (묶음 결과 링크) */
+  resultsLink?: ReactNode
 }
 
 /** 한 병의 기록 카드: 무대 → 제품명과 한 줄 소개, 제품 보기 → 선호 → (열림) 향미, 메모 → 위치와 다음 병 */
@@ -387,6 +405,7 @@ function TastingSlide({
   onMemo,
   onNext,
   renderFooter,
+  resultsLink,
 }: TastingSlideProps) {
   const t = copy.tasting
   const rated = record.rating !== undefined
@@ -490,6 +509,8 @@ function TastingSlide({
             )}
           </div>
         )}
+        {/* 마지막 병에는 오지 않는다 (groupResultsLink) */}
+        {resultsLink}
       </div>
     </section>
   )

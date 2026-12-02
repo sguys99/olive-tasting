@@ -1,8 +1,8 @@
 // 시음 순서 화면의 흐름 판단 (basic-plan 4.2, DESIGN.md 5.5, 5.6, 7.4)
 // 처음 열 병, 병을 기록한 뒤의 알림, 첫 선호 뒤 자동 스크롤 거리를 정한다. 화면은 src/pages/Tasting.tsx
 
-import type { ProductGroup, ProductId } from '../content/index.ts'
-import type { ProgressCount } from './record.ts'
+import type { ProductGroup, ProductId, TastingEvent } from '../content/index.ts'
+import { getGroupProductIds, getProductGroup, type ProgressCount } from './record.ts'
 
 /**
  * 처음 열 병의 순서 번호
@@ -37,6 +37,23 @@ export function completionNotice(
   if (group) return { kind: 'unlocked', group }
   if (next.total > 0 && next.done === next.total && prev.done < prev.total) return { kind: 'allDone' }
   return null
+}
+
+/**
+ * 이 병 아래에 둘 묶음 결과 링크 ("오일 결과 보기 →", 12/2 결정). 두지 않으면 null
+ * - 묶음의 마지막 병이고 뒤에 다음 묶음이 있을 때만. 회차의 마지막 병은 "기록 마치기"가 끝을 맡고 결과는 하단 탭으로 간다
+ * - 그 묶음 결과가 열렸을 때만. 한 번 열리면 선호를 지울 수 없으므로 계속 남는다
+ */
+export function groupResultsLink(
+  event: Pick<TastingEvent, 'groups' | 'order'>,
+  productId: ProductId,
+  unlocked: Readonly<Record<ProductGroup, boolean>>,
+): ProductGroup | null {
+  const index = event.order.indexOf(productId)
+  if (index < 0 || index === event.order.length - 1) return null
+  const group = getProductGroup(event, productId)
+  if (!group || getGroupProductIds(event, group).at(-1) !== productId) return null
+  return unlocked[group] ? group : null
 }
 
 /**

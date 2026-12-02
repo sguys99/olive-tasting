@@ -62,15 +62,15 @@ export function LineButton({
   )
 }
 
-/** 앱 안 이동(to) 또는 같은 화면의 동작(onClick). 둘 중 하나만 */
-type LinkTarget = { to: string; onClick?: never } | { to?: never; onClick: () => void }
+/** 앱 안 이동(to) 또는 같은 화면의 동작(onClick). to와 함께 준 onClick은 이동을 막지 않는다 (떠나기 전 남은 기록 보내기 등) */
+type LinkTarget = { to: string; onClick?: () => void } | { to?: never; onClick: () => void }
 
 type LinkProps = LinkTarget & { children: ReactNode; className?: string }
 
 function LinkOrButton({ to, onClick, className, children }: LinkProps & { className: string }) {
   if (to !== undefined) {
     return (
-      <Link to={to} className={className}>
+      <Link to={to} onClick={onClick} className={className}>
         {children}
       </Link>
     )
@@ -98,14 +98,16 @@ export function TextLink({ className = '', ...props }: LinkProps) {
 /**
  * 기록 이동 링크 ("기록 고치기", "이 병 기록하기"): body-sm text, 글자 바로 아래 1px line-2
  * 텍스트 링크보다 한 단계 크다. 기록 영역의 끝에 하나만 둔다
+ * arrow: 다른 화면으로 가는 링크("오일 결과 보기 →"). 화살표는 밑줄 밖, "다음 A →"와 같은 8px 간격
  */
-export function RecordLink({ className = '', children, ...props }: LinkProps) {
+export function RecordLink({ className = '', children, arrow = false, ...props }: LinkProps & { arrow?: boolean }) {
   return (
     <LinkOrButton
       {...props}
-      className={`group inline-flex min-h-touch items-center self-start text-body-sm text-text no-underline ${className}`}
+      className={`group inline-flex min-h-touch items-center gap-2 self-start text-body-sm text-text no-underline ${className}`}
     >
       <span className="border-b border-line-2 fx-state group-hover:border-ink">{children}</span>
+      {arrow ? <Arrow kind="next" /> : null}
     </LinkOrButton>
   )
 }
