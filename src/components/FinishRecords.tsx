@@ -32,8 +32,6 @@ export interface FinishRecordsProps {
   flushAll: () => Promise<FlushOutcome>
   /** 아직 기록하지 않은 병으로 이동 (트랙 순서 번호) */
   onGoto: (index: number) => void
-  /** 줄 왼쪽의 위치 표시 ("6/6") */
-  position: ReactNode
 }
 
 export function FinishRecords({
@@ -44,7 +42,6 @@ export function FinishRecords({
   registration,
   flushAll,
   onGoto,
-  position,
 }: FinishRecordsProps) {
   const f = copy.tasting.finish
   const [sending, setSending] = useState(false)
@@ -89,8 +86,7 @@ export function FinishRecords({
 
   return (
     <div className="mt-6">
-      <div className="flex items-center justify-between gap-3 text-label text-muted">
-        {position}
+      <div className="flex items-center justify-end gap-3 text-label text-muted">
         <button
           type="button"
           onClick={() => void finish()}

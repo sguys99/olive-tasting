@@ -35,8 +35,7 @@
   "notFound": {
     "title": "시음회를 찾을 수 없습니다",
     "body": "QR이나 받으신 링크의 주소가 맞는지 확인해 주세요.",
-    "link": "바나플레이스 둘러보기",
-    "linkSrSuffix": ", 새 탭에서 열림"
+    "link": "바나플레이스 둘러보기"
   },
   "ui": {
     "skipToContent": "본문으로 건너뛰기",
@@ -45,7 +44,9 @@
       "saved": "저장됨",
       "saving": "저장 중",
       "offline": "오프라인, 연결되면 저장",
-      "error": "저장 실패, 다시 보내는 중"
+      "error": "저장 실패, 다시 보내는 중",
+      "offlineShort": "오프라인",
+      "errorShort": "저장 실패"
     },
     "loading": "불러오는 중",
     "rail": {

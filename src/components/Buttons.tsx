@@ -10,6 +10,22 @@ import { Arrow } from './Arrow.tsx'
  * - 글자는 왼쪽 정렬. 화살표는 이동과 새 탭에만
  */
 
+/**
+ * 보이는 글자 + 읽기용 꼬리를 한 문장으로 읽힌다 (예: "제품 보기, ① 트로피코 4Drops")
+ * sr-only(position: absolute)는 블록처럼 다뤄져 앞뒤에 공백이 끼므로("제품 보기 , ①") 읽기 이름 전체를 sr-only 하나에 담고 보이는 글자는 aria-hidden
+ */
+export function SrLabel({ children, sr }: { children: ReactNode; sr: ReactNode }) {
+  return (
+    <>
+      <span aria-hidden="true">{children}</span>
+      <span className="sr-only">
+        {children}
+        {sr}
+      </span>
+    </>
+  )
+}
+
 type PrimaryButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children' | 'disabled'> & {
   children: ReactNode
 }
@@ -57,9 +73,7 @@ export function LineButton({
       className="group flex min-h-touch-lg w-full items-center justify-between gap-3 border border-line-2 px-5 text-body font-medium tracking-button text-ink no-underline fx-press hover:border-text hover:bg-wash-1 active:bg-wash-2"
     >
       <span>
-        {children}
-        {meta ? <span className="sr-only">, {meta}</span> : null}
-        <span className="sr-only">{copy.ui.newTabSr}</span>
+        <SrLabel sr={`${meta ? `, ${meta}` : ''}${copy.ui.newTabSr}`}>{children}</SrLabel>
       </span>
       {meta ? (
         <span className="flex flex-none items-center gap-3">
@@ -159,11 +173,7 @@ export function ExternalTextLink({
       className="group inline-flex min-h-touch items-center gap-2 text-label text-text no-underline link-rule"
     >
       <span>
-        {children}
-        <span className="sr-only">
-          {srSuffix}
-          {copy.ui.newTabSr}
-        </span>
+        <SrLabel sr={`${srSuffix}${copy.ui.newTabSr}`}>{children}</SrLabel>
       </span>
       <Arrow kind="external" />
     </a>

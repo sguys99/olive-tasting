@@ -267,7 +267,7 @@ const PAGER_CELL =
 
 /**
  * 이전/다음 바 (5.13): 하단 고정 2칸 64px + safe-area, 칸 사이 1px line. "← ② 이전" / "다음 ④ →"
- * 끝에서는 "처음 병", "마지막 병" + 비활성(dim). 이동은 replace
+ * 끝에서는 "처음 병", "마지막 병" + 비활성(dim), 화살표 없음. 이동은 replace
  */
 function DetailPager({ eventId, prev, next, state }: DetailPagerProps) {
   const nav = copy.detail.nav
@@ -289,8 +289,8 @@ function DetailPager({ eventId, prev, next, state }: DetailPagerProps) {
           {nav.prev}
         </Link>
       ) : (
+        // 끝 칸은 이동이 아니라 화살표를 두지 않는다 (화살표는 이동에만, 5.11)
         <button type="button" disabled aria-label={nav.prevNoneSr} className={`${PAGER_CELL} cursor-default text-dim`}>
-          <Arrow kind="prev" />
           {nav.first}
         </button>
       )}
@@ -314,7 +314,6 @@ function DetailPager({ eventId, prev, next, state }: DetailPagerProps) {
           className={`${PAGER_CELL} cursor-default justify-end text-dim`}
         >
           {nav.last}
-          <Arrow kind="next" />
         </button>
       )}
     </nav>

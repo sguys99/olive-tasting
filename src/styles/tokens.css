@@ -147,7 +147,9 @@
   --pick-contact-w: 48px; /* 선반 병 접지 (6장 내 기록 48x5) */
   --pick-contact-h: 5px;
   --pick-sep-col: 17px; /* 선반의 오일, 발사믹 사이 칸 */
-  --pick-mark-h: 40px; /* 선반 기호 칸 */
+  --pick-mark-h: 40px; /* 선반 기호 칸 (위 12px 포함) */
+  --pick-shade-h: 10px; /* 라이트 선반: 바닥 빛 대신 그늘 높이 (5.16) */
+  --pick-shade-y: 4px; /* 라이트 그늘의 병 바닥 아래 위치 */
   --pref-mark-3: 20px; /* 선호 밑선 길이: 매우 좋음 */
   --pref-mark-2: 12px; /* 좋음 (= 레일 기록됨 밑선 5.4) */
   --pref-mark-1: 4px; /* 보통 */
@@ -168,10 +170,12 @@
   --result-bottle-h: 96px; /* 병 블록의 작은 병 */
   --result-col-w: 44px; /* 병 블록 왼쪽 칸, 향미와 메모 라벨 열 */
   --result-bottle-h-off: 72px; /* 잠긴 묶음의 불 꺼진 병 */
+  --result-off-mark-h: 32px; /* 잠긴 병 아래 기호 칸 */
   --dist-bar-h: 6px; /* 선호 막대: 매우 좋음, 좋음 칸 */
   --dist-bar-thin: 2px; /* 보통 칸 두께 (세로 가운데) */
   --dist-bar-gap: 4px; /* 칸 사이 틈 */
   --dist-legend-h: 24px; /* 칸 이름표 줄 */
+  --dist-mine-gap: 4px; /* 내 선택 점과 칸 이름 사이. 이름표 사이(12px)보다 좁혀 점이 뒤 이름에 붙어 읽히게 (12/3) */
 
   /* 움직임 보조값 (5.6, 5.7, 5.11, 7.1, 7.4) */
   --press-scale: 0.985; /* 버튼 눌림 */
@@ -194,6 +198,14 @@
   --t-light: 460ms;
   --t-lamp: 620ms;
   --t-enter: 1400ms;
+  /* 입장 연출 글과 바 (7.2). 사진(t-enter)과 함께 시작 시각을 나눠 쓴다 */
+  --t-line-in: 800ms; /* 제목 한 줄이 선명해지는 시간 */
+  --enter-line-at: 350ms; /* 제목 첫 줄 시작 */
+  --enter-line-step: 120ms; /* 제목 줄 사이 */
+  --t-chrome-in: 500ms; /* 로고, 모드 버튼, 시작 버튼 페이드 */
+  --enter-chrome-at: 600ms;
+  --t-copy-in: 600ms; /* 날짜, 리드, 입력 영역 페이드 */
+  --enter-copy-at: 750ms;
   --t-develop: 800ms; /* 취향 카드 현상 (7.4) */
 }
 

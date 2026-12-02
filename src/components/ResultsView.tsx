@@ -343,8 +343,11 @@ function DistLegend({ product, result }: { product: Product; result: ProductResu
         const count = result.counts[key]
         return (
           <li key={key}>
-            {mine ? <span aria-hidden="true" className="size-dot flex-none rounded-dot bg-gold" /> : null}
-            <span aria-hidden="true">{RATING_LABEL[key]}</span>
+            {/* 점은 이름에 4px로 붙인다. 이름과 숫자 사이는 li gap 8px */}
+            <span aria-hidden="true" className="inline-flex items-center gap-(--dist-mine-gap)">
+              {mine ? <span className="size-dot flex-none rounded-dot bg-gold" /> : null}
+              {RATING_LABEL[key]}
+            </span>
             <Num value={count} className={key === '3' ? 'text-ink' : 'text-text'} />
             <span className="sr-only">
               {mine ? `${t.mine}, ` : ''}

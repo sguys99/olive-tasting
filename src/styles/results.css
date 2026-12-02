@@ -4,9 +4,9 @@
    - 결과 화면에서 빛(바닥 타원)이 고이는 병은 오늘의 최애 하나뿐. 병 블록에는 접지 그늘만
    ========================================================= */
 
-/* 머리: 상단 바 없이 위 24px + 위쪽 안전 영역 */
+/* 머리: 상단 바 없이 chrome-top(16px + 위쪽 안전 영역). 모드 버튼이 내 기록, 메인과 같은 높이에 온다 (5.3, 12/3) */
 .results-head {
-  padding-top: calc(24px + var(--safe-t));
+  padding-top: var(--chrome-top);
 }
 
 /* 오류 줄: 날짜 줄 아래 100% 폭 (5.14) */
@@ -58,7 +58,7 @@
   position: relative;
   display: grid;
   place-items: start center;
-  height: 32px;
+  height: var(--result-off-mark-h);
   padding-top: 4px;
 }
 

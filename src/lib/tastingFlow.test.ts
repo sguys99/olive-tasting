@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getEvent, type TastingEvent } from '../content/index.ts'
-import { completionNotice, groupResultsLink, isNearIndex, memoCounter, pickStartIndex, revealScrollDelta, visibleSaveState } from './tastingFlow.ts'
+import { completionNotice, groupResultsLink, isNearIndex, memoCounter, pickStartIndex, revealLimitTop, revealScrollDelta, visibleSaveState } from './tastingFlow.ts'
 
 const ORDER = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
 
@@ -50,6 +50,15 @@ describe('revealScrollDelta', () => {
   it('이미 보이면 움직이지 않는다', () => {
     expect(revealScrollDelta(764, 780, 16)).toBe(0)
     expect(revealScrollDelta(500, 780, 16)).toBe(0)
+  })
+})
+
+describe('revealLimitTop', () => {
+  it('토스트가 없으면 하단 탭 위끝', () => {
+    expect(revealLimitTop(780, null)).toBe(780)
+  })
+  it('토스트가 떠 있으면 토스트 위끝 (메모 입력을 가리지 않게)', () => {
+    expect(revealLimitTop(780, 712)).toBe(712)
   })
 })
 

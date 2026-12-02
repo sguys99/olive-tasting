@@ -141,7 +141,7 @@ export function TasteCard({
   const [canShare] = useState(() => (typeof navigator === 'undefined' ? false : isShareAvailable(navigator)))
 
   const product = pick ? products.find((p) => p.id === pick) : undefined
-  const tagPool = product ? getCardTagPool(event.order, records, product.id) : []
+  const tagPool = product ? getCardTagPool(event.groups, records, product.id) : []
   const ratings: Partial<Record<ProductId, Rating>> = {}
   for (const id of event.order) {
     const r = records[id]?.rating
@@ -406,14 +406,17 @@ export function TasteCard({
   )
 }
 
-/** 저장, 공유: 선 버튼(button-line) 56px, 글자 가운데. 준비 전에는 aria-disabled dim (포커스는 남는다) */
+/**
+ * 저장, 공유: 선 버튼(button-line) 56px, 다른 선 버튼과 같은 왼쪽 정렬(12/3). 준비 전에는 aria-disabled dim 글자 (포커스는 남는다)
+ * 비활성에도 선은 line-2 그대로 (line은 장식 괘선 전용, 2.3). 비활성은 글자로 보인다
+ */
 function CardButton({ children, onClick, disabled }: { children: string; onClick: () => void; disabled: boolean }) {
   return (
     <button
       type="button"
       aria-disabled={disabled || undefined}
       onClick={onClick}
-      className="flex min-h-touch-lg items-center justify-center border border-line-2 px-5 text-body font-medium tracking-button text-ink fx-press hover:border-text hover:bg-wash-1 active:bg-wash-2 aria-disabled:cursor-default aria-disabled:border-line aria-disabled:bg-transparent aria-disabled:text-dim"
+      className="flex min-h-touch-lg items-center justify-start border border-line-2 px-5 text-left text-body font-medium tracking-button text-ink fx-press hover:border-text hover:bg-wash-1 active:bg-wash-2 aria-disabled:cursor-default aria-disabled:border-line-2 aria-disabled:bg-transparent aria-disabled:text-dim"
     >
       {children}
     </button>

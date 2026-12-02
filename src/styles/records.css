@@ -92,7 +92,7 @@
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -6px;
+  bottom: calc(var(--floor-y) * -1);
   width: var(--pick-floor-w);
   height: var(--pick-floor-h);
   transform: translateX(-50%);
@@ -117,8 +117,8 @@
 }
 
 :root[data-theme="light"] .pick-stand::before {
-  bottom: -4px;
-  height: 10px;
+  bottom: calc(var(--pick-shade-y) * -1);
+  height: var(--pick-shade-h);
   background: var(--contact-pool);
 }
 
@@ -142,7 +142,7 @@
   align-self: start;
   display: grid;
   place-items: start center;
-  height: 28px;
+  height: calc(var(--pick-mark-h) - 12px);
   margin-top: 12px;
   padding-top: 2px;
   color: var(--muted);

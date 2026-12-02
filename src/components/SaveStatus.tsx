@@ -18,15 +18,31 @@ const TONE: Record<SaveStatusState, { text: string; dot: string }> = {
   error: { text: 'text-warn', dot: 'border border-warn' },
 }
 
+/** 상단 바에 보이는 짧은 글자. 긴 안내는 화면 읽기용으로 남긴다 (360px에서 상단 바가 넘치지 않게, 12/3) */
+const SHORT: Record<SaveStatusState, string | undefined> = {
+  saved: undefined,
+  saving: undefined,
+  offline: copy.ui.save.offlineShort,
+  error: copy.ui.save.errorShort,
+}
+
 /** 모양만. 상태를 직접 넘긴다 (확인 페이지, 테스트) */
 export function SaveStatusView({ state }: { state: SaveState }) {
   // role="status" 자리는 idle에도 남겨 첫 저장부터 읽히게 한다
   if (state === 'idle') return <span role="status" />
   const tone = TONE[state]
+  const short = SHORT[state]
   return (
     <span role="status" className={`inline-flex items-center gap-2 text-caption whitespace-nowrap ${tone.text}`}>
       <span aria-hidden="true" className={`size-dot-sm flex-none rounded-dot ${tone.dot}`} />
-      {copy.ui.save[state]}
+      {short ? (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{copy.ui.save[state]}</span>
+        </>
+      ) : (
+        copy.ui.save[state]
+      )}
     </span>
   )
 }

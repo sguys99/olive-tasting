@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router'
 import { clearSession, flushAll, logClick, updateConsentSms, type Session } from '../api/index.ts'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { HomePick } from '../components/card/HomePick.tsx'
-import { ExternalTextLink, LineActionButton, RecordLink, TextLink } from '../components/Buttons.tsx'
+import { ExternalTextLink, LineActionButton, RecordLink, SrLabel, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck } from '../components/Fields.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { RecordSummary } from '../components/RecordSummary.tsx'
@@ -108,7 +108,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
           <span aria-hidden="true" className="h-px w-(--when-rule-w) self-center bg-line-2" />
           {event.venue.name}
         </p>
-        <h1 className="text-display font-normal text-ink">{t.title}</h1>
+        <h1 className="text-display text-ink">{t.title}</h1>
         <p className="mt-3 text-body text-muted">
           {fillCopy(t.summary, { total: String(summary.total), done: String(summary.done) })}
         </p>
@@ -167,8 +167,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
                         {product.nameKo}
                       </h3>
                       <TextLink to={productPath(eventId, productId)} state={DETAIL_FROM_RECORDS}>
-                        {copy.tasting.viewProduct}
-                        <span className="sr-only">{srSuffix}</span>
+                        <SrLabel sr={srSuffix}>{copy.tasting.viewProduct}</SrLabel>
                       </TextLink>
                     </div>
                     <div className="mt-4">

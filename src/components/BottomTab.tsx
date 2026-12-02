@@ -43,21 +43,23 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
 
   const cell = (key: TabKey, label: string, sub?: string) => {
     const isCurrent = key === current
-    const content = (
+    // 부제가 있으면 읽기 이름은 sr-only 한 덩어리("결과, 오일 3종 뒤"). absolute 부제를 그대로 읽으면 구분 없이 붙는다
+    const content = sub ? (
       <>
-        <span className="relative">
+        <span aria-hidden="true" className="relative">
           {label}
-          {sub ? (
-            <span
-              className={`absolute top-full left-1/2 -translate-x-1/2 text-caption whitespace-nowrap ${
-                isCurrent ? 'text-muted' : 'text-dim'
-              }`}
-            >
-              {sub}
-            </span>
-          ) : null}
+          <span
+            className={`absolute top-full left-1/2 -translate-x-1/2 text-caption whitespace-nowrap ${
+              isCurrent ? 'text-muted' : 'text-dim'
+            }`}
+          >
+            {sub}
+          </span>
         </span>
+        <span className="sr-only">{`${label}, ${sub}`}</span>
       </>
+    ) : (
+      label
     )
     // 결과 화면 자신에서는 잠겨 있어도 현재 탭으로 그린다 (잠금 이유는 화면 안 부제가 맡는다)
     if (key === 'results' && resultsLocked && !isCurrent) {

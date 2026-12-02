@@ -15,6 +15,7 @@ export function ToastRegion() {
   return (
     <div
       role="status"
+      data-toast-region
       className="pointer-events-none fixed inset-x-0 bottom-(--toast-bottom) z-30 mx-auto max-w-page px-gutter"
     >
       {toast ? (

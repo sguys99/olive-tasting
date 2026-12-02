@@ -1,7 +1,7 @@
 import type { MouseEventHandler } from 'react'
 import { copy, RATING_OPTIONS } from '../content/index.ts'
 import { isChecked, type TastingRecord } from '../lib/record.ts'
-import { RecordLink } from './Buttons.tsx'
+import { RecordLink, SrLabel } from './Buttons.tsx'
 
 /*
  * 내 기록 요약 (DESIGN.md 5.13 "내 기록", 5.14 빈 상태): 제품 상세와 내 기록 화면이 같이 쓴다
@@ -23,18 +23,14 @@ export interface RecordSummaryProps {
 
 export function RecordSummary({ record, editTo, onEdit, srSuffix }: RecordSummaryProps) {
   const t = copy.detail
-  const sr = srSuffix ? <span className="sr-only">{srSuffix}</span> : null
+  const name = (label: string) => (srSuffix ? <SrLabel sr={srSuffix}>{label}</SrLabel> : label)
   const link = (label: string) =>
     onEdit ? (
       <RecordLink to={editTo} onClick={onEdit}>
-        {label}
-        {sr}
+        {name(label)}
       </RecordLink>
     ) : (
-      <RecordLink to={editTo}>
-        {label}
-        {sr}
-      </RecordLink>
+      <RecordLink to={editTo}>{name(label)}</RecordLink>
     )
 
   if (!record || !isChecked(record)) {

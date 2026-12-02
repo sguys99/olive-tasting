@@ -194,7 +194,7 @@ export interface SiteCopy {
     srSuffix: string
   }
   /** 없는 회차 코드 */
-  notFound: { title: string; body: string; link: string; linkSrSuffix: string }
+  notFound: { title: string; body: string; link: string }
   /** 공용 컴포넌트 문구 (DESIGN.md 5.2~5.14) */
   ui: UiCopy
   /** 메인(입장) */
@@ -218,7 +218,8 @@ export interface UiCopy {
   /** 새 탭 링크의 읽기 이름 보충 */
   newTabSr: string
   /** 저장 상태 (5.9) */
-  save: { saved: string; saving: string; offline: string; error: string }
+  /** offline, error는 화면 읽기용 전체 문구. 상단 바에 보이는 글자는 offlineShort, errorShort (360px에서 넘치지 않게, 12/3) */
+  save: { saved: string; saving: string; offline: string; error: string; offlineShort: string; errorShort: string }
   /** 데이터 대기 (5.14) */
   loading: string
   /** 기호 레일 nav 이름 (8장) */

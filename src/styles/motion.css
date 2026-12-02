@@ -67,7 +67,8 @@
 
 /* 영역 열림 (7.3): grid-template-rows 0fr → 1fr. 높이 애니메이션 대신
    구조: <div class="fx-open" data-open> <div>내용</div> </div>
-   닫힌 동안 내용에 inert를 붙여 포커스와 읽기에서 빼는 것은 컴포넌트가 맡는다 */
+   닫힌 동안 내용에 inert를 붙여 포커스에서 빼는 것은 컴포넌트가 맡는다
+   inert만으로는 스크린 리더가 접힌 내용을 읽으므로 닫힌 내용은 visibility: hidden. 닫을 때는 접힘이 끝난 뒤(t-open) 숨긴다 */
 @utility fx-open {
   display: grid;
   grid-template-rows: 0fr;
@@ -76,10 +77,17 @@
   & > * {
     min-height: 0;
     overflow: hidden;
+    visibility: hidden;
+    transition: visibility 0s linear var(--t-open);
   }
 
   &[data-open]:not([data-open="false"]) {
     grid-template-rows: 1fr;
+  }
+
+  &[data-open]:not([data-open="false"]) > * {
+    visibility: visible;
+    transition-delay: 0s;
   }
 }
 

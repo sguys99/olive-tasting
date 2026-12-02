@@ -17,7 +17,7 @@ export interface RatingPickerProps {
   onPick: (rating: Rating) => void
 }
 
-/** 선호 3단계: 3칸 균등 56px, 위아래와 칸 사이 1px line. 선택 칸은 bg-2 면, ink 글자, gold 점(fx-dot) */
+/** 선호 3단계: 3칸 균등 56px, 위아래와 칸 사이 1px line. 선택 칸은 bg-2 면, ink 글자, 글자 앞 gold 점(fx-dot) */
 export function RatingPicker({ label, value, locked = false, onPick }: RatingPickerProps) {
   return (
     <div role="group" aria-label={label} className="grid grid-cols-3 border-y border-line">
@@ -30,10 +30,17 @@ export function RatingPicker({ label, value, locked = false, onPick }: RatingPic
             aria-pressed={on}
             aria-disabled={locked || undefined}
             onClick={() => onPick(option.value)}
-            className={`flex min-h-touch-lg items-center justify-center gap-2 text-body-sm fx-state ${i > 0 ? 'border-l border-line' : ''} ${on ? 'bg-bg-2 text-ink' : locked ? 'text-dim' : 'text-muted active:bg-wash-1'}`}
+            className={`flex min-h-touch-lg items-center justify-center text-body-sm fx-state ${i > 0 ? 'border-l border-line' : ''} ${on ? 'bg-bg-2 text-ink' : locked ? 'text-dim' : 'text-muted active:bg-wash-1'}`}
           >
-            <span aria-hidden="true" data-on={on} className="size-dot flex-none rounded-dot bg-gold fx-dot" />
-            {option.label}
+            {/* 글자만 칸 가운데. 점은 글자 앞 8px에 띄워 비선택 칸의 빈 점 자리가 글자를 밀지 않게 한다 (12/3) */}
+            <span className="relative">
+              <span
+                aria-hidden="true"
+                data-on={on}
+                className="absolute inset-y-0 right-full my-auto mr-2 size-dot rounded-dot bg-gold fx-dot"
+              />
+              {option.label}
+            </span>
           </button>
         )
       })}
@@ -61,7 +68,7 @@ export function FlavorTagPicker({ id, title, count, options, selected, full, loc
     <div>
       <p id={id} className="mb-2 flex items-baseline justify-between gap-3 text-label text-muted">
         <span>{title}</span>
-        <span className="font-en wdth-num text-text">{count}</span>
+        <span className="font-en text-meta-en wdth-num text-text">{count}</span>
       </p>
       <div role="group" aria-labelledby={id} className="grid grid-cols-3 gap-2">
         {options.map((tag) => {

@@ -16,7 +16,7 @@ import { isWriteLocked } from '../../lib/lock.ts'
 import { isCircledSymbol } from '../../lib/symbol.ts'
 import { getFirstUnratedId, getPickHintId, getShelfArrowTarget, getShelfFocusId } from '../../lib/tasteCard.ts'
 import { tastingPath } from '../../lib/paths.ts'
-import { ExternalTextLink, RecordLink } from '../Buttons.tsx'
+import { ExternalTextLink, RecordLink, SrLabel } from '../Buttons.tsx'
 import { showToast } from '../toast.ts'
 import { createPickMoment, TasteCard, type PickMoment } from './TasteCard.tsx'
 
@@ -154,10 +154,9 @@ export function HomePick({
 
         {state.kind === 'waiting' && nextProduct ? (
           <RecordLink to={tastingPath(eventId, nextProduct.id)} arrow className="mt-4">
-            {copy.results.locked.action}
-            <span className="sr-only">
-              , {fillCopy(copy.results.locked.actionFrom, { symbol: nextProduct.symbol, name: nextProduct.nameKo })}
-            </span>
+            <SrLabel sr={`, ${fillCopy(copy.results.locked.actionFrom, { symbol: nextProduct.symbol, name: nextProduct.nameKo })}`}>
+              {copy.results.locked.action}
+            </SrLabel>
           </RecordLink>
         ) : null}
 
@@ -311,8 +310,7 @@ function PickPrompt({ hint, onChoose }: { hint: Product | undefined; onChoose: (
     <div>
       <p className="text-label text-muted">{fillCopy(t.hint, { symbol: hint.symbol, name: hint.nameKo })}</p>
       <RecordLink onClick={() => onChoose(hint.id)} className="mt-2">
-        {t.choose}
-        <span className="sr-only">{fillCopy(copy.records.itemSr, { symbol: hint.symbol, name: hint.nameKo })}</span>
+        <SrLabel sr={fillCopy(copy.records.itemSr, { symbol: hint.symbol, name: hint.nameKo })}>{t.choose}</SrLabel>
       </RecordLink>
     </div>
   )

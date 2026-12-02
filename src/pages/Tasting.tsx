@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, 
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Arrow } from '../components/Arrow.tsx'
 import { BottomTab } from '../components/BottomTab.tsx'
-import { RecordLink, TextLink } from '../components/Buttons.tsx'
+import { RecordLink, SrLabel, TextLink } from '../components/Buttons.tsx'
 import { FinishRecords } from '../components/FinishRecords.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { ProductStage } from '../components/ProductStage.tsx'
@@ -43,6 +43,7 @@ import {
   isNearIndex,
   memoCounter,
   pickStartIndex,
+  revealLimitTop,
   revealScrollDelta,
   visibleSaveState,
 } from '../lib/tastingFlow.ts'
@@ -218,13 +219,17 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     el.addEventListener('animationend', () => el.classList.remove('fx-flare'), { once: true })
   }
 
-  /** 첫 선호 뒤 메모 아래 안내까지 보이게 (5.6). 향미, 메모 칸이 다 열린 뒤(t-open) 잰다 */
+  /** 첫 선호 뒤 메모 아래 안내까지 보이게 (5.6). 향미, 메모 칸이 다 열린 뒤(t-open) 잰다. 토스트가 떠 있으면 토스트 위 16px까지 */
   const reveal = (index: number) => {
     const run = () => {
       const note = slideRefs.current[index]?.querySelector('[data-memo-note]')
       if (!note) return
       const tab = document.querySelector('[data-tabbar]')
-      const limit = tab ? tab.getBoundingClientRect().top : window.innerHeight
+      const toast = document.querySelector('[data-toast-region] > *')
+      const limit = revealLimitTop(
+        tab ? tab.getBoundingClientRect().top : window.innerHeight,
+        toast ? toast.getBoundingClientRect().top : null,
+      )
       const delta = revealScrollDelta(note.getBoundingClientRect().bottom, limit, REVEAL_GAP)
       if (delta > 0) window.scrollBy({ top: delta, behavior: scrollBehavior() })
     }
@@ -330,7 +335,6 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
             eventId={eventId}
             product={product}
             index={i}
-            total={products.length}
             next={products[i + 1]}
             record={r.getRecord(product.id)}
             lit={i === current}
@@ -351,7 +355,7 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
             // 마지막 병: "다음" 자리에 기록 마치기. 기록 기간이 끝났으면 보낼 것이 없으므로 "마지막 병" 그대로
             renderFooter={
               i === products.length - 1 && !r.writeLocked
-                ? (position) => (
+                ? () => (
                     <FinishRecords
                       eventId={eventId}
                       products={products}
@@ -360,7 +364,6 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
                       registration={session.registration}
                       flushAll={r.flushAll}
                       onGoto={goTo}
-                      position={position}
                     />
                   )
                 : undefined
@@ -376,7 +379,6 @@ interface TastingSlideProps {
   eventId: string
   product: Product
   index: number
-  total: number
   next: Product | undefined
   record: TastingRecord
   /** 지금 비추는 병 */
@@ -392,8 +394,8 @@ interface TastingSlideProps {
   onTag: (tag: FlavorTag) => void
   onMemo: (memo: string) => void
   onNext: () => void
-  /** 위치("n/6")와 "다음" 줄을 대신 그린다 (마지막 병의 기록 마치기) */
-  renderFooter?: (position: ReactNode) => ReactNode
+  /** "다음" 줄을 대신 그린다 (마지막 병의 기록 마치기) */
+  renderFooter?: () => ReactNode
   /** "다음" 줄 아래 한 줄 (묶음 결과 링크) */
   resultsLink?: ReactNode
 }
@@ -403,7 +405,6 @@ function TastingSlide({
   eventId,
   product,
   index,
-  total,
   next,
   record,
   lit,
@@ -425,11 +426,6 @@ function TastingSlide({
   const headingId = `pn-${product.id}`
   const tagsId = `tags-${product.id}`
   const nav = copy.detail.nav
-  const position = (
-    <span aria-hidden="true" className="font-en text-meta-en wdth-num">
-      {index + 1}/{total}
-    </span>
-  )
 
   return (
     <section
@@ -451,8 +447,7 @@ function TastingSlide({
             <p className="mt-2 text-body-sm text-muted">{product.tagline}</p>
           </div>
           <TextLink to={productPath(eventId, product.id)} state={DETAIL_FROM_TASTING}>
-            {t.viewProduct}
-            <span className="sr-only">{fillCopy(t.viewProductSr, { symbol: product.symbol, name: product.nameKo })}</span>
+            <SrLabel sr={fillCopy(t.viewProductSr, { symbol: product.symbol, name: product.nameKo })}>{t.viewProduct}</SrLabel>
           </TextLink>
         </div>
 
@@ -496,10 +491,10 @@ function TastingSlide({
         </div>
 
         {renderFooter ? (
-          renderFooter(position)
+          renderFooter()
         ) : (
-          <div className="mt-6 flex items-center justify-between gap-3 text-label text-muted">
-            {position}
+          // 위치 숫자는 두지 않는다: 위 진행률(기록 수)과 같은 n/6 모양이라 헷갈리고, 레일이 현재 병을 보인다 (12/3)
+          <div className="mt-6 flex items-center justify-end gap-3 text-label text-muted">
             {next ? (
               <button
                 type="button"

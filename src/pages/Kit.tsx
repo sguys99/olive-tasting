@@ -32,7 +32,7 @@ export function Kit() {
   const group = currentProduct?.group ?? 'oil'
 
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('010-1234')
+  const [phone, setPhone] = useState('010-0000')
   const [badName, setBadName] = useState('')
   const [privacy, setPrivacy] = useState(true)
   const [sms, setSms] = useState(false)

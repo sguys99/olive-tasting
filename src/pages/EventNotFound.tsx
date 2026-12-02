@@ -1,4 +1,5 @@
 import { BrandLogo } from '../components/BrandLogo.tsx'
+import { ExternalTextLink } from '../components/Buttons.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import { copy } from '../content/index.ts'
@@ -16,20 +17,10 @@ export function EventNotFound() {
       <main className="view-expose px-gutter pt-16 pb-(--page-bottom)">
         <h1 className="text-title text-ink">{t.title}</h1>
         <p className="mt-3 max-w-lede text-body text-muted">{t.body}</p>
-        <a
-          href={copy.site.brandUrl}
-          target="_blank"
-          rel="noopener"
-          className="group mt-6 inline-flex min-h-touch items-center gap-2 text-label text-ink"
-        >
-          <span className="underline decoration-line-2 underline-offset-4 transition-colors duration-(--t-fast) ease-light group-hover:decoration-ink">
-            {t.link}
-          </span>
-          <span aria-hidden="true" className="font-en wdth-en">
-            ↗
-          </span>
-          <span className="sr-only">{t.linkSrSuffix}</span>
-        </a>
+        {/* 다른 바깥 링크와 같은 모양 (link-rule, Plex ↗ + U+FE0E, 5.11) */}
+        <div className="mt-6">
+          <ExternalTextLink href={copy.site.brandUrl}>{t.link}</ExternalTextLink>
+        </div>
       </main>
     </div>
   )

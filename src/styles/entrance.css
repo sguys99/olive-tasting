@@ -78,26 +78,26 @@
   }
 }
 
-/* 제목 3줄: 350, 470, 590ms에 흐림과 브라운에서 선명하게 */
+/* 제목 3줄: 350, 470, 590ms(enter-line-at + enter-line-step x n)에 흐림과 브라운에서 선명하게 */
 .m-enter .hero-title > span {
-  animation: line-in 800ms var(--ease-light) both;
+  animation: line-in var(--t-line-in) var(--ease-light) both;
 }
 .m-enter .hero-title > span:nth-child(1) {
-  animation-delay: 350ms;
+  animation-delay: var(--enter-line-at);
 }
 .m-enter .hero-title > span:nth-child(2) {
-  animation-delay: 470ms;
+  animation-delay: calc(var(--enter-line-at) + var(--enter-line-step));
 }
 .m-enter .hero-title > span:nth-child(3) {
-  animation-delay: 590ms;
+  animation-delay: calc(var(--enter-line-at) + var(--enter-line-step) * 2);
 }
 
 /* 로고, 모드 버튼은 600ms, 날짜와 그 아래 글은 750ms에 페이드 */
 .m-enter .enter-chrome {
-  animation: fade-in 500ms ease 600ms both;
+  animation: fade-in var(--t-chrome-in) var(--ease-light) var(--enter-chrome-at) both;
 }
 .m-enter .enter-copy {
-  animation: fade-in 600ms ease 750ms both;
+  animation: fade-in var(--t-copy-in) var(--ease-light) var(--enter-copy-at) both;
 }
 
 @keyframes line-in {

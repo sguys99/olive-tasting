@@ -15,6 +15,8 @@
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* 슬라이드 아래 8px(포커스 링 자리)을 되돌려 화면 높이는 그대로 */
+  margin-bottom: -8px;
 }
 
 .tasting-track::-webkit-scrollbar {
@@ -25,7 +27,8 @@
   position: relative;
   flex: 0 0 100%;
   min-width: 0;
-  padding: 0 var(--gutter);
+  /* 아래 8px: 가장 긴 슬라이드의 마지막 링크 포커스 링(offset 3px + 2px)이 overflow-y: hidden에 잘리지 않게 */
+  padding: 0 var(--gutter) 8px;
   scroll-snap-align: center;
   scroll-snap-stop: always;
 }

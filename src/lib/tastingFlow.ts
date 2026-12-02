@@ -57,7 +57,15 @@ export function groupResultsLink(
 }
 
 /**
- * 첫 선호 뒤 자동 스크롤 거리 (5.6): 메모 아래 안내의 아래 끝이 하단 탭 위 gap(16px) 안에 들어오게
+ * 자동 스크롤이 넘지 않을 위끝: 하단 탭 위끝. 토스트가 떠 있으면(결과 열림 토스트 등) 토스트 위끝 (12/3)
+ * 토스트가 메모 입력을 가리지 않게 한다
+ */
+export function revealLimitTop(tabTop: number, toastTop: number | null): number {
+  return toastTop === null ? tabTop : Math.min(tabTop, toastTop)
+}
+
+/**
+ * 첫 선호 뒤 자동 스크롤 거리 (5.6): 메모 아래 안내의 아래 끝이 하단 탭(또는 토스트) 위 gap(16px) 안에 들어오게
  * 이미 보이면 0 (움직이지 않음)
  */
 export function revealScrollDelta(targetBottom: number, limitTop: number, gap: number): number {
