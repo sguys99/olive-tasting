@@ -18,7 +18,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-02.4',
+  VERSION: '2026-12-02.5',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -213,6 +213,9 @@ function resetHiddenCheckboxes_(sheet) {
 
 /**
  * 이름에 "테스트"가 들어간 참석자와 그 참석자의 ratings, clicks 행을 지운다
+ * - 주인 없는 ratings, clicks 행(participants에 없는 참석자 id)도 함께 지운다
+ *   (참석자 행을 시트에서 직접 지웠거나 12/2 이전 덮어쓰기 버그로 남은 기록)
+ * - 행사 중에는 실행하지 않는다 (방금 입장한 참석자가 늦은 읽기로 안 보이면 그 기록을 주인 없음으로 지울 수 있음)
  * - 편집기에서 수동 실행 전용 (doPost로 노출하지 않음)
  * - 로그에는 삭제 건수만 남긴다 (이름, 전화번호는 남기지 않음)
  */
@@ -222,18 +225,22 @@ function deleteTestData() {
     const pTable = readColumns_('participants', 'name');
     const c = COL.participants;
     const ids = {};
+    const kept = {};
     const pRows = [];
     pTable.rows.forEach(function (r, i) {
-      if (unescapeCell_(r[c.name]).normalize('NFC').indexOf(TEST_NAME_MARK) < 0) return;
-      pRows.push(i + 2);
       const id = String(r[c.id]).trim();
+      if (unescapeCell_(r[c.name]).normalize('NFC').indexOf(TEST_NAME_MARK) < 0) {
+        if (id) kept[id] = true;
+        return;
+      }
+      pRows.push(i + 2);
       if (id) ids[id] = true;
     });
 
     const rTable = readColumns_('ratings', 'participant_id');
-    const rRows = rowsWithParticipant_(rTable.rows, COL.ratings.participant_id, ids);
+    const rRows = rowsToDelete_(rTable.rows, COL.ratings.participant_id, ids, kept);
     const cTable = readColumns_('clicks', 'participant_id');
-    const cRows = rowsWithParticipant_(cTable.rows, COL.clicks.participant_id, ids);
+    const cRows = rowsToDelete_(cTable.rows, COL.clicks.participant_id, ids, kept);
 
     deleteRowNumbers_(pTable.sheet, 'participants', pRows);
     deleteRowNumbers_(rTable.sheet, 'ratings', rRows);
@@ -898,10 +905,12 @@ function restoreResponse_(participant, eventId, event) {
 }
 
 /** 데이터 행 중 참석자 id가 ids에 있는 행의 시트 행 번호 목록 */
-function rowsWithParticipant_(rows, colIndex, ids) {
+/** 지울 기록 행 번호: 테스트 참석자의 행 + 남는 참석자(kept)에 없는 주인 없는 행. 1열이 빈 행(틈)은 건너뛴다 */
+function rowsToDelete_(rows, colIndex, ids, kept) {
   const out = [];
   rows.forEach(function (r, i) {
-    if (ids[String(r[colIndex]).trim()]) out.push(i + 2);
+    const id = String(r[colIndex]).trim();
+    if (id && (ids[id] || !kept[id])) out.push(i + 2);
   });
   return out;
 }
