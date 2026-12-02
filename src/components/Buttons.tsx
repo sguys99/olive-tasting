@@ -103,13 +103,17 @@ function LinkOrButton({ to, state, onClick, className, children }: LinkProps & {
 /**
  * 텍스트 링크 ("제품 보기"): label text, 영역 아래 9px 위에 1px line-2 밑줄, hover 시 ink 밑줄
  * 글자가 작아도 영역은 44px
+ * arrow: 다른 화면으로 가는 링크(토스트의 "결과 보기 →"). 화살표는 글자 뒤 8px, 밑줄은 바깥 구매 링크처럼 화살표까지
  */
-export function TextLink({ className = '', ...props }: LinkProps) {
+export function TextLink({ className = '', children, arrow = false, ...props }: LinkProps & { arrow?: boolean }) {
   return (
     <LinkOrButton
       {...props}
-      className={`inline-flex min-h-touch flex-none items-center text-label text-text no-underline link-rule ${className}`}
-    />
+      className={`inline-flex min-h-touch flex-none items-center text-label text-text no-underline link-rule ${arrow ? 'group gap-2' : ''} ${className}`}
+    >
+      {children}
+      {arrow ? <Arrow kind="next" /> : null}
+    </LinkOrButton>
   )
 }
 

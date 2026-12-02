@@ -230,6 +230,9 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     else setTimeout(run, readTimeToken('--t-open', 320) + 20)
   }
 
+  /** 결과로 가기 (12/2 결정): 남은 기록을 모두 보내고(flushAll, 기다리지 않음) 결과 화면으로. 묶음 결과 링크와 결과 열림 토스트가 같이 쓴다 */
+  const resultsTarget = { to: eventPath(eventId, 'results'), onSelect: () => void r.flushAll() }
+
   const onRate = (product: Product, index: number, rating: Rating) => {
     if (r.writeLocked) {
       showToast(copy.tasting.writeLocked)
@@ -249,7 +252,9 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
       r.progress,
       getProgress(event, nextRecords),
     )
-    if (notice?.kind === 'unlocked') showToast(copy.tasting.unlocked[notice.group])
+    if (notice?.kind === 'unlocked') {
+      showToast(copy.tasting.unlocked[notice.group], { label: copy.tasting.unlocked.action, ...resultsTarget })
+    }
     else if (notice?.kind === 'allDone') showToast(fillCopy(copy.tasting.allDone, { total: String(r.progress.total) }))
   }
 
@@ -269,13 +274,13 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     if (product.id !== products[currentRef.current]?.id) r.flushProduct(product.id)
   }
 
-  /** "오일 결과 보기 →": 남은 기록을 백오프 없이 지금 보내고(기다리지 않음) 결과로 간다. 결과 조회가 전송이 끝나길 기다린 뒤 묻는다 */
+  /** "오일 결과 보기 →"와 결과 열림 토스트의 "결과 보기 →": 남은 기록을 백오프 없이 지금 보내고(기다리지 않음) 결과로 간다. 결과 조회가 전송이 끝나길 기다린 뒤 묻는다 */
   const resultsLink = (product: Product) => {
     const group = groupResultsLink(event, product.id, r.unlocked)
     if (!group) return undefined
     return (
       <div className="flex justify-end">
-        <RecordLink to={eventPath(eventId, 'results')} onClick={() => void r.flushAll()} arrow>
+        <RecordLink to={resultsTarget.to} onClick={resultsTarget.onSelect} arrow>
           {copy.tasting.resultsLink[group]}
         </RecordLink>
       </div>
