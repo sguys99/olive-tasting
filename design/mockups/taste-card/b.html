@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1). 결과 시안과 같은 방식
+     저장소에서 열면 design/mockups/taste-card/ → ../../../public/fonts/, 배포(dist/mockups/taste-card/)에서는 ../../fonts/
+     카드는 참석자 메모(서브셋 밖 글자)를 그려야 하므로 Plex 조각 CSS를 load 뒤가 아니라 바로 붙이고, 그리기 전에 기다린다 */
+  window.FONT_BASE = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+  (function () {
+    var b = window.FONT_BASE;
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; l.id = 'plex-css';
+    window.PLEX_READY = new Promise(function (res) { l.onload = res; l.onerror = res; });
+    document.head.appendChild(l);
+  })();
+</script>
+<title>취향 카드 B, 인쇄된 시음 노트</title>
+<meta name="description" content="선택 4 취향 카드 시안 B. 회차 제목과 6병의 목록을 코스 메뉴판처럼 조판한 세로 카드, 집에서도 즐기고 싶은 한 병은 목록 안의 위계로만 드러난다.">
+<script src="data.js"></script>
+<style>
+/* Hallmark · component: home pick list + taste card (canvas) · genre: editorial · theme: DESIGN.md 캔들라이트 (locked, deal skipped) · states: 8 · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P/R, 카드 안 고른 병 줄의 꼬리말 한 줄이 위계만으로 드러낸다는 원칙과 부딪힘; 꼬리말을 brown 30px 한 줄로 줄이고 배지, 점, 색 면은 모두 뺐다 */
+/* Hallmark · waive 39b · 구매, 저장, 공유 버튼 56px · DESIGN.md 4.4 주요 행동(구매)은 56px, 어두운 식당에서 한 손 조작 */
+/* Hallmark · waive 24b · tabs 현재 표시선 28px의 절반 -14px · DESIGN.md 5.10 하단 탭 선 28px 가운데 정렬 그대로 */
+/* =========================================================
+   취향 카드 B: 인쇄된 시음 노트 한 장
+   - 화면: 내 기록 맨 위에 "집에서도 즐기고 싶은 한 병"(6행 목록에서 한 행 고르기) → 내 취향 카드(미리보기, 저장, 공유)
+   - 카드: 1080x1920 아이보리 종이 한 장. 회차 제목, 날짜와 장소, 묶음별 6병 목록(기호, 제품명, 내 선호, 내 향미)
+     고른 한 병은 굵은 이름, 꼬리말, 메모 인용, 괘선 위에 선 작은 누끼로만 드러난다
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --enter-from: brightness(.08);
+  /* 카드 이미지 색: 모드와 무관하게 라이트(포스터 아이보리) 토큰 고정 (b.md 4절) */
+  --card-bg: #f9f1e8; --card-ink: #2c2d08; --card-text: #3b3a1f; --card-muted: #5c5a42; --card-brown: #6d5e5c;
+  --card-line: #dcd1bf; --card-line-2: #797d58; --card-shade: #a4977d;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px;
+  /* 한 병 고르기 행 (제안 상수, b.md 4절) */
+  --pick-row-h: 52px; --pick-bottle-h: 40px; --pick-sym-w: 32px; --pick-slot-w: 24px;
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms; --t-card: 800ms;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --enter-from: brightness(1.3) saturate(.2);
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+.en { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; }
+.mk { font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1; color: var(--ink); }
+.mk.c { font-size: 25px; }
+
+/* ---------- 상단 바 (내 기록과 같음: 로고 + 모드 버튼) ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--g) 0; }
+.logo { width: 96px; height: auto; }
+.logo-d { display: none; }
+:root[data-theme="light"] .logo-l { display: none; }
+:root[data-theme="light"] .logo-d { display: block; }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+main { padding: 0 var(--g) calc(120px + env(safe-area-inset-bottom)); }
+
+/* ---------- 머리 (MyRecords.tsx 그대로) ---------- */
+.head { padding-top: 48px; }
+.when { margin: 0 0 16px; display: flex; align-items: baseline; gap: 16px; font-size: 15px; line-height: 1.45; letter-spacing: .02em; color: var(--brown); }
+.when time { font-weight: 500; color: var(--ink); }
+.when .rule { align-self: center; width: 28px; height: 1px; background: var(--line-2); }
+h1 { margin: 0; font-size: 30px; font-weight: 400; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); }
+.summary { margin: 12px 0 0; color: var(--muted); }
+
+/* ---------- 섹션 (Section.tsx: 위 40px, 1px line, 안쪽 위 20px, 소제목 body-sm 500 muted) ---------- */
+.sec { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 20px; }
+.sec h2 { margin: 0 0 16px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.sec.is-locked h2 { color: var(--dim); }
+.sec .lead-note { margin: -8px 0 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 한 병 고르기: 시음 노트의 행을 고른다 ---------- */
+.pick { margin: 0; padding: 0; border: 0; min-width: 0; }
+.pick legend { padding: 0; }
+.pick-list { margin: 0 -12px; }
+.pick-row {
+  position: relative; display: grid; grid-template-columns: var(--pick-sym-w) minmax(0, 1fr) auto var(--pick-slot-w);
+  align-items: center; column-gap: 12px; min-height: var(--pick-row-h); padding: 0 12px;
+  border-top: 1px solid var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--t-fast) ease;
+}
+.pick-row:last-child { border-bottom: 1px solid var(--line); }
+.pick-row.is-group { border-top-color: var(--line-2); } /* 오일과 발사믹 사이: 레일 구분선과 같은 line-2 */
+.pick-row input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.pick-row .mk { justify-self: start; color: var(--muted); }
+.pick-row .nm { min-width: 0; font-size: 16px; line-height: 1.4; color: var(--text); }
+.pick-row .pf { font-size: 14px; line-height: 1.5; color: var(--muted); white-space: nowrap; }
+.pick-row .slot { position: relative; align-self: end; height: var(--pick-row-h); display: grid; place-items: end center; padding-bottom: 4px; }
+.pick-row .slot img { height: var(--pick-bottle-h); width: auto; max-width: none; opacity: 0; transition: opacity var(--t-open) var(--ease-light); }
+.pick-row .slot::after { /* 무대 접지를 줄인 그늘 */
+  content: ""; position: absolute; left: 50%; bottom: 2px; width: 24px; height: 3px; margin-left: -12px;
+  background: radial-gradient(closest-side, var(--shade), transparent); opacity: 0; transition: opacity var(--t-open) var(--ease-light);
+}
+.pick-row:hover { background: var(--wash-1); }
+.pick-row:active { background: var(--wash-2); }
+.pick-row:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+.pick-row:has(input:checked) { background: var(--bg-2); }
+.pick-row:has(input:checked) .mk { color: var(--ink); }
+.pick-row:has(input:checked) .nm { color: var(--ink); font-weight: 500; }
+.pick-row:has(input:checked) .pf { color: var(--text); }
+/* 촛불 원칙(1장): 고른 뒤에는 나머지 행이 한 단계 물러난다. muted도 7.6:1 */
+.pick:has(input:checked) .pick-row:not(:has(input:checked)) .nm { color: var(--muted); }
+.pick:has(input:checked) .pick-row:not(:has(input:checked)) .mk { color: var(--dim); }
+.pick-row:has(input:checked) .slot img, .pick-row:has(input:checked) .slot::after { opacity: 1; }
+/* 잠김(6종 미완): 행은 기록 현황만 보여 주고 고를 수 없다 */
+.pick.is-locked .pick-row { cursor: default; }
+.pick.is-locked .pick-row:hover, .pick.is-locked .pick-row:active { background: none; }
+.pick-row:has(input:disabled) .nm, .pick-row:has(input:disabled) .mk { color: var(--dim); }
+.pick-row:has(input:disabled) .pf { color: var(--dim); }
+.pick-row.is-done:has(input:disabled) .mk { color: var(--muted); }
+.pick-row.is-done:has(input:disabled) .nm { color: var(--text); }
+.pick-row.is-done:has(input:disabled) .pf { color: var(--muted); }
+
+/* 구매 (5.11 선 버튼) */
+.buy { margin-top: 24px; }
+.btn-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 0 20px;
+  border: 1px solid var(--line-2); font-size: 16px; font-weight: 500; letter-spacing: -.005em; color: var(--ink); text-decoration: none;
+  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-press) ease;
+}
+.btn-line:hover { border-color: var(--text); background: var(--wash-1); }
+.btn-line:active { transform: scale(.985); background: var(--wash-2); }
+.btn-line .side { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; font-size: 15px; color: var(--muted); }
+.btn-line .arr { color: var(--ink); transition: transform var(--t-fast) var(--ease-out); }
+.btn-line:hover .arr { transform: translateX(3px); }
+.btn-line[aria-disabled="true"], .btn-line:disabled { color: var(--dim); border-color: var(--line); cursor: default; transform: none; background: none; }
+.btn-line[aria-busy="true"] { cursor: progress; }
+/* 텍스트 링크 (5.11): 글자 아래 9px 밑줄, 최소 44px */
+.tlink {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat;
+  transition: background-image var(--t-fast) ease;
+}
+.tlink:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.tlink .arr { transition: transform var(--t-fast) var(--ease-out); }
+.tlink:hover .arr { transform: translateX(3px); }
+/* 기록 이동 링크 (5.11): body-sm text, 1px line-2 밑줄, 화살표는 밑줄 밖 8px */
+.go { margin-top: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--text); text-decoration: none; }
+.go .u { border-bottom: 1px solid var(--line-2); padding-bottom: 2px; transition: border-color var(--t-fast) ease; }
+.go:hover .u { border-color: var(--ink); }
+.go .arr { transition: transform var(--t-fast) var(--ease-out); }
+.go:hover .arr { transform: translateX(3px); }
+
+/* ---------- 내 취향 카드 ---------- */
+.sheet { margin: 0; }
+/* 라이트: 아이보리 화면 위 아이보리 카드가 녹지 않게 무대 띠(stage, 5.5)를 화면 폭으로 깐다 */
+:root[data-theme="light"] .sheet { margin: 0 calc(var(--g) * -1); padding: 24px var(--g); background: var(--stage); }
+.frame { position: relative; aspect-ratio: 1080 / 1920; width: 100%; background: var(--bg-2); }
+:root[data-theme="light"] .frame { background: var(--bg-2); }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity var(--t-fast) ease; -webkit-touch-callout: default; }
+.frame img[hidden] { display: none; }
+.frame img.is-swap { opacity: .4; }
+.frame img.is-develop { animation: develop var(--t-card) var(--ease-light) both; }
+@keyframes develop { from { filter: var(--enter-from); } to { filter: none; } }
+.gen { position: absolute; left: 16px; top: 16px; margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.gen i { width: 5px; height: 5px; border-radius: 50%; background: var(--text); animation: breathe 900ms ease-in-out infinite alternate; }
+.gen[hidden] { display: none; }
+.gen.is-error { color: var(--warn); align-items: flex-start; flex-direction: column; gap: 4px; }
+.gen.is-error i { display: none; }
+@keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
+
+.acts { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.acts.is-one { grid-template-columns: minmax(0, 1fr); }
+.acts .btn-line { justify-content: center; }
+.acts[hidden], .hold[hidden], .act-status:empty { display: none; }
+.act-status { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.hold { margin: 16px 0 0; }
+.hold p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.hold .tlink { margin-top: 4px; }
+.next { margin-top: 24px; padding-top: 4px; }
+.next p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 전체 기록 (맥락용 축약, MyRecords 그대로의 모양) ---------- */
+.rec { list-style: none; margin: 0; padding: 0; }
+.rec li { padding: 24px 0 32px; border-top: 1px solid var(--line); }
+.rec li:first-child { border-top: 0; padding-top: 0; }
+.rec h3 { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.rec .pref { margin: 16px 0 0; display: flex; align-items: center; gap: 12px; font-size: 19px; line-height: 1.4; color: var(--ink); }
+.rec .pref i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.rec .tags { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.rec .memo { margin: 12px 0 0; padding-left: 16px; border-left: 1px solid var(--line-2); color: var(--text); }
+
+/* ---------- 시안 전용 컨트롤 (배포 화면에 없음) ---------- */
+.demo { margin-top: 64px; padding-top: 16px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--dim); display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.demo button, .demo a { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--line-2); }
+.demo b { width: 100%; font-weight: 400; }
+.is-static .demo { display: none; }
+
+/* ---------- 하단 탭, 토스트 (5.10, 5.11) ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.tabs button small { font-size: 13px; color: var(--dim); }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; margin-left: -14px; height: 1px; background: var(--ink); }
+.tabs button:hover { color: var(--text); }
+.toast {
+  bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="topbar">
+    <img class="logo logo-l" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+    <img class="logo logo-d" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
+    <button type="button" class="theme-btn" data-theme-toggle>
+      <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+      <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+    </button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <header class="head">
+      <p class="when en"><time id="when-date"></time><span class="rule" aria-hidden="true"></span><span id="when-venue"></span></p>
+      <h1>내 기록</h1>
+      <p class="summary" id="summary"></p>
+    </header>
+
+    <!-- 1. 집에서도 즐기고 싶은 한 병 -->
+    <section class="sec" id="pick-sec" aria-labelledby="pick-h">
+      <h2 id="pick-h"></h2>
+      <p class="lead-note" id="pick-note"></p>
+      <fieldset class="pick" id="pick">
+        <legend class="sr-only" id="pick-legend"></legend>
+        <div class="pick-list" id="pick-list"></div>
+      </fieldset>
+      <div id="pick-after"></div>
+    </section>
+
+    <!-- 2. 내 취향 카드 -->
+    <section class="sec" id="card-sec" aria-labelledby="card-h">
+      <h2 id="card-h"></h2>
+      <div id="card-body"></div>
+    </section>
+
+    <!-- 3. 이하 기존 내 기록 (맥락용 축약) -->
+    <section class="sec" aria-labelledby="rec-h">
+      <h2 id="rec-h">전체 기록</h2>
+      <ul class="rec" id="rec"></ul>
+    </section>
+
+    <div class="demo" id="demo">
+      <b>시안 전용</b>
+      <a href="?state=all">all</a><a href="?state=nopick">nopick</a><a href="?state=partial">partial</a><a href="?state=flat">flat</a><a href="?state=many">many</a>
+      <button type="button" data-demo="develop">카드 연출 다시</button>
+      <button type="button" data-demo="slow">만드는 중</button>
+      <button type="button" data-demo="error">만들기 실패</button>
+      <button type="button" data-demo="saved">저장 완료</button>
+      <button type="button" data-demo="cancel">공유 취소</button>
+      <button type="button" data-demo="noshare">공유 미지원</button>
+      <button type="button" data-demo="kakao">카카오톡 인앱</button>
+      <button type="button" data-demo="naver">네이버 인앱</button>
+    </div>
+  </main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <button type="button" id="tab-tasting">시음</button>
+    <button type="button" id="tab-result">결과<small id="tab-result-sub"></small></button>
+    <button type="button" id="tab-mine" aria-current="page">내 기록</button>
+  </nav>
+  <div class="toast fixed-w" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* 데이터: 같은 폴더의 data.js(TASTE_FIXTURE)만 쓴다 */
+const F = window.TASTE_FIXTURE;
+const q = new URLSearchParams(location.search);
+const root = document.documentElement;
+const $ = (s, el = document) => el.querySelector(s);
+const calm = () => root.classList.contains("is-static") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const circ = s => /[①-⑨]/.test(s) ? "c" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+/* 받침에 따라 을/를 (제품명 끝이 영문, 숫자면 읽는 소리 기준: 0~9, 영문 끝 글자 표) */
+const objP = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0);
+  if (k >= 0xac00 && k <= 0xd7a3) return (k - 0xac00) % 28 ? "을" : "를";
+  return /[0136780LMNRlmnr]/.test(c) ? "을" : "를"; };
+
+/* 문구 (b.md 5절의 새 문구. 구현은 copy.json records.pick, records.card) */
+const C = {
+  summary: "{total}병 중 {done}병 기록",
+  rating: { "3": "매우 좋음", "2": "좋음", "1": "보통" },
+  groups: { oil: "올리브오일", balsamic: "발사믹" },
+  pickTitle: "집에서도 즐기고 싶은 한 병",
+  pickNote: "한 병을 고르면 카드에 함께 담겨요.",
+  pickLocked: "6병을 모두 기록하면 한 병을 고를 수 있습니다",
+  pickNotRecorded: "기록 전",
+  pickBuy: "{name} 구매하기",
+  buyOption: "{label} 구매하기",
+  lockedAction: "이어서 기록하기",
+  cardTitle: "내 취향 카드",
+  cardLocked: "6병을 모두 기록하면 취향 카드가 열립니다",
+  cardMaking: "카드를 만드는 중",
+  cardError: "카드를 만들지 못했어요",
+  cardRetry: "다시 만들기",
+  cardAlt: "내 취향 카드. {date} {venue} 시음 노트, 6병의 선호와 향미",
+  cardAltPick: ", 집에서도 즐기고 싶은 한 병은 {symbol} {name}",
+  cardUpdated: "카드에 {name}{p} 담았어요",
+  save: "이미지 저장",
+  share: "공유하기",
+  saved: "카드를 저장했어요",
+  shareCancel: "공유를 취소했어요",
+  shareFail: "공유하지 못했어요. 이미지 저장을 이용해 주세요",
+  hold: "카드를 길게 눌러 저장해 주세요",
+  openExternal: "다른 브라우저로 열기",
+  next: "다음 시음회 안내",
+  nextNote: "바나플레이스에서 다음 시음회 일정을 알려 드립니다.",
+  shareText: "바나플레이스 시음회에서 남긴 내 시음 노트예요.\n다음 시음회 안내 {url}",
+  /* 카드 안 문구 */
+  cardHeadPref: "내 선호",
+  fileName: "vanaplace-tasting-{event}.png",
+};
+
+/* 자사몰 링크: src/content/products/*.json의 shop 값 (data.js에 없어 시안에서만 옮겨 둠) */
+const SHOP = {
+  "trofico-4drops": { idx: 1, label: "500ml", extra: [{ idx: 2, label: "100ml" }] },
+  "vassilakis-mg200": { idx: 4 }, "vassilakis-eg200": { idx: 3 },
+  "valeri-dark": { idx: 33 }, "castelli-white": { idx: 27 }, "castelli-dark": { idx: 26 },
+};
+const shopUrl = idx => `https://vanaplace.com/shop_view/?idx=${idx}&utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb`;
+/* 시안 assets의 실제 픽셀 크기와 아래 여백 비율(sink, 결과 시안과 같은 값) */
+const IMG = {
+  "bottle-trofico.webp": [482, 1200], "bottle-vassilakis-mg200.webp": [232, 545], "bottle-vassilakis-eg200.webp": [228, 549],
+  "bottle-valeri-dark.webp": [378, 1185, .093], "bottle-castelli-white.webp": [396, 1200], "bottle-castelli-dark.webp": [399, 1200],
+};
+
+/* ---------- 상태 ---------- */
+const recById = Object.fromEntries(F.records.map(r => [r.productId, r]));
+const done = F.order.filter(id => recById[id] && recById[id].preference);
+const complete = done.length === F.order.length;
+let pick = complete ? F.homePick : null;
+/* 기기 흉내: ?ua=kakao|naver(인앱), ?share=0(공유 미지원), ?card=slow|error */
+let ua = q.get("ua") || (/KAKAOTALK/i.test(navigator.userAgent) ? "kakao" : /NAVER\(inapp/i.test(navigator.userAgent) ? "naver" : "");
+let canShareFiles = q.get("share") === "0" ? false : true; /* 시안: 기본은 공유 지원 기기로 보여 준다. 실제 판정은 detectShare() */
+let cardMode = q.get("card") || "";
+
+function detectShare(file) {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+}
+
+/* ---------- 머리 ---------- */
+$("#when-date").textContent = F.event.dateLabel;
+$("#when-date").setAttribute("datetime", "2026-12-08T19:00:00+09:00");
+$("#when-venue").textContent = F.event.venue;
+$("#summary").textContent = fill(C.summary, { total: F.order.length, done: done.length });
+$("#tab-result-sub").textContent = complete ? "열림" : "오일 열림";
+
+/* ---------- 1. 한 병 고르기 ---------- */
+function renderPick() {
+  const sec = $("#pick-sec"), list = $("#pick-list");
+  $("#pick-h").textContent = C.pickTitle;
+  $("#pick-legend").textContent = C.pickTitle;
+  sec.classList.toggle("is-locked", !complete);
+  $("#pick").classList.toggle("is-locked", !complete);
+  $("#pick").disabled = false;
+  const note = $("#pick-note");
+  note.textContent = !complete ? C.pickLocked : pick ? "" : C.pickNote;
+  note.hidden = !note.textContent;
+  list.innerHTML = F.order.map((id, i) => {
+    const p = F.products[id], r = recById[id], has = !!(r && r.preference);
+    const [w, h] = IMG[p.img];
+    const group = i > 0 && F.products[F.order[i - 1]].group !== p.group;
+    const pref = has ? C.rating[r.preference] : C.pickNotRecorded;
+    return `<label class="pick-row${group ? " is-group" : ""}${has ? " is-done" : ""}">
+      <input type="radio" name="home-pick" value="${id}"${pick === id ? " checked" : ""}${complete ? "" : " disabled"}>
+      <span class="mk ${circ(p.symbol)}" aria-hidden="true">${p.symbol}</span>
+      <span class="nm"><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</span>
+      <span class="pf"><span class="sr-only">, 내 선호 </span>${pref}</span>
+      <span class="slot" aria-hidden="true"><img src="../assets/${p.img}" width="${w}" height="${h}" alt="" loading="lazy"></span>
+    </label>`;
+  }).join("");
+  renderPickAfter();
+}
+
+function renderPickAfter() {
+  const box = $("#pick-after");
+  if (!complete) {
+    const next = F.order.find(id => !done.includes(id)), np = F.products[next];
+    box.innerHTML = `<a class="go" href="#" data-go="${next}"><span class="u">${C.lockedAction}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">, ${np.symbol} ${esc(np.nameKo)}부터</span></a>`;
+    return;
+  }
+  if (!pick) { box.innerHTML = ""; return; }
+  const p = F.products[pick], s = SHOP[pick];
+  const sr = `<span class="sr-only">, ${p.symbol} ${esc(p.nameKo)}, 새 탭</span>`;
+  box.innerHTML = `<div class="buy">
+    <a class="btn-line" href="${shopUrl(s.idx)}" target="_blank" rel="noopener" data-shop="${pick}">
+      <span>${fill(C.pickBuy, { name: esc(p.nameKo) })}</span>
+      <span class="side">${s.label ? `<span class="en">${s.label}</span>` : ""}<span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></span>${sr}
+    </a>
+    ${(s.extra || []).map(x => `<a class="tlink" href="${shopUrl(x.idx)}" target="_blank" rel="noopener">${fill(C.buyOption, { label: `<span class="en">${x.label}</span>` })}<span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span>${sr}</a>`).join("")}
+  </div>`;
+}
+
+$("#pick-list").addEventListener("change", e => {
+  if (e.target.name !== "home-pick") return;
+  const first = !pick;
+  pick = e.target.value;
+  $("#pick-note").textContent = ""; $("#pick-note").hidden = true;
+  renderPickAfter();
+  makeCard({ swap: true });
+  if (first) peekCard();
+});
+function peekCard() {
+  const fr = $("#frame"); if (!fr) return;
+  const tab = $(".tabs").getBoundingClientRect().height, want = innerHeight - tab - 160, top = fr.getBoundingClientRect().top;
+  if (top > want) scrollBy({ top: top - want, behavior: calm() ? "auto" : "smooth" });
+}
+
+/* ---------- 2. 카드 영역 ---------- */
+let cardUrl = "", cardBlob = null, developed = false;
+function renderCardSec() {
+  const sec = $("#card-sec"), body = $("#card-body");
+  $("#card-h").textContent = C.cardTitle;
+  sec.classList.toggle("is-locked", !complete);
+  if (!complete) { body.innerHTML = `<p class="lead-note" style="margin-top:-8px">${C.cardLocked}</p>`; return; }
+  const inapp = !!ua;
+  body.innerHTML = `
+    <figure class="sheet">
+      <div class="frame" id="frame">
+        <p class="gen" id="gen" role="status"><i aria-hidden="true"></i><span>${C.cardMaking}</span></p>
+      </div>
+    </figure>
+    <div class="hold" id="hold"${inapp ? "" : " hidden"}>
+      <p>${C.hold}</p>
+      ${ua === "kakao" ? `<a class="tlink" id="open-ext" href="#">${C.openExternal}<span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>` : ""}
+    </div>
+    <div class="acts${canShareFiles ? "" : " is-one"}" id="acts"${inapp ? " hidden" : ""}>
+      <button type="button" class="btn-line" id="save">${C.save}</button>
+      ${canShareFiles ? `<button type="button" class="btn-line" id="share">${C.share}</button>` : ""}
+    </div>
+    <p class="act-status" id="act-status" role="status" aria-live="polite"></p>
+    <div class="next">
+      <a class="tlink" href="${F.event.nextLink}" target="_blank" rel="noopener">${C.next}<span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 새 탭</span></a>
+      <p>${C.nextNote}</p>
+    </div>`;
+  setActsBusy(true);
+}
+
+function setActsBusy(b) {
+  ["save", "share"].forEach(id => { const el = document.getElementById(id); if (!el) return; el.disabled = b; el.setAttribute("aria-disabled", String(b)); });
+}
+function setStatus(msg) { const s = $("#act-status"); if (s) s.textContent = msg; }
+
+/* =========================================================
+   카드 그리기 (Canvas 2D, 라이브러리 없음, ctx.filter 없음)
+   1080x1920 아이보리 종이 한 장. 모든 수치는 카드 px (화면 토큰 약 x3, b.md 4절)
+   ========================================================= */
+const CW = 1080, CH = 1920, CM = 96;
+const css = n => getComputedStyle(root).getPropertyValue(n).trim();
+/* 같은 색의 알파 0 (캔버스 그라데이션이 검정 쪽으로 탁해지지 않게) */
+const clear = hex => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},0)`; };
+const imgCache = {};
+function loadImg(src) {
+  if (!imgCache[src]) imgCache[src] = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  return imgCache[src];
+}
+
+/* 글꼴: 그리기 전에 실제로 쓸 글자로 받아 둔다. 서브셋 밖 글자(메모)는 Plex 조각 */
+async function ensureFonts(texts) {
+  if (!document.fonts) return;
+  await window.PLEX_READY;
+  const ko = texts.ko.join(" "), en = texts.en.join(" ");
+  const jobs = [];
+  [300, 400, 500].forEach(w => {
+    jobs.push(document.fonts.load(`${w} 40px "Tasting KR"`, ko));
+    jobs.push(document.fonts.load(`${w} 40px "IBM Plex Sans KR"`, ko));
+  });
+  jobs.push(document.fonts.load(`400 40px "Bricolage Grotesque"`, en));
+  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 4000))]);
+}
+
+/* 한글 줄바꿈: 띄어쓰기 단위(keep-all), 한 단어가 넘치면 글자 단위 */
+function wrap(ctx, text, maxW, maxLines) {
+  const words = text.split(/\s+/).filter(Boolean), lines = [];
+  let cur = "";
+  for (const w of words) {
+    const t = cur ? cur + " " + w : w;
+    if (ctx.measureText(t).width <= maxW) { cur = t; continue; }
+    if (cur) lines.push(cur);
+    cur = w;
+    while (ctx.measureText(cur).width > maxW) {
+      let k = cur.length; while (k > 1 && ctx.measureText(cur.slice(0, k)).width > maxW) k--;
+      lines.push(cur.slice(0, k)); cur = cur.slice(k);
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    const keep = lines.slice(0, maxLines);
+    let last = keep[maxLines - 1] + "…";
+    while (ctx.measureText(last).width > maxW && last.length > 2) last = last.slice(0, -2) + "…";
+    keep[maxLines - 1] = last;
+    return keep;
+  }
+  return lines;
+}
+
+async function drawCard() {
+  const K = {
+    bg: css("--card-bg"), ink: css("--card-ink"), text: css("--card-text"), muted: css("--card-muted"),
+    brown: css("--card-brown"), line: css("--card-line"), line2: css("--card-line-2"), shade: css("--card-shade"),
+  };
+  const KO = css("--f-ko"), EN = css("--f-en"), MK = css("--f-mark");
+  const titleLines = ["그리스의 오일과", "모데나의 발사믹,", "그리고 피아이씨비의 저녁"]; /* content events titleLines */
+  const rows = F.order.map(id => ({ id, p: F.products[id], r: recById[id] }));
+  const picked = pick ? rows.find(x => x.id === pick) : null;
+  const memo = picked && picked.r.memo ? picked.r.memo.trim() : "";
+
+  await ensureFonts({
+    ko: [...titleLines, C.pickTitle, C.cardHeadPref, ...Object.values(C.groups), ...Object.values(C.rating),
+      ...rows.map(x => x.p.nameKo + x.p.symbol + x.r.tags.join(", ")), memo],
+    en: [F.event.dateLabel, F.event.venue, F.event.nextLabel],
+  });
+  const logo = await loadImg("../assets/logo-dark.webp");
+  const bottle = picked ? await loadImg(`../assets/${picked.p.img}`) : null;
+
+  const cv = document.createElement("canvas");
+  cv.width = CW; cv.height = CH;
+  const ctx = cv.getContext("2d");
+  const hasLS = "letterSpacing" in ctx;
+  const T = (str, x, y, o) => {
+    ctx.font = `${o.w || 400} ${o.s}px ${o.f || KO}`;
+    ctx.fillStyle = o.c; ctx.textAlign = o.align || "left"; ctx.textBaseline = "alphabetic";
+    if (hasLS) ctx.letterSpacing = o.ls ? `${(o.ls * o.s).toFixed(2)}px` : "0px";
+    ctx.fillText(str, x, y);
+    return ctx.measureText(str).width;
+  };
+  const rule = (y, c, h = 2, x0 = CM, x1 = CW - CM) => { ctx.fillStyle = c; ctx.fillRect(x0, y, x1 - x0, h); };
+
+  /* 종이 */
+  ctx.fillStyle = K.bg; ctx.fillRect(0, 0, CW, CH);
+
+  /* 머리: 로고 (라이트 바탕용 logo-dark, 재타이핑 금지) */
+  const LW = 264, LH = LW * logo.naturalHeight / logo.naturalWidth;
+  ctx.drawImage(logo, CM, CM + 8, LW, LH);
+
+  /* 회차 제목 3줄: display 300, 마지막 줄 500 (메인 제목 규칙 3.3) */
+  let y = 268;
+  titleLines.forEach((t, i) => { T(t, CM, y, { s: 60, w: i === 2 ? 500 : 300, c: K.ink, ls: -.03 }); y += 78; });
+
+  /* 날짜 줄: 메인과 같은 모양 (brown, 사이 선) */
+  ctx.font = `500 40px ${EN}`;
+  const dw = T(F.event.dateLabel, CM, y, { s: 40, w: 500, f: EN, c: K.ink, ls: .02 });
+  rule(y - 13, K.line2, 2, CM + dw + 32, CM + dw + 32 + 84);
+  T(F.event.venue, CM + dw + 32 + 84 + 32, y, { s: 40, w: 400, f: EN, c: K.brown, ls: .02 });
+
+  /* 목록: 묶음 머리줄 + 행. 열: 기호 | 이름과 향미 | 내 선호 */
+  const SX = CM, NX = CM + 92, PX = CW - CM; /* 내 선호는 오른쪽 끝 정렬 */
+  const BOT_W = 150; /* 고른 병 줄의 오른쪽 병 자리 */
+  y += 84;
+  const groups = ["oil", "balsamic"];
+  groups.forEach((g, gi) => {
+    if (gi > 0) y += 44;
+    /* 묶음 머리줄: 이름 muted + (첫 묶음만) "내 선호" */
+    T(C.groups[g], SX, y, { s: 34, w: 500, c: K.muted });
+    if (gi === 0) T(C.cardHeadPref, PX, y, { s: 34, w: 400, c: K.muted, align: "right" });
+    y += 24;
+    rule(y, K.line2, 3);
+    y += 3;
+    rows.filter(x => x.p.group === g).forEach((x, i) => {
+      if (i > 0) { rule(y, K.line, 2); y += 2; }
+      const top = y, isPick = picked && picked.id === x.id;
+      y += 24;
+      if (isPick) { y += 34; T(C.pickTitle, NX, y, { s: 32, w: 400, c: K.brown }); y += 18; }
+      /* 이름 줄 */
+      const ns = isPick ? 50 : 44;
+      y += ns;
+      const circled = !!circ(x.p.symbol);
+      T(x.p.symbol, SX, y, { s: circled ? 52 : 42, w: 400, f: MK, c: isPick ? K.ink : K.text });
+      T(x.p.nameKo, NX, y, { s: ns, w: isPick ? 500 : 400, c: isPick ? K.ink : K.text, ls: -.02 });
+      const rv = x.r.preference;
+      T(C.rating[rv], PX, y, { s: 38, w: rv === "3" ? 500 : 400, c: rv === "3" ? K.ink : rv === "2" ? K.text : K.muted, align: "right" });
+      const prefBase = y;
+      /* 향미 줄 (없으면 빈 줄로 둔다: 적지 않은 칸) */
+      y += 50;
+      if (x.r.tags.length) T(x.r.tags.join(", "), NX, y, { s: 34, w: 400, c: K.muted });
+      /* 고른 병: 메모 인용 (왼쪽 line-2 괘선 + 들여쓰기, 화면 5.13 내 기록 메모와 같은 모양) */
+      if (isPick && memo) {
+        ctx.font = `400 38px ${KO}`;
+        if (hasLS) ctx.letterSpacing = "0px";
+        const lines = wrap(ctx, memo, PX - BOT_W - 40 - (NX + 30), 2);
+        y += 24;
+        const qTop = y;
+        lines.forEach(l => { y += 52; T(l, NX + 30, y, { s: 38, w: 400, c: K.text }); });
+        ctx.fillStyle = K.line2; ctx.fillRect(NX, qTop + 8, 3, y - qTop + 8);
+        y += 8;
+      }
+      y += 24;
+      /* 고른 병: 작은 누끼가 행 아래 괘선 위에 선다 */
+      if (isPick && bottle) {
+        /* 메모가 없어 행이 짧아도 병 높이 160을 지킨다 (행을 늘림) */
+        y = Math.max(y, prefBase + 24 + 160);
+        const sink = IMG[x.p.img][2] || 0;
+        const sh = bottle.naturalHeight * (1 - sink);
+        const bh = 160, bw = bh * bottle.naturalWidth / sh;
+        const bx = PX - BOT_W / 2 - bw / 2 - 8, by = y - bh;
+        const gr = ctx.createRadialGradient(bx + bw / 2, y - 2, 0, bx + bw / 2, y - 2, bw * .75);
+        gr.addColorStop(0, K.shade); gr.addColorStop(1, clear(K.shade));
+        ctx.save(); ctx.translate(bx + bw / 2, y - 2); ctx.scale(1, .12); ctx.translate(-(bx + bw / 2), -(y - 2));
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx + bw / 2, y - 2, bw * .75, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.drawImage(bottle, 0, 0, bottle.naturalWidth, sh, bx, by, bw, bh);
+      }
+      void top;
+    });
+  });
+
+  /* 발: 다음 시음회 안내는 주소 글자만 */
+  const fy = CH - CM - 4;
+  rule(fy - 68, K.line, 2);
+  T(F.event.nextLabel, CM, fy, { s: 38, w: 400, f: EN, c: K.muted, ls: .02 });
+
+  window.__CARD_END_Y = y; /* 시안 점검용: 목록 끝 */
+  return cv;
+}
+
+/* 카드 만들기: 그리기 → toBlob(PNG) → 미리보기 이미지. 인앱은 길게 눌러 저장이 안정적인 data URL */
+let makeSeq = 0;
+async function makeCard(opt = {}) {
+  if (!complete) return;
+  const seq = ++makeSeq, gen = $("#gen");
+  let img = $("#preview");
+  setActsBusy(true); setStatus("");
+  if (!opt.swap) { if (img) img.hidden = true; gen.hidden = false; gen.className = "gen"; gen.innerHTML = `<i aria-hidden="true"></i><span>${C.cardMaking}</span>`; }
+  else if (img) img.classList.add("is-swap");
+  try {
+    if (cardMode === "slow") await new Promise(r => setTimeout(r, 60000));
+    if (cardMode === "error") throw new Error("demo");
+    const cv = await drawCard();
+    const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("toBlob")), "image/png"));
+    if (seq !== makeSeq) return;
+    window.__CARD_CANVAS = cv;
+    if (!img) { img = new Image(); img.id = "preview"; img.hidden = true; $("#frame").prepend(img); }
+    if (cardUrl.startsWith("blob:")) URL.revokeObjectURL(cardUrl);
+    cardBlob = blob;
+    cardUrl = ua ? cv.toDataURL("image/png") : URL.createObjectURL(blob);
+    await new Promise(res => { img.onload = res; img.onerror = res; img.src = cardUrl; });
+    const p = pick ? F.products[pick] : null;
+    img.alt = fill(C.cardAlt, { date: F.event.dateLabel, venue: F.event.venue }) + (p ? fill(C.cardAltPick, { symbol: p.symbol, name: p.nameKo }) : "");
+    img.hidden = false; gen.hidden = true;
+    img.classList.remove("is-swap");
+    if (opt.swap && p) setStatus(fill(C.cardUpdated, { name: p.nameKo, p: objP(p.nameKo) }));
+    if (!canShareFiles && q.get("share") !== "0") { /* 실제 판정 */ }
+    setActsBusy(false);
+    if (!opt.swap) armDevelop();
+  } catch (e) {
+    if (seq !== makeSeq) return;
+    if (img) img.hidden = true;
+    gen.hidden = false; gen.className = "gen is-error";
+    gen.innerHTML = `<span>${C.cardError}</span><button type="button" class="tlink" id="retry">${C.cardRetry}</button>`;
+  }
+}
+
+/* 연출 포인트 4: 카드가 화면에 20% 들어올 때(처음 고른 뒤 내려 보이는 160px 포함) 한 번 "현상"된다 (enter-from → 원래, 800ms ease-light). 저장 이미지에는 모션 없음 */
+let io;
+function armDevelop(force) {
+  const img = $("#preview");
+  if (!img || calm()) return;
+  if (developed && !force) return;
+  if (io) io.disconnect();
+  img.style.visibility = "hidden";
+  io = new IntersectionObserver(es => {
+    if (!es.some(en => en.isIntersecting)) return;
+    io.disconnect(); developed = true;
+    img.style.visibility = "";
+    img.classList.remove("is-develop"); void img.offsetWidth; img.classList.add("is-develop");
+    img.addEventListener("animationend", () => img.classList.remove("is-develop"), { once: true });
+  }, { threshold: .2 });
+  io.observe($("#frame"));
+}
+
+/* 저장: a[download] (iOS Safari는 파일 앱으로, 공유 시트의 "이미지 저장"은 사진 앱으로) */
+function saveCard() {
+  if (!cardBlob) return;
+  const a = document.createElement("a");
+  a.href = cardUrl; a.download = fill(C.fileName, { event: F.event.eventId });
+  document.body.appendChild(a); a.click(); a.remove();
+  setStatus(C.saved);
+  /* 구현: logClick(eventId, null, 'card_save') (decisions.md 12/2) */
+}
+async function shareCard() {
+  if (!cardBlob) return;
+  const file = new File([cardBlob], fill(C.fileName, { event: F.event.eventId }), { type: "image/png" });
+  if (!detectShare(file)) { setStatus(C.shareFail); return; }
+  try {
+    await navigator.share({ files: [file], text: fill(C.shareText, { url: F.event.nextLink }) });
+    setStatus("");
+  } catch (e) {
+    setStatus(e && e.name === "AbortError" ? C.shareCancel : C.shareFail);
+  }
+  /* 구현: logClick(eventId, null, 'card_share') */
+}
+
+/* ---------- 3. 전체 기록 (축약) ---------- */
+function renderRecords() {
+  $("#rec").innerHTML = F.order.map(id => {
+    const p = F.products[id], r = recById[id];
+    if (!r.preference) return `<li><h3><span class="mk ${circ(p.symbol)}" style="color:var(--dim)">${p.symbol}</span>${esc(p.nameKo)}</h3><p class="tags" style="color:var(--muted)">아직 기록 전이에요</p></li>`;
+    return `<li><h3><span class="mk ${circ(p.symbol)}">${p.symbol}</span>${esc(p.nameKo)}</h3>
+      <p class="pref"><i aria-hidden="true"></i>${C.rating[r.preference]}</p>
+      ${r.tags.length ? `<p class="tags">${r.tags.map(esc).join(", ")}</p>` : ""}
+      ${r.memo ? `<p class="memo">${esc(r.memo)}</p>` : ""}</li>`;
+  }).join("");
+}
+
+/* ---------- 클릭 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+function rerender() { renderPick(); renderCardSec(); makeCard(); }
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.closest("#save")) { saveCard(); return; }
+  if (t.closest("#share")) { shareCard(); return; }
+  if (t.closest("#retry")) { cardMode = ""; makeCard(); return; }
+  if (t.closest("#open-ext")) { e.preventDefault(); location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); return; }
+  if (!complete && t.closest(".pick-row")) { toast(C.pickLocked); return; }
+  const go = t.closest("[data-go]");
+  if (go) { e.preventDefault(); const p = F.products[go.dataset.go]; toast(`시음 화면 ${p.symbol}로 이동해요 (이 시안에 없음)`); return; }
+  const d = t.closest("[data-demo]");
+  if (!d) return;
+  const k = d.dataset.demo;
+  if (k === "develop") { developed = false; $("#frame").scrollIntoView({ block: "center" }); armDevelop(true); }
+  if (k === "slow") { cardMode = "slow"; makeCard(); cardMode = ""; }
+  if (k === "error") { cardMode = "error"; makeCard(); cardMode = ""; }
+  if (k === "saved") setStatus(C.saved);
+  if (k === "cancel") setStatus(C.shareCancel);
+  if (k === "noshare") { canShareFiles = false; ua = ""; developed = true; rerender(); }
+  if (k === "kakao" || k === "naver") { ua = k; developed = true; rerender(); }
+});
+$("#tab-tasting").addEventListener("click", () => toast("시음 화면은 이 시안에 없어요"));
+$("#tab-result").addEventListener("click", () => toast("결과 화면은 이 시안에 없어요"));
+
+/* ---------- 모드 (5.3). 카드 이미지는 모드와 무관해 다시 그리지 않는다 ---------- */
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+
+renderPick();
+renderCardSec();
+renderRecords();
+makeCard();
+</script>
+</body>
+</html>

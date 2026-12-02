@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1). 결과 시안과 같은 방식
+     저장소에서 열면 design/mockups/taste-card/ → ../../../public/fonts/, 배포(dist/mockups/taste-card/)에서는 ../../fonts/
+     카드 Canvas가 서브셋 밖 글자(새 문구의 즐, 싶, 춰, 눌)를 같은 모양으로 그리도록 Plex 조각 목록은 바로 붙인다(카드 생성 전에 onload를 기다림) */
+  window.FONT_BASE = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+  (function () {
+    var b = window.FONT_BASE;
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    window.PLEX_READY = new Promise(function (res) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css';
+      l.onload = res; l.onerror = res; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>취향 카드 A, 한 병의 초상</title>
+<meta name="description" content="선택 4 취향 카드 시안 A. 내 기록 맨 위에서 집에서도 즐기고 싶은 한 병을 고르면 그 병 하나에 빛이 고이고, 그 병이 주인공인 4:5 카드가 Canvas로 만들어진다.">
+<script src="data.js"></script>
+<style>
+/* =========================================================
+   취향 카드 A: 한 병의 초상 (DESIGN.md 5.5 무대, 5.4 기록됨 밑선, 5.11, 5.14, 7.4 연출 포인트 4)
+   내 기록 맨 위: 한 병 고르기(6병 선반, 고른 병에만 바닥 빛) → 카드 미리보기(4:5) → 저장, 공유
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --bottle-off: brightness(.32) saturate(.7); --bottle-off-o: .55;
+  --enter-from: brightness(.08);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px; --bottle-h-row: 80px;
+  /* 이 시안의 새 상수 (a.md 4절 제안) */
+  --pick-floor-w: 96px; --pick-floor-h: 16px;   /* 선반의 바닥 빛: 무대 300x52를 병 80px 비율로 줄이고 칸 폭 안팎으로 */
+  --pref-mark-3: 20px; --pref-mark-2: 12px; --pref-mark-1: 4px; /* 선호 밑선 길이. 12px = 레일 기록됨 밑선(5.4) */
+  /* 카드 이미지 색: 모드와 무관하게 다크 토큰 고정(라이트에서 덮어쓰지 않음). Canvas도 이 값을 읽는다 */
+  --card-bg: #1c1d14; --card-ink: #f9f1e8; --card-text: #e2d8c9; --card-muted: #b3ae92; --card-brown: #bba692;
+  --card-line: #3a3b2d; --card-line-2: #6f705d; --card-floor: #4a4733; --card-shade: #0e0f09;
+  --mask: #000; /* mask-image의 알파 기준(색 아님, 7.4) */
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms; --t-view: 360ms;
+  --t-light: 460ms; --t-lamp: 620ms; --t-develop: 800ms;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --bottle-off: saturate(.45) contrast(.85); --bottle-off-o: .42;
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+.en { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; }
+.mk { font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1; color: var(--ink); }
+.mk.c { font-size: 25px; }
+.mk.sm { font-size: 18px; }
+.mk.sm.c { font-size: 22px; }
+
+/* ---------- 상단 바 (PageTopBar): 로고 + 모드 버튼 ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--g) 0; }
+.topbar .logo { width: 96px; height: auto; }
+.logo-light-mode { display: none; }
+:root[data-theme="light"] .logo-dark-mode { display: none; }
+:root[data-theme="light"] .logo-light-mode { display: block; }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+main { padding: 0 var(--g) calc(120px + env(safe-area-inset-bottom)); }
+
+/* ---------- 머리 (지금의 내 기록 그대로) ---------- */
+.head { padding-top: 48px; }
+.when { margin: 0 0 16px; display: flex; align-items: baseline; gap: 16px; font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 15px; line-height: 1.45; letter-spacing: .02em; color: var(--brown); }
+.when time { color: var(--ink); font-weight: 500; }
+.when .rule { align-self: center; width: 28px; height: 1px; background: var(--line-2); }
+h1 { margin: 0; font-size: 30px; font-weight: 400; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); }
+.summary { margin: 12px 0 0; color: var(--muted); }
+
+/* ---------- 한 병 고르기 ---------- */
+.pick { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+.pick h2 { margin: 0; font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.pick-note { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pick.is-locked h2 { color: var(--dim); }
+
+/* 선반: 6병을 한 줄로. 오일 3병 | 발사믹 3병 (3.4 레일 구분선) */
+.shelf { margin: 24px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr) 17px repeat(3, 1fr); align-items: end; }
+:root[data-theme="light"] .shelf { margin-left: calc(var(--g) * -1); margin-right: calc(var(--g) * -1); padding: 16px var(--g) 0; background: var(--stage); }
+.shelf .sep { align-self: end; justify-self: center; width: 1px; height: 18px; margin-bottom: 8px; background: var(--line-2); }
+.slot { position: relative; display: grid; grid-template-rows: auto 40px; justify-items: center; min-height: 44px; padding-top: 4px; border-radius: 0; }
+.slot:focus-visible { outline-offset: 0; }
+.slot .stand { position: relative; height: var(--bottle-h-row); width: 100%; display: grid; place-items: end center; }
+/* 바닥 빛 (5.5 The Floor Light Rule): 병 뒤 후광이 아니라 테이블에 떨어진 납작한 타원. 고른 병 하나에만 */
+.slot .stand::before {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: var(--pick-floor-w); height: var(--pick-floor-h); margin-left: calc(var(--pick-floor-w) / -2);
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%);
+  opacity: 0; transition: opacity var(--t-lamp) var(--ease-light); pointer-events: none;
+}
+.slot .stand::after { /* 접지 그늘 (6장 내 기록 48x5) */
+  content: ""; position: absolute; left: 50%; bottom: -3px; width: 48px; height: 5px; margin-left: -24px;
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1; pointer-events: none;
+}
+:root[data-theme="light"] .slot .stand::before { background: radial-gradient(closest-side, var(--shade) 0%, transparent 100%); height: 10px; bottom: -4px; }
+.slot img { position: relative; z-index: 2; height: var(--bottle-h-row); width: auto; max-width: none;
+  margin-bottom: calc(var(--sink, 0) * var(--bottle-h-row) * -1); clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0);
+  filter: var(--bottle-off); opacity: var(--bottle-off-o);
+  transition: filter var(--t-lamp) var(--ease-light), opacity var(--t-lamp) var(--ease-light); }
+.slot .mk { position: relative; align-self: start; margin-top: 12px; height: 28px; display: grid; place-items: start center; padding-top: 2px; color: var(--muted); transition: color var(--t-fast) ease; }
+/* 선호 밑선 (5.4 기록됨 밑선의 확장): 길이 = 내 선호. 매우 좋음 20, 좋음 12, 보통 4 */
+.slot .mk::after { content: ""; position: absolute; left: 50%; bottom: 0; height: 1px; width: var(--w, 0px); margin-left: calc(var(--w, 0px) / -2); background: currentColor; }
+.slot[data-pref="3"] .mk { --w: var(--pref-mark-3); }
+.slot[data-pref="2"] .mk { --w: var(--pref-mark-2); }
+.slot[data-pref="1"] .mk { --w: var(--pref-mark-1); }
+.slot[data-pref=""] .mk { color: var(--dim); }
+.slot:active img { transform: scale(.985); }
+/* 고른 병: 원래 밝기 + 바닥 빛 1, 기호 ink */
+.slot[aria-checked="true"] img { filter: none; opacity: 1; }
+.slot[aria-checked="true"] .stand::before { opacity: 1; }
+.slot[aria-checked="true"] .mk { color: var(--ink); }
+/* 아직 안 골랐을 때 권하는 병: 원래 밝기 + 바닥 빛 .5 (5.5 미기록 세기). 기호는 muted 그대로 */
+.slot.is-hint img { filter: none; opacity: 1; }
+.slot.is-hint .stand::before { opacity: .5; }
+.shelf.is-off .slot { cursor: default; }
+
+/* 밑선 범례: 선반 아래 오른쪽, caption muted */
+.legend { margin: 12px 0 0; padding: 0; list-style: none; display: flex; justify-content: flex-end; gap: 16px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: block; height: 1px; background: var(--muted); }
+
+/* 고른 병 줄: 기호 + 제품명 + 자사몰 링크 */
+.picked { margin-top: 16px; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.picked .go { margin-top: 0; }
+.picked-hint { flex-basis: 100%; }
+.picked-name { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 19px; line-height: 1.4; letter-spacing: -.01em; color: var(--ink); }
+.picked-links { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.picked-hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* 텍스트 링크 (5.11): 글자 아래 9px 밑줄, 최소 44px */
+.tlink {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / calc(100% - var(--arr-w, 0px)) 1px no-repeat;
+}
+.tlink.has-arr { --arr-w: 16px; }
+.tlink:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.tlink .arr { transition: transform var(--t-fast) var(--ease-out); }
+.tlink:hover .arr { transform: translateX(3px); }
+/* 기록 이동 링크 (5.11): body-sm text, 1px line-2 아래 테두리 */
+.go { margin-top: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--text); text-decoration: none; }
+.go .u { border-bottom: 1px solid var(--line-2); padding-bottom: 2px; transition: border-color var(--t-fast) ease; }
+.go:hover .u { border-color: var(--ink); }
+.go .arr { transition: transform var(--t-fast) var(--ease-out); }
+.go:hover .arr { transform: translateX(3px); }
+button.go { padding: 0; }
+
+/* 잠긴 선반 (partial): 결과 잠긴 묶음과 같은 언어. 병은 모두 불 꺼짐, 기록한 병만 밑선 */
+.shelf.is-off .slot[data-pref=""] img { opacity: calc(var(--bottle-off-o) * .7); }
+
+/* ---------- 취향 카드 ---------- */
+.card { margin-top: 32px; }
+.frame { position: relative; margin: 0; aspect-ratio: 4 / 5; background: var(--card-bg); }
+/* 다크에서는 카드 바탕이 화면 바탕과 같아 경계를 1px line으로 잡는다. 라이트에서는 어두운 카드 자체가 경계 */
+:root:not([data-theme="light"]) .frame { outline: 1px solid var(--line); outline-offset: 0; }
+.frame img { width: 100%; height: 100%; -webkit-touch-callout: default; user-select: auto; }
+.frame img.is-swap { animation: swap var(--t-view) var(--ease-light) both; }
+@keyframes swap { from { opacity: 0; } to { opacity: 1; } }
+/* 연출 포인트 4 (7.4): 카드가 한 번 현상된다. 입장 연출과 같은 언어: 병 자리에서 빛이 번지는 방사형 마스크 + enter-from → 원래, 800ms ease-light */
+@property --lit { syntax: "<percentage>"; inherits: false; initial-value: 140%; }
+.frame img.is-develop {
+  -webkit-mask-image: radial-gradient(circle at 50% 36%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  mask-image: radial-gradient(circle at 50% 36%, var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  animation: develop var(--t-develop) var(--ease-light) both;
+}
+@keyframes develop { from { --lit: 0%; filter: var(--enter-from); } to { --lit: 140%; filter: none; } }
+/* 카드 자리 안내 (빈 무대, 만드는 중): 카드 바탕 위라 모드와 무관하게 다크 글자색 */
+.frame-msg { position: absolute; inset: 0; display: grid; align-content: end; padding: 0 24px 32px; color: var(--card-muted); font-size: 14px; line-height: 1.5; }
+.frame-msg::before { /* 빈 무대의 바닥 빛 .5: 병이 놓일 자리 */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 300px; height: 52px; max-width: 88%; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, var(--card-floor) 0%, var(--card-floor) 38%, transparent 100%); opacity: .5;
+}
+.frame-msg[hidden] { display: none; }
+.frame-msg .busy { display: inline-flex; align-items: center; gap: 8px; color: var(--card-text); font-size: 13px; }
+.frame-msg .busy i { width: 5px; height: 5px; border-radius: 50%; background: var(--card-text); animation: breathe 900ms ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
+
+/* 저장, 공유: 선 버튼 2칸 (5.11 button-line). 주요 버튼은 하단 고정에만이라 둘 다 선 버튼 */
+.acts { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acts.is-one { grid-template-columns: 1fr; }
+.btn { height: 56px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); font-size: 16px; font-weight: 500; letter-spacing: -.005em; color: var(--ink);
+  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, transform var(--t-press) ease; }
+.btn:hover { border-color: var(--text); background: var(--wash-1); }
+.btn:active { transform: scale(.985); background: var(--wash-2); }
+.btn[aria-disabled="true"] { color: var(--dim); border-color: var(--line); cursor: default; background: none; transform: none; }
+.btn[hidden] { display: none; }
+/* 인앱 브라우저: 저장 버튼 대신 길게 눌러 저장 안내 */
+.hold { margin: 16px 0 0; }
+.hold p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.hold[hidden], .acts[hidden] { display: none; }
+.act-status { margin: 8px 0 0; min-height: 21px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.act-status.is-warn { color: var(--warn); }
+.card-foot { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.card-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 아래: 지금의 내 기록 (요약) ---------- */
+.dist { margin: 48px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dist > div { display: flex; align-items: baseline; justify-content: center; gap: 8px; min-height: 56px; padding: 16px 0; }
+.dist > div + div { border-left: 1px solid var(--line); }
+.dist dt { font-size: 15px; color: var(--muted); }
+.dist dd { margin: 0; font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 22px; line-height: 1; color: var(--ink); }
+.sec { margin-top: 40px; }
+.sec + .sec { border-top: 1px solid var(--line); padding-top: 20px; }
+.sec h2 { margin: 0 0 16px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.rec { list-style: none; margin: 0; padding: 0; }
+.rec li { border-top: 1px solid var(--line); padding: 24px 0 32px; }
+.rec li:first-child { border-top: 0; padding-top: 0; }
+.rec h3 { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.rec .pref { margin: 16px 0 0; display: flex; align-items: center; gap: 12px; font-size: 19px; color: var(--ink); }
+.rec .pref i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.rec .tags { margin: 12px 0 0; font-size: 15px; color: var(--text); }
+.rec .memo { margin: 12px 0 0; padding-left: 16px; border-left: 1px solid var(--line-2); color: var(--text); }
+
+/* ---------- 시안 전용 컨트롤 (배포 화면에 없음) ---------- */
+.demo { margin-top: 64px; padding-top: 16px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--dim); display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.demo a, .demo button { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--line-2); }
+.demo a[aria-current="true"] { color: var(--ink); }
+.demo .row { flex-basis: 100%; height: 0; }
+.is-static .demo { display: none; }
+
+/* ---------- 하단 탭, 토스트 (5.10, 5.11) ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.tabs button small { font-size: 13px; color: var(--dim); }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; transform: translateX(-50%); height: 1px; background: var(--ink); }
+.toast {
+  bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="topbar">
+    <img class="logo logo-dark-mode" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+    <img class="logo logo-light-mode" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
+    <button type="button" class="theme-btn" data-theme-toggle>
+      <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+      <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+    </button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <header class="head">
+      <p class="when"><time id="when-date"></time><span class="rule" aria-hidden="true"></span><span id="when-venue"></span></p>
+      <h1>내 기록</h1>
+      <p class="summary" id="summary"></p>
+    </header>
+
+    <section class="pick" id="pick" aria-labelledby="pick-h"></section>
+    <section class="card" id="card" aria-labelledby="card-h" hidden></section>
+
+    <div id="rest"></div>
+
+    <div class="demo" id="demo">
+      <span>시안 전용</span>
+      <span class="row"></span>
+      <a href="?state=all" data-st="all">all</a><a href="?state=nopick" data-st="nopick">nopick</a><a href="?state=partial" data-st="partial">partial</a><a href="?state=flat" data-st="flat">flat</a><a href="?state=many" data-st="many">many</a>
+      <span class="row"></span>
+      <button type="button" data-demo="develop">카드 현상 다시 보기</button>
+      <button type="button" data-demo="busy">만드는 중 보기</button>
+      <button type="button" data-demo="saved">저장 완료 흉내</button>
+      <button type="button" data-demo="cancel">공유 취소 흉내</button>
+      <a href="#" data-demo="inapp">인앱 브라우저 흉내</a>
+      <a href="#" data-demo="noshare">공유 미지원 흉내</a>
+    </div>
+  </main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <button type="button" id="tab-tasting">시음</button>
+    <button type="button" id="tab-result">결과<small id="tab-result-sub"></small></button>
+    <button type="button" id="tab-mine" aria-current="page">내 기록</button>
+  </nav>
+  <div class="toast fixed-w" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* 데이터: data.js의 TASTE_FIXTURE (3안 공용, 수정 금지) */
+const F = window.TASTE_FIXTURE;
+/* 제품 실제 값 (src/content/products/*.json): 자사몰 상품 번호와 용량 */
+const SHOP = {
+  "trofico-4drops": [{ idx: 1, label: "500ml" }, { idx: 2, label: "100ml" }],
+  "vassilakis-mg200": [{ idx: 4 }], "vassilakis-eg200": [{ idx: 3 }],
+  "valeri-dark": [{ idx: 33 }], "castelli-white": [{ idx: 27 }], "castelli-dark": [{ idx: 26 }],
+};
+const UTM = "20261208_picb";
+const shopUrl = idx => `https://vanaplace.com/shop_view/?idx=${idx}&utm_source=tasting&utm_medium=qr&utm_campaign=${UTM}`;
+/* 시안 assets의 실제 픽셀 크기와 아래 잘라 낼 비율(sink, 발레리 임시 누끼) */
+const IMG = {
+  "bottle-trofico.webp": [482, 1200], "bottle-vassilakis-mg200.webp": [232, 545], "bottle-vassilakis-eg200.webp": [228, 549],
+  "bottle-valeri-dark.webp": [378, 1185, .093], "bottle-castelli-white.webp": [396, 1200], "bottle-castelli-dark.webp": [399, 1200],
+};
+const PREF = { "3": "매우 좋음", "2": "좋음", "1": "보통" };
+
+/* 문구: 기존 copy.json 재사용 + 이 시안의 새 문구 (a.md 5절) */
+const C = {
+  summary: "{total}병 중 {done}병 기록",
+  pickTitle: "집에서도 즐기고 싶은 한 병",
+  pickNote: "고른 병으로 취향 카드를 만들어요.",
+  pickHint: "매우 좋음을 준 {symbol} {name}부터 비춰 두었어요.",
+  pickNone: "한 병을 골라 주세요.",
+  pickThis: "이 병으로 고르기",
+  pickLocked: "6종을 모두 기록하면 한 병을 고르고 취향 카드를 만들 수 있습니다.",
+  continueAction: "이어서 기록하기",
+  buy: "바나플레이스에서 구매하기", buyOption: "{label} 구매하기", newTabSr: ", 새 탭에서 열림",
+  cardTitle: "취향 카드",
+  cardEmpty: "한 병을 고르면 이 자리에 카드가 만들어집니다.",
+  cardBusy: "카드를 만드는 중",
+  cardError: "카드를 만들지 못했어요.",
+  cardRetry: "다시 만들기",
+  save: "이미지 저장", share: "공유하기",
+  hold: "카드를 길게 눌러 사진에 저장해 주세요.",
+  openExternal: "기본 브라우저로 열기",
+  saved: "카드 이미지를 내려받았어요.",
+  shareCancel: "공유를 취소했어요.",
+  shareFail: "공유하지 못했어요. 이미지 저장으로 내려받을 수 있어요.",
+  cardNote: "이름과 번호는 카드에 담기지 않습니다.",
+  next: "다음 시음회 안내 보기",
+  shareText: "VANAPLACE 시음회에서 고른 한 병, {name}",
+  alt: "취향 카드. {symbol} {name}, 집에서도 즐기고 싶은 한 병. {sentence}",
+};
+
+const q = new URLSearchParams(location.search);
+const root = document.documentElement;
+const calm = () => root.classList.contains("is-static") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, el = document) => el.querySelector(s);
+const circ = s => /[①-⑨]/.test(s) ? "c" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+
+/* 인앱 브라우저(카카오톡, 네이버): 다운로드가 막히는 경우가 많아 길게 눌러 저장. ?inapp=kakao|naver 로 흉내 */
+const UA = navigator.userAgent;
+const inApp = q.get("inapp") || (/KAKAOTALK/i.test(UA) ? "kakao" : /NAVER\(inapp|; NAVER/i.test(UA) ? "naver" : "");
+const shareOff = q.get("share") === "0";
+/* ?share=1: 공유를 지원하는 휴대폰처럼 공유 버튼을 보인다(데스크톱 스크린샷용. 누르면 미지원 안내) */
+const shareOn = q.get("share") === "1";
+
+let homePick = F.homePick;
+const recById = Object.fromEntries(F.records.map(r => [r.productId, r]));
+const done = F.records.filter(r => r.preference).length;
+const total = F.order.length;
+const allDone = done === total;
+/* 권하는 병: 매우 좋음 병 중 시음 순서 첫 병 */
+const hintId = F.order.find(id => recById[id].preference === "3") || null;
+
+/* ---------- 머리 ---------- */
+$("#when-date").textContent = F.event.dateLabel;
+$("#when-venue").textContent = F.event.venue;
+$("#summary").textContent = fill(C.summary, { total, done });
+$("#tab-result-sub").textContent = done >= 3 ? (allDone ? "열림" : "오일 열림") : "오일 3종 뒤";
+
+/* ---------- 한 병 고르기 ---------- */
+function slotHtml(id, interactive) {
+  const p = F.products[id], r = recById[id], [w, h, sink] = IMG[p.img];
+  const pref = r.preference || "";
+  const sr = `${p.symbol} ${esc(p.nameKo)}, ${pref ? PREF[pref] : "기록 전"}`;
+  const inner = `<span class="stand"><img src="../assets/${p.img}" width="${w}" height="${h}" alt="" style="--sink:${sink || 0}" draggable="false"></span><span class="mk ${circ(p.symbol)}" aria-hidden="true">${p.symbol}</span>`;
+  if (!interactive) return `<li class="slot" data-pref="${pref}">${inner}<span class="sr-only">${sr}</span></li>`;
+  const on = id === homePick;
+  return `<button type="button" role="radio" class="slot${!homePick && id === hintId ? " is-hint" : ""}" data-id="${id}" data-pref="${pref}" aria-checked="${on}" tabindex="${on || (!homePick && id === (hintId || F.order[0])) ? 0 : -1}" aria-label="${sr}">${inner}</button>`;
+}
+function shelfHtml(interactive) {
+  const items = F.order.map((id, i) => (i === 3 ? `<span class="sep" aria-hidden="true"></span>` : "") + slotHtml(id, interactive)).join("");
+  return interactive
+    ? `<div class="shelf" role="radiogroup" aria-labelledby="pick-h">${items}</div>`
+    : `<ul class="shelf is-off" aria-label="기록한 병">${items.replace(/<span class="sep" aria-hidden="true"><\/span>/, `<li class="sep" aria-hidden="true"></li>`)}</ul>`;
+}
+const legendHtml = `<ul class="legend" aria-hidden="true">${["3", "2", "1"].map(x => `<li><i style="width:var(--pref-mark-${x})"></i>${PREF[x]}</li>`).join("")}</ul>`;
+
+function pickedHtml() {
+  if (!homePick) {
+    if (!hintId) return `<p class="picked-hint">${C.pickNone}</p>`;
+    const p = F.products[hintId];
+    return `<p class="picked-hint">${fill(C.pickHint, { symbol: p.symbol, name: esc(p.nameKo) })}</p>
+      <button type="button" class="go" data-pick="${hintId}"><span class="u">${C.pickThis}</span><span class="sr-only">, ${p.symbol} ${esc(p.nameKo)}</span></button>`;
+  }
+  const p = F.products[homePick];
+  const links = SHOP[homePick].map(s => `<a class="tlink has-arr" href="${shopUrl(s.idx)}" target="_blank" rel="noopener"><span>${s.label ? fill(C.buyOption, { label: s.label }) : C.buy}<span class="sr-only">, ${p.symbol} ${esc(p.nameKo)}${C.newTabSr}</span></span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>`).join("");
+  return `<p class="picked-name"><span class="mk sm ${circ(p.symbol)}" aria-hidden="true">${p.symbol}</span><span>${esc(p.nameKo)}</span></p><div class="picked-links">${links}</div>`;
+}
+
+function renderPick() {
+  const box = $("#pick");
+  if (!allDone) {
+    const next = F.order.find(id => !recById[id].preference), np = F.products[next];
+    box.classList.add("is-locked");
+    box.innerHTML = `<h2 id="pick-h">${C.pickTitle}</h2><p class="pick-note">${C.pickLocked}</p>${shelfHtml(false)}
+      <a class="go" href="#" data-go="${next}" aria-label="${C.continueAction}, ${np.symbol} ${esc(np.nameKo)}부터"><span class="u">${C.continueAction}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>`;
+    return;
+  }
+  box.innerHTML = `<h2 id="pick-h">${C.pickTitle}</h2><p class="pick-note">${C.pickNote}</p>${shelfHtml(true)}${legendHtml}<div class="picked" id="picked" aria-live="polite">${pickedHtml()}</div>`;
+}
+
+/* 다시 고르면 바뀐다. 고르는 순간: 그 병에 빛(t-lamp) → 카드가 만들어진다(처음 한 번은 현상) */
+function choose(id) {
+  if (id === homePick) return;
+  const first = !homePick;
+  homePick = id;
+  document.querySelectorAll(".slot[role=radio]").forEach(b => {
+    const on = b.dataset.id === id;
+    b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.classList.remove("is-hint");
+  });
+  $("#picked").innerHTML = pickedHtml();
+  if (first) {
+    /* 처음 고를 때: 병에 빛이 오르는 것을 잠깐 보인 뒤(240ms), 카드와 버튼이 하단 탭 위 16px에 들어오게 내리고 그 자리에서 현상 (5.6 선호 선택 뒤 스크롤과 같은 방식) */
+    setTimeout(() => {
+      const r = $("#frame").getBoundingClientRect(), limit = innerHeight - 64 - 16, bottom = r.bottom + 16 + 56;
+      if (bottom > limit) scrollBy({ top: bottom - limit, behavior: calm() ? "auto" : "smooth" });
+    }, calm() ? 0 : 240);
+  }
+  makeCard(first ? "develop" : "swap", first ? 760 : 0);
+}
+
+/* 라디오 그룹 화살표 이동 */
+document.addEventListener("keydown", e => {
+  const b = e.target.closest && e.target.closest(".slot[role=radio]");
+  if (!b) return;
+  const list = [...document.querySelectorAll(".slot[role=radio]")], i = list.indexOf(b);
+  let n = null;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") n = list[(i + 1) % list.length];
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") n = list[(i - 1 + list.length) % list.length];
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); choose(b.dataset.id); return; }
+  if (n) { e.preventDefault(); n.focus(); choose(n.dataset.id); }
+});
+
+/* ---------- 카드 문장: 고른 병의 태그를 먼저, 이어서 선호가 높은 병(같으면 시음 순서)의 태그. 병마다 2개, 모두 4개까지, 한 줄에 들어가게 ---------- */
+const josa = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "과" : "와"; };
+function tagPool() {
+  const ids = [homePick, ...F.order.filter(id => id !== homePick).sort((a, b) => (+recById[b].preference || 0) - (+recById[a].preference || 0) || F.order.indexOf(a) - F.order.indexOf(b))];
+  const out = [];
+  ids.forEach(id => (recById[id].tags || []).slice(0, 2).forEach(t => { if (!out.includes(t)) out.push(t); }));
+  return out;
+}
+function sentenceOf(tags) {
+  const parts = [];
+  for (let i = 0; i < tags.length; i += 2) parts.push(tags[i + 1] ? tags[i] + josa(tags[i]) + " " + tags[i + 1] : tags[i]);
+  return parts.join(", ");
+}
+
+/* =========================================================
+   카드 이미지: Canvas 2D로 직접 그린다 (라이브러리, DOM 캡처, ctx.filter 없음)
+   1080x1350(4:5). 논리 360x450에 3배로 그린다: DESIGN.md의 px 토큰을 그대로 쓰기 위해
+   ========================================================= */
+const CW = 360, CH = 450, CS = 3, CG = 24;
+/* 카드 색은 CSS의 --card-* 토큰에서 읽는다 (모드와 무관하게 다크 고정) */
+const tok = n => getComputedStyle(root).getPropertyValue("--card-" + n).trim();
+const K = Object.fromEntries(["bg", "ink", "text", "muted", "brown", "line", "floor", "shade"].map(n => [n, tok(n)]));
+K.line2 = tok("line-2");
+const clear = hex => hex.replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgba(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)}, 0)`);
+const FK = '"Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const FE = '"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif';
+const imgCache = {};
+function loadImg(src) {
+  if (!imgCache[src]) imgCache[src] = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  return imgCache[src];
+}
+async function ensureFonts(text) {
+  await window.PLEX_READY;
+  const sym = F.order.map(id => F.products[id].symbol).join("");
+  const jobs = [];
+  /* 서브셋(Tasting KR)과 Plex 조각을 함께 받는다: 서브셋에 없는 글자는 Plex 조각이 같은 모양으로 그린다 */
+  ["Tasting KR", "IBM Plex Sans KR"].forEach(f => {
+    jobs.push(document.fonts.load(`400 21px "${f}"`, text), document.fonts.load(`400 30px "${f}"`, text));
+  });
+  jobs.push(document.fonts.load(`200 92px "Tasting KR"`, sym), document.fonts.load(`400 18px "Tasting KR"`, sym));
+  jobs.push(document.fonts.load(`400 13px "Bricolage Grotesque"`, "2026.12.8 PICB vanaplace.com"));
+  await Promise.all(jobs);
+}
+function setFont(ctx, weight, size, fam, track) {
+  ctx.font = `${weight} ${size}px ${fam}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${(track || 0) * size}px`;
+}
+/* 바닥 빛: 원형 그라데이션을 세로로 눌러 납작한 타원 (5.5 radial-gradient(closest-side, floor 0, floor 38%, transparent)) */
+function ellipse(ctx, cx, cy, w, h, stops) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(w / 2, h / 2);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  stops.forEach(([o, c]) => g.addColorStop(o, c));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+async function drawCard(pickId) {
+  const p = F.products[pickId];
+  const pool = tagPool();
+  const strings = [p.nameKo, C.pickTitle, sentenceOf(pool), F.event.dateShort, F.event.venue, F.event.nextLabel];
+  const [bottle, logo] = await Promise.all([loadImg("../assets/" + p.img), loadImg("../assets/logo-light.webp"), ensureFonts(strings.join(""))]);
+
+  const cv = document.createElement("canvas");
+  cv.width = CW * CS; cv.height = CH * CS;
+  const ctx = cv.getContext("2d");
+  ctx.scale(CS, CS);
+  ctx.fillStyle = K.bg; ctx.fillRect(0, 0, CW, CH);
+  ctx.textBaseline = "alphabetic";
+  const inner = CW - CG * 2;
+
+  /* --- 아래부터 쌓는다: 바닥 줄 → 괘선 → 문장 → 한 병 문구 → 제품명 → 남은 높이가 무대 --- */
+  // 바닥 줄 오른쪽: 회차(brown)와 주소(muted), Bricolage 13
+  const footBase2 = CH - CG - 2, footBase1 = footBase2 - 19.5;
+  ctx.textAlign = "right";
+  setFont(ctx, 400, 13, FE, .02);
+  ctx.fillStyle = K.brown; ctx.fillText(`${F.event.dateShort}  ${F.event.venue}`, CW - CG, footBase1);
+  ctx.fillStyle = K.muted; ctx.fillText(F.event.nextLabel, CW - CG, footBase2);
+  // 바닥 줄 왼쪽: 6개 기호 + 선호 밑선(5.4 기록됨 밑선 언어, 길이 = 선호). 고른 병만 ink
+  ctx.textAlign = "left";
+  let x = CG;
+  const symBase = footBase2 - 6, ulY = footBase2 + 1;
+  F.order.forEach((id, i) => {
+    if (i === 3) { ctx.fillStyle = K.line2; ctx.fillRect(x + 1, symBase - 15, 1, 18); x += 2 + 14; }
+    const s = F.products[id].symbol, c = circ(s);
+    setFont(ctx, 400, c ? 22 : 18, FK, 0);
+    const w = ctx.measureText(s).width, on = id === pickId;
+    ctx.fillStyle = on ? K.ink : K.muted;
+    ctx.fillText(s, x, symBase + (c ? 1 : 0));
+    const pw = { "3": 16, "2": 10, "1": 4 }[recById[id].preference] || 0;
+    if (pw) ctx.fillRect(Math.round(x + w / 2 - pw / 2), ulY, pw, 1);
+    x += w + 14;
+  });
+  const footTop = footBase1 - 13;
+  const ruleY = footTop - 20;
+  ctx.fillStyle = K.line; ctx.fillRect(CG, ruleY, inner, 1);
+
+  // 문장: lead 21 text. 한 줄에 들어가도록 태그 수를 줄인다(4 → 1)
+  setFont(ctx, 400, 21, FK, -.02);
+  let tags = pool.slice(0, 4), sentence = sentenceOf(tags);
+  while (tags.length > 1 && ctx.measureText(sentence).width > inner) { tags = tags.slice(0, -1); sentence = sentenceOf(tags); }
+  let y = ruleY - 24; // 문장 아래 끝
+  if (sentence) { ctx.fillStyle = K.text; ctx.fillText(sentence, CG, y - 9); y -= 31.5 + 16; }
+  // 한 병 문구: label 14 muted
+  setFont(ctx, 400, 14, FK, 0);
+  ctx.fillStyle = K.muted; ctx.fillText(C.pickTitle, CG, y - 5);
+  y -= 21 + 4;
+  // 제품명: display 30(넘치면 title 25), ink
+  let ns = 30; setFont(ctx, 400, ns, FK, -.03);
+  if (ctx.measureText(p.nameKo).width > inner) { ns = 25; setFont(ctx, 400, ns, FK, -.025); }
+  ctx.fillStyle = K.ink; ctx.fillText(p.nameKo, CG, y - ns * .3 * 1.3 + 2);
+  y -= ns * 1.3;
+  const nameTop = y;
+
+  // 무대 (5.5): 큰 기호 왼쪽 위, 병은 가운데 아래 정렬, 아래 24px. 바닥 빛 타원 300x52 바닥에서 6px, 접지 120x12 바닥에서 20px
+  const stageBottom = nameTop - 16;
+  const bottleBottom = stageBottom - 24;
+  const [iw, ih, sink] = IMG[p.img];
+  const srcH = ih * (1 - (sink || 0));
+  const bh = Math.min(168, bottleBottom - 28);   // 168 = 504px: 바실라키스 저해상도 원본(약 549px) 안
+  const bw = bh * iw / srcH;
+  ellipse(ctx, CW / 2, stageBottom - 6 - 26, 300, 52, [[0, K.floor], [.38, K.floor], [1, clear(K.floor)]]);
+  ellipse(ctx, CW / 2, stageBottom - 20 - 6, 120, 12, [[0, K.shade], [1, clear(K.shade)]]);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bottle, 0, 0, iw, srcH, CW / 2 - bw / 2, bottleBottom - bh, bw, bh);
+  // 큰 기호: mark-xl 200, 92px, 위 24
+  setFont(ctx, 200, 92, FK, -.04);
+  ctx.textBaseline = "top"; ctx.fillStyle = K.ink; ctx.fillText(p.symbol, CG - 4, CG);
+  // 로고: 오른쪽 위, 폭 96 (6장 로고 폭 96px 이상)
+  const lw = 96, lh = lw * logo.naturalHeight / logo.naturalWidth;
+  ctx.drawImage(logo, CW - CG - lw, CG + 8, lw, lh);
+
+  const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+  return { blob, sentence, canvas: cv };
+}
+
+/* ---------- 카드 영역 ---------- */
+let card = null, cardUrl = "", busyHold = false;
+const DEV_KEY = "vp-card-a-developed";
+const readDev = () => { try { return localStorage.getItem(DEV_KEY) === "1"; } catch (e) { return false; } };
+const writeDev = v => { try { v ? localStorage.setItem(DEV_KEY, "1") : localStorage.removeItem(DEV_KEY); } catch (e) {} };
+if (q.has("replay")) writeDev(false);
+
+function renderCardShell() {
+  const box = $("#card");
+  box.hidden = !allDone;
+  if (!allDone) return;
+  const canShare = !shareOff && (shareOn || !!navigator.share);
+  const kakao = inApp === "kakao" ? `<a class="tlink has-arr" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}"><span>${C.openExternal}</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>` : "";
+  box.innerHTML = `
+    <h2 id="card-h" class="sr-only">${C.cardTitle}</h2>
+    <figure class="frame" id="frame">
+      <div class="frame-msg" id="frame-msg"></div>
+    </figure>
+    <div class="hold" id="hold" ${inApp ? "" : "hidden"}><p>${C.hold}</p>${kakao}</div>
+    <div class="acts ${inApp || !canShare ? "is-one" : ""}" id="acts">
+      <button type="button" class="btn" id="btn-save" ${inApp ? "hidden" : ""}>${C.save}</button>
+      <button type="button" class="btn" id="btn-share" ${canShare ? "" : "hidden"}>${C.share}</button>
+    </div>
+    <p class="act-status" id="act-status" role="status" aria-live="polite"></p>
+    <div class="card-foot">
+      <a class="tlink has-arr" href="${F.event.nextLink}" target="_blank" rel="noopener"><span>${C.next}<span class="sr-only">${C.newTabSr}</span></span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>
+    </div>
+    <p class="card-note">${C.cardNote}</p>`;
+  $("#btn-save") && $("#btn-save").addEventListener("click", save);
+  $("#btn-share") && $("#btn-share").addEventListener("click", share);
+}
+
+function setActs(ready) {
+  ["#btn-save", "#btn-share"].forEach(s => { const b = $(s); if (b) b.setAttribute("aria-disabled", String(!ready)); });
+  $("#acts").hidden = !homePick; $("#hold").hidden = !inApp || !homePick;
+  document.querySelector(".card-note").hidden = !homePick;
+}
+function frameMsg(kind) {
+  const m = $("#frame-msg");
+  m.hidden = !kind;
+  if (kind === "empty") m.innerHTML = `<p style="margin:0">${C.cardEmpty}</p>`;
+  if (kind === "stage") m.innerHTML = "";
+  if (kind === "error") m.innerHTML = `<p style="margin:0;color:var(--card-text)" role="status">${C.cardError}</p><button type="button" class="go" data-retry style="color:var(--card-text)"><span class="u">${C.cardRetry}</span></button>`;
+  if (kind === "busy") m.innerHTML = `<p class="busy" role="status"><i aria-hidden="true"></i>${C.cardBusy}</p>`;
+}
+function status(msg, warn) { const s = $("#act-status"); if (!s) return; s.textContent = msg || ""; s.classList.toggle("is-warn", !!warn); }
+
+async function makeCard(mode, wait = 0) {
+  if (!homePick) { frameMsg("empty"); setActs(false); return; }
+  const frame = $("#frame");
+  status("");
+  setActs(false);
+  const old = $("img", frame);
+  /* 그리기가 300ms를 넘을 때만 "카드를 만드는 중" (서체를 처음 받을 때). 그 전에는 빈 무대(바닥 빛)만 */
+  if (!old) frameMsg("stage");
+  const busyTimer = old ? 0 : setTimeout(() => frameMsg("busy"), 300);
+  const t0 = performance.now();
+  try { card = await drawCard(homePick); }
+  catch (e) {
+    /* 이미지나 서체를 받지 못했거나 Canvas를 쓸 수 없을 때: 고른 병은 그대로 두고 다시 만들기 */
+    clearTimeout(busyTimer); if (old) old.remove(); card = null; frameMsg("error"); return;
+  }
+  clearTimeout(busyTimer);
+  if (busyHold) { frameMsg("busy"); await new Promise(r => setTimeout(r, 1800)); }
+  if (cardUrl) URL.revokeObjectURL(cardUrl);
+  cardUrl = URL.createObjectURL(card.blob);
+  /* 인앱 브라우저는 blob 주소를 길게 눌러 저장하지 못하는 경우가 있어 data URL로 넣는다 */
+  const src = inApp ? await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(card.blob); }) : cardUrl;
+  const p = F.products[homePick];
+  const img = new Image();
+  img.width = CW * CS; img.height = CH * CS;
+  img.alt = fill(C.alt, { symbol: p.symbol, name: p.nameKo, sentence: card.sentence });
+  img.src = src;
+  await img.decode().catch(() => {});
+  /* 고른 병의 빛(t-lamp)이 오르는 동안 기다렸다가 현상 (한 번만, 움직임 줄이기와 ?static 제외) */
+  const develop = mode === "develop" && !calm();
+  if (develop) await new Promise(r => setTimeout(r, Math.max(0, wait - (performance.now() - t0))));
+  if (old) old.remove();
+  frameMsg(null);
+  if (develop) { img.classList.add("is-develop"); img.addEventListener("animationend", () => img.classList.remove("is-develop"), { once: true }); }
+  else if (mode === "swap" && !calm()) { img.classList.add("is-swap"); img.addEventListener("animationend", () => img.classList.remove("is-swap"), { once: true }); }
+  frame.prepend(img);
+  writeDev(true);
+  setActs(true);
+  window.CARD_READY = true;
+}
+
+function fileName() { return `vanaplace-${F.event.eventId}-${homePick}.png`; }
+function save() {
+  if (!card || $("#btn-save").getAttribute("aria-disabled") === "true") return;
+  const a = document.createElement("a"); a.href = cardUrl; a.download = fileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  status(C.saved);
+}
+async function share() {
+  if (!card || $("#btn-share").getAttribute("aria-disabled") === "true") return;
+  const p = F.products[homePick];
+  const file = new File([card.blob], fileName(), { type: "image/png" });
+  const text = fill(C.shareText, { name: p.nameKo }) + "\n" + C.next + " " + F.event.nextLink;
+  const data = navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file], text } : { text, url: F.event.nextLink };
+  if (!navigator.share) { status(C.shareFail, true); return; }
+  try { await navigator.share(data); status(""); }
+  catch (e) { if (e && e.name === "AbortError") status(C.shareCancel); else status(C.shareFail, true); }
+}
+
+/* ---------- 아래: 지금의 내 기록 (요약, 이 시안의 범위 밖) ---------- */
+function renderRest() {
+  const counts = { "3": 0, "2": 0, "1": 0 };
+  F.records.forEach(r => { if (r.preference) counts[r.preference]++; });
+  const favs = F.order.filter(id => recById[id].preference === "3");
+  $("#rest").innerHTML = `
+    <dl class="dist" aria-label="선호 분포">${["3", "2", "1"].map(x => `<div><dt>${PREF[x]}</dt><dd style="${counts[x] ? "" : "color:var(--muted)"}">${counts[x]}</dd></div>`).join("")}</dl>
+    <section class="sec" aria-labelledby="fav-h"><h2 id="fav-h">매우 좋음을 고른 병</h2>
+      <p style="margin:0;font-size:15px;color:var(--text)">${favs.length ? favs.map(id => `${F.products[id].symbol} ${esc(F.products[id].nameKo)}`).join(", ") : "매우 좋음을 고른 병이 아직 없어요"}</p></section>
+    <section class="sec" aria-labelledby="all-h"><h2 id="all-h">전체 기록</h2><ul class="rec">${F.order.slice(0, 2).map(id => {
+      const p = F.products[id], r = recById[id];
+      return `<li><h3><span class="mk ${circ(p.symbol)}">${p.symbol}</span>${esc(p.nameKo)}</h3>${r.preference
+        ? `<p class="pref"><i aria-hidden="true"></i>${PREF[r.preference]}</p>${r.tags.length ? `<p class="tags">${r.tags.map(esc).join(", ")}</p>` : ""}${r.memo ? `<p class="memo">${esc(r.memo)}</p>` : ""}`
+        : `<p class="tags" style="color:var(--muted)">아직 기록 전이에요</p>`}</li>`;
+    }).join("")}</ul></section>`;
+}
+
+/* ---------- 클릭 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+document.addEventListener("click", e => {
+  const s = e.target.closest(".slot[role=radio]"); if (s) { choose(s.dataset.id); return; }
+  if (e.target.closest("[data-retry]")) { makeCard("swap"); return; }
+  const pk = e.target.closest("[data-pick]"); if (pk) { const b = $(`.slot[data-id="${pk.dataset.pick}"]`); choose(pk.dataset.pick); b && b.focus(); return; }
+  const go = e.target.closest("[data-go]");
+  if (go) { e.preventDefault(); const p = F.products[go.dataset.go]; toast(`시음 화면 ${p.symbol}로 이동해요 (이 시안에 없음)`); return; }
+  const d = e.target.closest("[data-demo]");
+  if (!d) return;
+  e.preventDefault();
+  const k = d.dataset.demo;
+  if (k === "develop") { if (!homePick) return toast("먼저 한 병을 고르세요"); const im = $("#frame img"); if (im) im.remove(); makeCard("develop"); }
+  if (k === "busy") { if (!homePick) return toast("먼저 한 병을 고르세요"); const im = $("#frame img"); if (im) im.remove(); busyHold = true; makeCard("develop").then(() => busyHold = false); }
+  if (k === "saved") status(C.saved);
+  if (k === "cancel") status(C.shareCancel);
+  if (k === "inapp" || k === "noshare") {
+    const u = new URL(location.href);
+    if (k === "inapp") u.searchParams.has("inapp") ? u.searchParams.delete("inapp") : u.searchParams.set("inapp", "kakao");
+    else u.searchParams.has("share") ? u.searchParams.delete("share") : u.searchParams.set("share", "0");
+    location.href = u.toString();
+  }
+});
+document.querySelectorAll("[data-st]").forEach(a => {
+  if (a.dataset.st === F.state) a.setAttribute("aria-current", "true");
+  const u = new URL(location.href); u.searchParams.set("state", a.dataset.st); a.href = u.search;
+});
+$("#tab-tasting").addEventListener("click", () => toast("시음 화면은 이 시안에 없어요"));
+$("#tab-result").addEventListener("click", () => toast("결과 화면은 이 시안에 없어요"));
+
+/* ---------- 모드 (5.3) ---------- */
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+
+renderPick();
+renderCardShell();
+renderRest();
+/* 이미 고른 병이 있으면: 처음 만들어지는 한 번만 현상, 그 뒤 방문은 바로 최종 상태 */
+if (allDone) makeCard(homePick && !readDev() ? "develop" : "static");
+window.drawCard = drawCard;
+</script>
+</body>
+</html>
