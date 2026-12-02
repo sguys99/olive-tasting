@@ -93,7 +93,7 @@
   - 6종 원본 대조, 라벨 통일(오일 산도, 발사믹 초산 함량), 수치 행 4~5개, 자사몰 idx 7개 상품 일치 확인. 확인 필요는 각 JSON `meta.pending`
   - 비움: 트로피코 폴리페놀(자료에 수치 없음). 운영팀 확인: 발레리 1.35(점도/밀도)와 품종 2종/3종, 발사믹 "보존료 없음"과 무수아황산 표기, 바실라키스 과산화물가 단위
   - 자사몰 오기(운영팀 전달): "Vassilakis Esstate", 카스텔리 제조사 "AZENDA AGRICOLA LOTTI ANDREA"(소개서는 AZIENDA AGRICOLA IOTTI ANDREA), 발레리 제조사도 같은 표기(상세페이지는 MUSSINI SRL)
-- [ ] (사용자) 제품 문구 운영팀 검수
+- [ ] (사용자) 제품 문구 운영팀 검수: 검수 페이지(비공개 Artifact, 체크와 메모 공유) 12/2 전달. 운영팀에 Contributor로 공유 → 결과를 JSON에 반영
 - [x] 제품 상세: 병 이미지, 산지와 생산자 이야기, 핵심 지표, 내 기록 요약, 자사몰 버튼(UTM, logClick), 이전/다음 이동 (12/2)
   - `ProductDetail`, `lib/detail.ts`(이웃 병, 페어링 선택, 구매 링크, 닫기 동작), `styles/detail.css`, ProductStage `variant="detail"`. 히스토리 규칙은 decisions.md 12/2
   - 검수: impeccable critique(끝 병 포커스 수정), hallmark audit(DESIGN.md 충돌 7건 기각). 390x844 다크/라이트/static, 콘솔 오류 0
