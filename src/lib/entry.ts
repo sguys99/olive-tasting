@@ -44,6 +44,7 @@ export function firstInvalidField(errors: JoinErrors): EntryField | null {
 export interface EntryErrorCopy {
   nameRequired: string
   nameTooLong: string
+  nameInvalid: string
   phoneRequired: string
   phoneInvalid: string
   consentRequired: string
@@ -52,7 +53,14 @@ export interface EntryErrorCopy {
 /** 오류 코드 → 항목별 문구. {max} 자리는 호출하는 쪽이 채운 문구를 넘긴다 */
 export function entryErrorMessages(errors: JoinErrors, text: EntryErrorCopy): Partial<Record<EntryField, string>> {
   const out: Partial<Record<EntryField, string>> = {}
-  if (errors.name) out.name = errors.name === 'name_too_long' ? text.nameTooLong : text.nameRequired
+  if (errors.name) {
+    out.name =
+      errors.name === 'name_too_long'
+        ? text.nameTooLong
+        : errors.name === 'name_invalid'
+          ? text.nameInvalid
+          : text.nameRequired
+  }
   if (errors.phone) out.phone = errors.phone === 'phone_required' ? text.phoneRequired : text.phoneInvalid
   if (errors.consent) out.consent = text.consentRequired
   return out

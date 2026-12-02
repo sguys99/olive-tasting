@@ -18,7 +18,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-02.6',
+  VERSION: '2026-12-03.1',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -128,6 +128,12 @@ const NEXT_ROW_KEY = 'nextRow:'; // + 시트 이름: 다음 새 행 번호 (행 
 const IDS_KEY = 'ids:'; // + 회차 코드: 참석자 id 목록 JSON (토큰 확인용, 이름과 전화번호 없음)
 const SELF_HEAL_LOCK_WAIT_MS = 2000; // 시트에서 찾은 참석자를 속성 목록에 보탤 때의 잠금 대기 (못 얻으면 보태지 않고 진행)
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 회차 코드 형식: 날짜 8자리 + 영소문자, 숫자, 하이픈 (예 20261208-picb). CONFIG.EVENTS 조회 전에 거른다 (2026-12-03.1)
+const EVENT_ID_PATTERN = /^\d{8}-[a-z0-9-]{1,32}$/;
+// 보이지 않는 서식 문자: 방향 제어(U+202A~202E, U+2066~2069, U+200E, U+200F), 폭 없는 문자(U+200B~200D, U+2060, U+FEFF)
+// 시트 표시가 뒤집히거나 같아 보이는 다른 이름이 생기지 않게 이름에서 지운다. 메모는 이모지 결합(U+200D)만 남긴다
+const INVISIBLE_FORMAT_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+const INVISIBLE_FORMAT_CHARS_EXCEPT_ZWJ = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 
 /* =========================================================
  * 초기 설정과 운영 함수 (편집기에서 수동 실행)
@@ -327,12 +333,13 @@ function doPost(e) {
     if (!req || typeof req !== 'object' || Array.isArray(req)) fail_('invalid_input');
 
     action = typeof req.action === 'string' ? req.action : 'unknown';
+    // 일반 객체 조회는 constructor, __proto__ 같은 상속 속성에도 참이 되므로 자기 속성만 본다 (2026-12-03.1)
+    if (!hasOwn_(HANDLERS, action)) fail_('invalid_input');
     const handler = HANDLERS[action];
-    if (!handler) fail_('invalid_input');
 
     if (typeof req.eventId !== 'string') fail_('invalid_input');
+    if (!EVENT_ID_PATTERN.test(req.eventId) || !hasOwn_(CONFIG.EVENTS, req.eventId)) fail_('unknown_event');
     const event = CONFIG.EVENTS[req.eventId];
-    if (!event) fail_('unknown_event');
 
     return json_(handler(req, req.eventId, event));
   } catch (err) {
@@ -685,7 +692,7 @@ function buildSnapshot_(eventId, event) {
   participantIdsOf_(pTable.rows, eventId)
     .concat(readIdList_(PropertiesService.getScriptProperties(), eventId))
     .forEach(function (id) {
-      if (ids[id]) return;
+      if (hasOwn_(ids, id)) return;
       ids[id] = 1;
       participantCount++;
     });
@@ -708,8 +715,8 @@ function buildSnapshot_(eventId, event) {
     const r = rTable.rows[index];
     const pid = String(r[c.participant_id]).trim();
     const productId = String(r[c.product_id]).trim();
-    const product = productById[productId];
-    if (!ids[pid] || !product) return;
+    const product = hasOwn_(productById, productId) ? productById[productId] : null;
+    if (!hasOwn_(ids, pid) || !product) return;
 
     const rating = Number(r[c.rating]);
     if (rating !== 1 && rating !== 2 && rating !== 3) return;
@@ -851,7 +858,7 @@ function rebuildProperties_() {
   });
   const pRows = readColumns_('participants', 'event_id').rows;
   Object.keys(props.getProperties()).forEach(function (key) {
-    if (key.indexOf(IDS_KEY) === 0 && !CONFIG.EVENTS[key.slice(IDS_KEY.length)]) props.deleteProperty(key);
+    if (key.indexOf(IDS_KEY) === 0 && !hasOwn_(CONFIG.EVENTS, key.slice(IDS_KEY.length))) props.deleteProperty(key);
   });
   Object.keys(CONFIG.EVENTS).forEach(function (eventId) {
     props.deleteProperty(IDS_KEY + eventId);
@@ -963,7 +970,7 @@ function restoreResponse_(participant, eventId, event) {
       return rows[index];
     })
     .filter(function (r) {
-      return order[String(r[c.product_id]).trim()] !== undefined;
+      return hasOwn_(order, String(r[c.product_id]).trim());
     })
     .map(function (r) {
       const rating = Number(r[c.rating]);
@@ -1229,16 +1236,30 @@ function fail_(code) {
   throw err;
 }
 
+/** 자기 속성만 확인 (Object.prototype의 constructor, toString, __proto__ 등은 거짓) */
+function hasOwn_(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
 function charLength_(s) {
   return Array.from(s).length;
 }
 
-/** 이름: trim 후 1~20자, 제어 문자 제거 */
+/**
+ * 이름: 제어 문자와 보이지 않는 서식 문자 제거, trim 후 1~20자
+ * - =, +, -, @ 로 시작하면 거부한다. 시트 안에서는 escapeCell_로 막히지만 CSV나 xlsx로 내려받아 엑셀에서 열면 수식으로 실행될 수 있다
+ *   (탭, CR로 시작하는 값은 제어 문자 제거 단계에서 지워진 뒤 첫 글자로 판정)
+ */
 function cleanName_(value) {
   if (typeof value !== 'string') fail_('invalid_input');
-  const name = value.normalize('NFC').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  const name = value
+    .normalize('NFC')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(INVISIBLE_FORMAT_CHARS, '')
+    .trim();
   const len = charLength_(name);
   if (len < 1 || len > CONFIG.LIMITS.NAME_MAX) fail_('invalid_input');
+  if (/^[=+\-@]/.test(name)) fail_('invalid_input');
   return name;
 }
 
@@ -1257,7 +1278,10 @@ function normalizeStoredPhone_(value) {
   return digits;
 }
 
-/** 메모: trim 후 최대 60자, 빈 문자열 허용. 줄바꿈 외 제어 문자 제거 */
+/**
+ * 메모: trim 후 최대 60자, 빈 문자열 허용. 줄바꿈 외 제어 문자, 보이지 않는 서식 문자(이모지 결합 U+200D 제외) 제거
+ * - 수식 주입은 escapeCell_로 막는다 (자유 입력이라 거부하지 않음)
+ */
 function cleanMemo_(value) {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') fail_('invalid_input');
@@ -1265,6 +1289,7 @@ function cleanMemo_(value) {
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '')
+    .replace(INVISIBLE_FORMAT_CHARS_EXCEPT_ZWJ, '')
     .trim();
   if (charLength_(memo) > CONFIG.LIMITS.MEMO_MAX) fail_('invalid_input');
   return memo;

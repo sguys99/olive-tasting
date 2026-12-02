@@ -49,6 +49,22 @@ describe('이름', () => {
     expect(nfd.length).toBeGreaterThan(3)
     expect(validateName(nfd)).toEqual({ ok: true, value: '홍길동' })
   })
+
+  it('=, +, -, @ 로 시작하면 name_invalid (탭, CR, 앞 공백을 지운 뒤 판정)', () => {
+    for (const name of ['=홍길동', '+홍길동', '-홍길동', '@홍길동', '\t=홍길동', '\r+홍길동', ' @홍길동', '\u200B=홍길동']) {
+      expect(validateName(name)).toEqual({ ok: false, error: 'name_invalid' })
+    }
+    // 가운데나 끝에 오는 기호는 허용
+    expect(validateName('홍-길동')).toEqual({ ok: true, value: '홍-길동' })
+    expect(validateName('홍길동@')).toEqual({ ok: true, value: '홍길동@' })
+  })
+
+  it('방향 제어 문자와 폭 없는 문자 제거', () => {
+    expect(validateName('\u202E홍길\u200B동\u2066\u2069\u200E\u200F\u200C\u200D\u2060\uFEFF')).toEqual({
+      ok: true,
+      value: '홍길동',
+    })
+  })
 })
 
 describe('전화번호', () => {
@@ -129,6 +145,12 @@ describe('메모', () => {
     expect(validateMemo('첫 줄\r\n둘째\t줄\u0007')).toEqual({ ok: true, value: '첫 줄\n둘째줄' })
   })
 
+  it('방향 제어 문자와 폭 없는 문자 제거, 이모지 결합(U+200D)은 유지, 수식 모양은 그대로 둔다', () => {
+    expect(validateMemo('\u202E고소\u200B함\u2066\u2069\uFEFF')).toEqual({ ok: true, value: '고소함' })
+    expect(validateMemo('👨\u200D👩\u200D👧')).toEqual({ ok: true, value: '👨\u200D👩\u200D👧' })
+    expect(validateMemo('=맛있음')).toEqual({ ok: true, value: '=맛있음' })
+  })
+
   it('문자열이 아니면 memo_invalid', () => {
     expect(validateMemo(42)).toEqual({ ok: false, error: 'memo_invalid' })
   })
@@ -200,16 +222,16 @@ describe('editPhone, caretAfterDigits', () => {
     expect(editPhone('010-0000', '010-00001', 9)).toEqual({ value: '010-0000-1', digitsBeforeCaret: 8 })
   })
   it('하이픈 뒤에서 지우면 하이픈 앞 숫자를 지운다', () => {
-    // '010-|1234'에서 지우기: 브라우저는 '0101234', 커서 3을 넘긴다
-    expect(editPhone('010-1234', '0101234', 3)).toEqual({ value: '011-234', digitsBeforeCaret: 2 })
+    // '010-|0012'에서 지우기: 브라우저는 '0100012', 커서 3을 넘긴다
+    expect(editPhone('010-0012', '0100012', 3)).toEqual({ value: '010-012', digitsBeforeCaret: 2 })
   })
   it('숫자가 아닌 글자와 11자리 초과는 버린다', () => {
-    expect(editPhone('', '010a1234b5678 9', 15).value).toBe('010-1234-5678')
+    expect(editPhone('', '010a0000b0012 9', 15).value).toBe('010-0000-0012')
   })
   it('숫자 n개 뒤의 커서 위치', () => {
-    expect(caretAfterDigits('010-1234-5678', 0)).toBe(0)
-    expect(caretAfterDigits('010-1234-5678', 3)).toBe(3)
-    expect(caretAfterDigits('010-1234-5678', 4)).toBe(5)
-    expect(caretAfterDigits('010-1234-5678', 20)).toBe(13)
+    expect(caretAfterDigits('010-0000-0012', 0)).toBe(0)
+    expect(caretAfterDigits('010-0000-0012', 3)).toBe(3)
+    expect(caretAfterDigits('010-0000-0012', 4)).toBe(5)
+    expect(caretAfterDigits('010-0000-0012', 20)).toBe(13)
   })
 })

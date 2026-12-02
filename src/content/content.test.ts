@@ -72,6 +72,11 @@ describe('12/8 PICB 회차', () => {
 })
 
 describe('모든 회차', () => {
+  // Code.gs EVENT_ID_PATTERN과 같다. 이 형식을 벗어난 회차 코드는 서버가 unknown_event로 거부한다
+  it.each(listEventIds())('%s: 회차 코드가 서버 형식(날짜 8자리-영소문자, 숫자, 하이픈 32자 이내)을 따른다', (eventId) => {
+    expect(eventId).toMatch(/^\d{8}-[a-z0-9-]{1,32}$/)
+  })
+
   it.each(listEventIds())('%s: 파일 키와 eventId가 같고 순서의 제품이 모두 등록되어 있다', (eventId) => {
     const event = getEvent(eventId)
     expect(event?.eventId).toBe(eventId)

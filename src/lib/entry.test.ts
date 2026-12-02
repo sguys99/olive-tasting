@@ -78,6 +78,12 @@ describe('입장 폼 오류', () => {
     expect(text.consent).toBeUndefined()
   })
 
+  it('기호로 시작하는 이름은 nameInvalid', () => {
+    const checked = validateJoin({ name: '=홍길동', phone: '010-0000-0000', consentPrivacy: true })
+    if (checked.ok) throw new Error('실패해야 함')
+    expect(entryErrorMessages(checked.errors, copy.entry.errors)).toEqual({ name: copy.entry.errors.nameInvalid })
+  })
+
   it('자동 하이픈 값 그대로 통과 (홍길동, 010-0000-0000)', () => {
     const phone = formatPhone('01000000000')
     expect(phone).toBe('010-0000-0000')

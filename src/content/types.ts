@@ -298,6 +298,8 @@ export interface EntryCopy {
     nameRequired: string
     /** {max}는 NAME_MAX */
     nameTooLong: string
+    /** =, +, -, @ 로 시작하는 이름 (name_invalid) */
+    nameInvalid: string
     phoneRequired: string
     phoneInvalid: string
     consentRequired: string

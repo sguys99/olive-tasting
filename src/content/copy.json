@@ -136,6 +136,7 @@
     "errors": {
       "nameRequired": "이름을 적어 주세요",
       "nameTooLong": "이름은 {max}자까지 적어 주세요",
+      "nameInvalid": "이름은 =, +, -, @로 시작할 수 없습니다",
       "phoneRequired": "휴대폰 번호를 적어 주세요",
       "phoneInvalid": "번호 11자리를 확인해 주세요",
       "consentRequired": "시작하려면 동의가 필요해요",

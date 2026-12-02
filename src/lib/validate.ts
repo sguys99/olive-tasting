@@ -9,7 +9,7 @@ export const NAME_MAX = 20
 export const MEMO_MAX = 60
 export const TAGS_MAX = 3
 
-export type NameError = 'name_required' | 'name_too_long'
+export type NameError = 'name_required' | 'name_too_long' | 'name_invalid'
 export type PhoneError = 'phone_required' | 'phone_invalid'
 export type ConsentError = 'consent_required'
 export type MemoError = 'memo_invalid' | 'memo_too_long'
@@ -38,18 +38,29 @@ function stripControls(s: string, keepNewline: boolean): string {
   return out
 }
 
-/** 이름 정규화: NFC, 제어 문자 제거, 앞뒤 공백 제거 */
+/**
+ * 보이지 않는 서식 문자: 방향 제어(U+202A~202E, U+2066~2069, U+200E, U+200F), 폭 없는 문자(U+200B~200D, U+2060, U+FEFF)
+ * Code.gs INVISIBLE_FORMAT_CHARS와 같다. 메모는 이모지 결합(U+200D)만 남긴다
+ */
+const INVISIBLE_FORMAT_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g
+const INVISIBLE_FORMAT_CHARS_EXCEPT_ZWJ = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g
+
+/** 이름 첫 글자로 쓸 수 없는 문자 (내려받은 명단을 엑셀에서 열 때 수식으로 실행되지 않게) */
+const NAME_FORBIDDEN_START = /^[=+\-@]/
+
+/** 이름 정규화: NFC, 제어 문자와 보이지 않는 서식 문자 제거, 앞뒤 공백 제거 */
 export function normalizeName(value: string): string {
-  return stripControls(value.normalize('NFC'), false).trim()
+  return stripControls(value.normalize('NFC'), false).replace(INVISIBLE_FORMAT_CHARS, '').trim()
 }
 
-/** 이름: 정규화 후 1~20자 */
+/** 이름: 정규화 후 1~20자, =, +, -, @ 로 시작하면 안 됨 */
 export function validateName(value: unknown): Validation<string, NameError> {
   if (typeof value !== 'string') return fail('name_required')
   const name = normalizeName(value)
   const len = charLength(name)
   if (len < 1) return fail('name_required')
   if (len > NAME_MAX) return fail('name_too_long')
+  if (NAME_FORBIDDEN_START.test(name)) return fail('name_invalid')
   return pass(name)
 }
 
@@ -116,9 +127,11 @@ export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value)
 }
 
-/** 메모 정규화: NFC, 줄바꿈 통일(\n), 줄바꿈 외 제어 문자 제거, 앞뒤 공백 제거 */
+/** 메모 정규화: NFC, 줄바꿈 통일(\n), 줄바꿈 외 제어 문자와 보이지 않는 서식 문자(U+200D 제외) 제거, 앞뒤 공백 제거 */
 export function normalizeMemo(value: string): string {
-  return stripControls(value.normalize('NFC').replace(/\r\n?/g, '\n'), true).trim()
+  return stripControls(value.normalize('NFC').replace(/\r\n?/g, '\n'), true)
+    .replace(INVISIBLE_FORMAT_CHARS_EXCEPT_ZWJ, '')
+    .trim()
 }
 
 /** 메모: 정규화 후 최대 60자. 빈 문자열, undefined, null은 빈 메모 */
