@@ -75,6 +75,8 @@
   /* 컴포넌트 상수 (5.2, 5.3, 6장) */
   --hero-h: 440px;
   --hero-fade-start: 62%;
+  /* 본문 열보다 넓은 화면(데스크톱, 태블릿)에서만 장면 사진 좌우 끝을 바탕으로 녹인다 (4.2) */
+  --hero-fade-side: 12%;
   --logo-w-hero: 112px;
   --logo-w: 96px;
   --when-rule-w: 28px;

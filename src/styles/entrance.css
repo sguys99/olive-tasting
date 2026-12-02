@@ -2,6 +2,7 @@
    메인 장면과 입장 연출 (DESIGN.md 5.2, 6장, 7.2)
    - 장면 사진은 아래 62%부터 투명해진다. 검정 오버레이 없음
    - 사진 틀 바탕은 bg. 다크는 lighten, 라이트는 multiply로 합성한다
+   - 본문 열보다 넓은 화면에서는 좌우 끝도 바탕으로 녹여 사진이 네모로 잘려 보이지 않게 한다 (4.2)
    - 입장: <html class="m-enter">일 때 한 번. index.html 인라인 스크립트가 붙이고,
      화면을 건드리거나 사진 연출이 끝나면(최대 4초) 뗀다. 최종 상태는 연출이 없을 때와 같다
    ========================================================= */
@@ -10,6 +11,23 @@
   background: var(--bg);
   -webkit-mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
   mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%);
+}
+
+/* 431px = --page-w + 1 (미디어 쿼리는 변수를 못 읽는다). 휴대폰(430px 이하)은 그대로 */
+@media (min-width: 431px) {
+  .hero-photo {
+    --hero-side: linear-gradient(
+      to right,
+      transparent,
+      var(--mask) var(--hero-fade-side),
+      var(--mask) calc(100% - var(--hero-fade-side)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%), var(--hero-side);
+    mask-image: linear-gradient(to bottom, var(--mask) var(--hero-fade-start), transparent 100%), var(--hero-side);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
 }
 
 .hero-photo .photo {
