@@ -141,6 +141,7 @@
 - [x] 취향 카드 시안 2~3안(`design/mockups/taste-card/`: 세로형 이미지 1장 = 포인트 4) → **선택 4** (사용자, 12/5 정오) (12/2): A 한 병의 초상
   - 시안 3안 완료 (12/2): 한 병 고르기 + 카드(Canvas 2D 실제 생성) + 저장/공유/인앱 안내. 공용 가상 데이터 `data.js`(`?state=all|nopick|partial|flat|many`). A 한 병의 초상(impeccable, 4:5 다크), B 인쇄된 시음 노트(hallmark, 9:16 아이보리), C 여섯 병의 줄(design-taste-frontend, 4:5 다크). 교차 검수 반영(각 브리프 6절), 비교 `index.html`, 추천 A
 - [ ] P2 취향 카드 구현: 이미지 저장과 공유(공유 미지원 기기는 저장만), 클릭 기록, 다음 시음회 안내 링크. 이미지 생성 라이브러리는 도입 전 이유 보고
+  - 서버와 데이터 (12/2): Code.gs 2026-12-02.6(card_save, card_share 제품 없이, participants `home_pick` 열, updateProfile 필드 선택, join 응답 homePick), 큐 필드 단위 병합과 거부 시 되돌림, `lib/homePick.ts`, 회차 `nextEvent`. check 통과(415 테스트). (사용자) Apps Script 붙여넣기 → setup → 새 버전 배포(apps-script/README.md)
 - [x] 결과 열림 토스트에 "결과 보기" 행동 추가 (E 제안, 12/2 승인) (12/2): 결과 열림 토스트에만 텍스트 링크 "결과 보기 →"(③ 아래 링크와 같은 resultsTarget, 남은 기록 전송 뒤 이동). 행동 토스트는 5초(`--toast-hold-action`), 손가락이나 포커스가 있으면 멈춤, 결과 화면에서는 행동 숨김. check 통과(387 테스트)
 - [ ] 집에서도 즐기고 싶은 한 병 (E 제안, 12/2 승인): 6종 기록 뒤 한 병 고르기, 내 기록 상단과 구매 링크, 취향 카드에 연결. 고르기 UI는 취향 카드 시안에 포함(선택 4)
 - [ ] 데스크톱: 본문 폭 제한과 가운데 배치
