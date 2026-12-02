@@ -104,8 +104,8 @@ export const CARD_SCALE = 3
 export const CARD_GUTTER = 24
 /** 문장과 제품명이 들어갈 폭 (312) */
 export const CARD_INNER_W = CARD_W - CARD_GUTTER * 2
-/** 병 최대 높이 168 = 504px (5.5 무대, 바실라키스 원본 안) */
-export const CARD_BOTTLE_MAX = 168
+/** 병 최대 높이 157 = 471px. public 누끼 높이 472px를 넘겨 키우지 않는다 (확대로 흐려짐 방지, 12/3) */
+export const CARD_BOTTLE_MAX = 157
 /** 바닥 줄 선호 밑선 길이 (화면 20/12/4를 카드 기호 18px에 맞춘 값, a.html) */
 export const CARD_PREF_MARK: Record<Rating, number> = { 3: 16, 2: 10, 1: 4 }
 /** 제품명: display 30, 한 줄을 넘으면 title 25 */
@@ -174,6 +174,14 @@ export function computeCardLayout(nameSize: number, hasSentence: boolean): CardL
     floorCy: stageBottom - 6 - 26,
     contactCy: stageBottom - 20 - 6,
   }
+}
+
+/**
+ * 실제로 그릴 병 높이(논리). 배치 높이와 원본 높이/배율 중 작은 값이라 어떤 누끼도 확대하지 않는다.
+ * 원본 높이를 알 수 없으면(0) 배치 높이 그대로
+ */
+export function getCardBottleH(layoutH: number, naturalHeight: number, scale: number = CARD_SCALE): number {
+  return naturalHeight > 0 ? Math.min(layoutH, naturalHeight / scale) : layoutH
 }
 
 /** 카드 바닥 줄의 회차 날짜 "2026.12.8" (한국 시간). 읽을 수 없으면 빈 문자열 */
@@ -252,6 +260,16 @@ export type ShareResult = 'shared' | 'cancelled' | 'failed'
 
 export function classifyShareError(error: unknown): Exclude<ShareResult, 'shared'> {
   return error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed'
+}
+
+/** 공유 시트를 열고 결과를 돌려준다. 'shared'일 때만 card_share를 기록한다 (취소, 실패는 기록하지 않음, 12/3) */
+export async function runShare(share: () => Promise<void>): Promise<ShareResult> {
+  try {
+    await share()
+    return 'shared'
+  } catch (error) {
+    return classifyShareError(error)
+  }
 }
 
 /* ---------- 현상 기록 (7.4 연출 포인트 4) ---------- */

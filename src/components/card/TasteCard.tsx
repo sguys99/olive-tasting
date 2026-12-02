@@ -17,7 +17,6 @@ import {
   CARD_BUSY_DELAY_MS,
   cardFileName,
   chooseCardEntrance,
-  classifyShareError,
   DEVELOP_DELAY_MS,
   detectInAppBrowser,
   formatCardDate,
@@ -29,6 +28,7 @@ import {
   kakaoOpenExternalUrl,
   markCardDeveloped,
   PICK_SCROLL_DELAY_MS,
+  runShare,
   type CardEntrance,
   type DevelopedStorage,
 } from '../../lib/tasteCard.ts'
@@ -289,23 +289,24 @@ export function TasteCard({
 
   const onShare = async () => {
     if (!ready || !product) return
-    try {
-      logCardClick(eventId, 'card_share')
-    } catch {
-      // 기록 실패는 무시
-    }
     const file = new File([view.blob], cardFileName(eventId, view.productId), { type: 'image/png' })
     const text = buildShareText(fillCopy(t.shareText, { name: product.nameKo }), event.nextEvent.label, nextUrl)
-    try {
-      await navigator.share(buildShareData(navigator, file, text))
+    const outcome = await runShare(() => navigator.share(buildShareData(navigator, file, text)))
+    if (outcome === 'shared') {
+      // 공유 성공만 기록한다 (취소, 실패는 기록하지 않음. decisions.md 2026-12-03)
+      try {
+        logCardClick(eventId, 'card_share')
+      } catch {
+        // 기록 실패는 무시
+      }
       setStatus(null)
-    } catch (error) {
-      setStatus(
-        classifyShareError(error) === 'cancelled'
-          ? { key: drawKey, text: t.shareCancel, tone: 'muted' }
-          : { key: drawKey, text: t.shareFail, tone: 'warn' },
-      )
+      return
     }
+    setStatus(
+      outcome === 'cancelled'
+        ? { key: drawKey, text: t.shareCancel, tone: 'muted' }
+        : { key: drawKey, text: t.shareFail, tone: 'warn' },
+    )
   }
 
   const showSave = !inApp

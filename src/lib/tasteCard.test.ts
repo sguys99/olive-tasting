@@ -6,6 +6,7 @@ import {
   buildShareText,
   CARD_BOTTLE_MAX,
   CARD_H,
+  CARD_SCALE,
   cardDevelopedKey,
   cardFileName,
   chooseCardEntrance,
@@ -15,6 +16,7 @@ import {
   fitTagSentence,
   formatCardDate,
   formatCardHost,
+  getCardBottleH,
   getCardScrollDelta,
   getCardTagPool,
   getFirstUnratedId,
@@ -23,6 +25,7 @@ import {
   getShelfFocusId,
   isCardDeveloped,
   isShareAvailable,
+  runShare,
   joinTagSentence,
   josaWaGwa,
   kakaoOpenExternalUrl,
@@ -128,7 +131,7 @@ describe('선반', () => {
 })
 
 describe('computeCardLayout', () => {
-  it('아래에서 위로 쌓고 병은 168을 넘지 않는다 (a.html 수치)', () => {
+  it('아래에서 위로 쌓고 병은 157(471px)을 넘지 않는다', () => {
     const l = computeCardLayout(30, true)
     expect(l.footBase2).toBe(CARD_H - 26)
     expect(l.ruleY).toBe(371.5)
@@ -147,6 +150,25 @@ describe('computeCardLayout', () => {
   })
   it('제품명이 작으면 무대가 커진다', () => {
     expect(computeCardLayout(25, true).stageBottom).toBeGreaterThan(computeCardLayout(30, true).stageBottom)
+  })
+  it('병 최대 높이는 public 누끼(472px)를 3배 배율로 키우지 않는 값이다', () => {
+    expect(CARD_BOTTLE_MAX * CARD_SCALE).toBeLessThanOrEqual(472)
+    for (const [size, sentence] of [[30, true], [30, false], [25, true], [25, false]] as const) {
+      expect(computeCardLayout(size, sentence).bottleH).toBeLessThanOrEqual(CARD_BOTTLE_MAX)
+    }
+  })
+})
+
+describe('getCardBottleH', () => {
+  it('배치 높이와 원본 높이/배율 중 작은 값 (확대 없음)', () => {
+    expect(getCardBottleH(157, 472)).toBe(157)
+    expect(getCardBottleH(157, 300)).toBe(100)
+    expect(getCardBottleH(157, 300) * CARD_SCALE).toBe(300)
+    expect(getCardBottleH(120, 472)).toBe(120)
+    expect(getCardBottleH(157, 600, 3)).toBe(157)
+  })
+  it('원본 높이를 모르면(0) 배치 높이 그대로', () => {
+    expect(getCardBottleH(157, 0)).toBe(157)
   })
 })
 
@@ -206,6 +228,18 @@ describe('인앱, 공유', () => {
     expect(classifyShareError(abort)).toBe('cancelled')
     expect(classifyShareError(new Error('NotAllowedError'))).toBe('failed')
     expect(classifyShareError('x')).toBe('failed')
+  })
+  it('runShare: 성공만 shared, 취소는 cancelled, 그 밖의 실패(동기 예외 포함)는 failed', async () => {
+    expect(await runShare(() => Promise.resolve())).toBe('shared')
+    const abort = new Error('cancel')
+    abort.name = 'AbortError'
+    expect(await runShare(() => Promise.reject(abort))).toBe('cancelled')
+    expect(await runShare(() => Promise.reject(new Error('NotAllowedError')))).toBe('failed')
+    expect(
+      await runShare(() => {
+        throw new TypeError('x')
+      }),
+    ).toBe('failed')
   })
 })
 

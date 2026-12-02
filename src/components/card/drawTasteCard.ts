@@ -15,6 +15,7 @@ import {
   CARD_W,
   computeCardLayout,
   fitTagSentence,
+  getCardBottleH,
 } from '../../lib/tasteCard.ts'
 import { ensureCardFonts, loadCardImage } from './cardFonts.ts'
 
@@ -201,7 +202,7 @@ export async function drawTasteCard(input: CardInput): Promise<CardOutput> {
     [0, K.shade],
     [1, transparentOf(K.shade)],
   ])
-  const bh = L.bottleH
+  const bh = getCardBottleH(L.bottleH, bottle.naturalHeight)
   const bw = (bh * bottle.naturalWidth) / bottle.naturalHeight
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
