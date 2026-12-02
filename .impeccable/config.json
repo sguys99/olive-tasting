@@ -38,6 +38,33 @@
         ],
         "createdAt": "2026-12-02T09:00:32.903Z",
         "reason": "DESIGN.md 5.9, 5.14 확정 로딩 표시(5px 점 숨쉬기 + 불러오는 중), 데이터 대기 중에만 표시. 오케스트레이터 판단"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "design/mockups/taste-card/a.html"
+        ],
+        "createdAt": "2026-12-02T14:47:27.491Z",
+        "reason": "orchestrator: DESIGN.md 5.14 확정 로딩 표시(5px 점 숨쉬기)를 시안이 재사용, 시안 교차 검수에서도 기각"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "design/mockups/taste-card/b.html"
+        ],
+        "createdAt": "2026-12-02T14:47:27.496Z",
+        "reason": "orchestrator: DESIGN.md 5.14 확정 로딩 표시(5px 점 숨쉬기)를 시안이 재사용, 시안 교차 검수에서도 기각"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "design/mockups/taste-card/c.html"
+        ],
+        "createdAt": "2026-12-02T14:47:27.501Z",
+        "reason": "orchestrator: DESIGN.md 5.14 확정 로딩 표시(5px 점 숨쉬기)를 시안이 재사용, 시안 교차 검수에서도 기각"
       }
     ]
   }
