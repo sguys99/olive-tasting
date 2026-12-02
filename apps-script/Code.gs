@@ -5,6 +5,7 @@
  * - 시트 ID를 코드에 넣지 않는다 (SpreadsheetApp.getActiveSpreadsheet() 사용)
  * - 처음 한 번 setup()을 실행해 시트 3종, 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
  * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행
+ * - 시트에서 행을 직접 지우거나 끼워 넣었다면 setup()을 한 번 실행한다 (행 번호 할당기와 참석자 목록을 시트 기준으로 다시 맞춤)
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
  * - 런타임: V8
  *
@@ -17,7 +18,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-02.3',
+  VERSION: '2026-12-02.4',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -57,7 +58,6 @@ const CONFIG = {
   LOCK_WAIT_MS: 13000, // 쓰기 잠금 획득 대기 시간 (12명 동시 저장 실측 최대 13초. 클라이언트 응답 대기 20초보다 짧게)
   ADMIN_LOCK_WAIT_MS: 30000, // 운영 함수(deleteTestData)의 잠금 대기 시간
   RESULTS_CACHE_SECONDS: 5, // results 집계 캐시 (쓰기 시 즉시 무효화)
-  IDS_CACHE_SECONDS: 300, // 토큰 확인용 참석자 id 목록 캐시 (신규 입장 시 갱신)
   PREFORMAT_ROWS: 2000, // setup에서 숫자 형식(텍스트 '@', 일시)을 미리 적용해 두는 시트 행 수 (1행 헤더 포함). 체크박스는 미리 깔지 않음
   TIME_ZONE: 'Asia/Seoul', // 시트 표시용 시간대 (setup에서 적용)
   DATE_FORMAT: 'yyyy-mm-dd hh:mm:ss'
@@ -111,7 +111,11 @@ const CLICK_TYPES = ['shop', 'share'];
 const TEST_NAME_MARK = '테스트'; // deleteTestData 대상: 이름에 이 문자열이 들어간 참석자
 const CACHE_VALUE_MAX = 90000; // CacheService 값 한도(100KB) 아래로 유지
 const ROW_GROWTH = 100; // 미리 확보한 행을 다 쓴 경우 한 번에 늘리는 행 수
-const ROW_MARGIN = 20; // 행을 늘리는 기준 여유 (잠금 안에서 읽은 마지막 행 뒤에 다른 값이 남아 있어도 서식 있는 행에 붙도록)
+const ROW_MARGIN = 20; // 행을 늘리는 기준 여유 (할당할 마지막 행 뒤로 서식 있는 빈 행을 이만큼 남긴다)
+const PROPERTY_VALUE_MAX = 8500; // ScriptProperties 값 한도(9KB) 아래로 유지. 참석자 id 목록이 넘으면 시트 확인만 쓴다
+const NEXT_ROW_KEY = 'nextRow:'; // + 시트 이름: 다음 새 행 번호 (행 번호 할당기)
+const IDS_KEY = 'ids:'; // + 회차 코드: 참석자 id 목록 JSON (토큰 확인용, 이름과 전화번호 없음)
+const SELF_HEAL_LOCK_WAIT_MS = 2000; // 시트에서 찾은 참석자를 속성 목록에 보탤 때의 잠금 대기 (못 얻으면 보태지 않고 진행)
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* =========================================================
@@ -122,11 +126,13 @@ const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
  * 시트 3종을 만들고 헤더, 열 서식, 기록 행의 hidden 체크박스를 적용한다. 여러 번 실행해도 안전하다
  * - 이미 있는 데이터는 지우지 않는다
  * - 헤더가 계약과 다르고 데이터가 있으면 멈추고 알린다
- * - 숫자 형식(텍스트 '@', 일시)은 여기서 PREFORMAT_ROWS행까지 미리 적용한다
- *   숫자 형식은 셀 내용이 아니므로 getLastRow()와 appendRow의 위치에 영향이 없다 (빈 셀로 남음)
- * - ratings.hidden 체크박스는 미리 깔지 않는다: 빈 셀에 체크박스를 넣으면 값이 FALSE가 되어 내용으로 잡히고,
- *   getLastRow()와 appendRow가 그 아래(2000행 이후)를 끝으로 본다. 새 기록 행은 append 직후 그 행에만 붙인다
+ * - 숫자 형식(텍스트 '@', 일시)은 여기서 PREFORMAT_ROWS행까지 미리 적용한다 (셀 내용이 아니므로 빈 셀로 남음)
+ * - ratings.hidden 체크박스는 미리 깔지 않는다: 빈 셀에 체크박스를 넣으면 값이 FALSE가 되어 내용으로 잡힌다.
+ *   새 기록 행은 저장할 때 그 행에만 붙인다
  * - 2026-12-02.2까지의 setup이 깔아 둔 체크박스는 여기서 정리한다 (1열이 빈 행의 hidden 칸: 검증과 값 삭제, 기록 행: 체크박스 유지)
+ * - 행 번호 할당기(nextRow:시트)를 1열 기준 마지막 데이터 행 + 1로, 회차별 참석자 id 목록(ids:회차)을 시트 기준으로 다시 맞춘다
+ *   (시트에서 행을 직접 지운 뒤에 실행하면 빈 행 없이 이어 쓰고, 지운 참석자는 토큰 확인에서 빠진다)
+ *   행사 중 기록이 몰리는 동안에는 실행하지 않는다 (잠금 안이지만 실행 직전 기록이 시트 읽기에 늦게 보일 수 있음)
  * - 기록 중인 요청과 겹치지 않도록 쓰기 잠금 안에서 실행한다
  */
 function setup() {
@@ -168,6 +174,8 @@ function setupSheets_() {
     applyRowFormats_(sheet, name, 2, sheet.getMaxRows() - 1);
     if (name === 'ratings') resetHiddenCheckboxes_(sheet);
   });
+
+  rebuildProperties_();
 
   // 새 스프레드시트의 기본 빈 시트(시트1, Sheet1) 정리
   ss.getSheets().forEach(function (sheet) {
@@ -230,6 +238,9 @@ function deleteTestData() {
     deleteRowNumbers_(pTable.sheet, 'participants', pRows);
     deleteRowNumbers_(rTable.sheet, 'ratings', rRows);
     deleteRowNumbers_(cTable.sheet, 'clicks', cRows);
+    // 행이 위로 당겨졌으므로 할당기와 참석자 목록을 시트 기준으로 다시 맞춘다
+    SpreadsheetApp.flush();
+    rebuildProperties_();
     return { participants: pRows.length, ratings: rRows.length, clicks: cRows.length };
   }, CONFIG.ADMIN_LOCK_WAIT_MS);
 
@@ -290,7 +301,10 @@ const HANDLERS = {
 
 /* =========================================================
  * 동작
- * 원칙: 입력 검증과 토큰 확인은 잠금 밖에서, 잠금 안에서는 중복 판정에 필요한 열만 읽고 값만 쓴다 (새 행은 appendRow)
+ * 원칙: 입력 검증과 토큰 확인은 잠금 밖에서, 잠금 안에서는 중복 판정에 필요한 열만 읽고 값만 쓴다
+ * 새 행의 위치는 시트를 읽어 정하지 않는다. 행 번호 할당기(allocateRows_)가 잠금 안에서 ScriptProperties 카운터로 정한다
+ * (2026-12-02.2, .3 실측: 잠금 + flush를 써도 다음 실행의 시트 읽기와 appendRow가 직전 실행의 쓰기를 못 보는 경우가 있어
+ *  같은 행을 덮어썼다. 시트 내용으로 쓰기 위치를 정하는 방식은 모두 이 위험이 있다)
  * ======================================================= */
 
 /**
@@ -301,9 +315,9 @@ const HANDLERS = {
  * - 같은 clientToken으로 다시 오면(재전송) 이름과 전화번호가 같으므로 복원으로 응답한다 (멱등)
  * - 같은 이름 + 번호 행이 여러 개면 위쪽 첫 행 기준 (findParticipantByIdentity_)
  * - 응답에 이름과 전화번호를 넣지 않는다
- * - 2026-12-02.3: 잠금 밖 선행 읽기를 없앴다. 동시 입장 시험에서 잠금 안 재확인 읽기가 직전 실행의 쓰기를 놓쳐
- *   같은 행을 덮어쓴 일이 있었고, 같은 실행에서 같은 범위를 두 번 읽는 구조가 의심되어 잠금 안에서 한 번만 읽는다
- *   (복원도 잠금을 거치지만 입장은 회차당 수십 건이라 대기 영향이 작다). 새 행은 appendRow로 시트가 위치를 정한다
+ * - 잠금 안에서 한 번만 읽는다 (복원도 잠금을 거치지만 입장은 회차당 수십 건이라 대기 영향이 작다)
+ * - 새 행은 할당기가 준 행에 쓰고, 같은 잠금 안에서 참석자 id 목록(ids:회차)에 보탠다. 토큰 확인은 이 목록을 먼저 본다
+ * - 시트 읽기가 직전 입장을 놓친 상태에서 같은 clientToken이 다시 오면(재전송) 목록에 있으므로 이미 등록된 것으로 보고 복원으로 응답한다
  */
 function handleJoin_(req, eventId, event) {
   const name = cleanName_(req.name);
@@ -325,10 +339,18 @@ function handleJoin_(req, eventId, event) {
     const found = findParticipantByIdentity_(table.rows, eventId, name, phone);
     if (found) return { found: found };
 
-    // 다른 사람이 이미 쓴 clientToken이면 서버 UUID (id는 회차와 무관하게 유일)
-    const id = clientToken && !hasParticipantId_(table.rows, clientToken) ? clientToken : Utilities.getUuid();
+    const props = PropertiesService.getScriptProperties();
+    const known = readIdList_(props, eventId);
+    const tokenOnSheet = clientToken !== null && hasParticipantId_(table.rows, clientToken);
+    if (clientToken && !tokenOnSheet && known.indexOf(clientToken) >= 0) {
+      // 목록에는 있는데 시트 읽기에 아직 안 보이는 경우: 같은 기기의 재전송으로 보고 복원 응답 (UUID라 다른 사람과 겹칠 일은 사실상 없음)
+      return { found: { id: clientToken, consentSms: req.consentSms } };
+    }
+
+    // 시트에서 다른 사람(이름, 번호가 다름)이 이미 쓴 clientToken이면 서버 UUID (id는 회차와 무관하게 유일)
+    const id = clientToken && !tokenOnSheet ? clientToken : Utilities.getUuid();
     const now = new Date();
-    appendRecords_(table, 'participants', [
+    writeNewRows_(table, 'participants', [
       {
         id: id,
         event_id: eventId,
@@ -339,13 +361,14 @@ function handleJoin_(req, eventId, event) {
         created_at: now
       }
     ]);
-    return { id: id, ids: participantIdsOf_(table.rows, eventId).concat(id) };
+    known.push(id);
+    writeIdList_(props, eventId, known);
+    return { id: id };
   });
 
-  // 복원 응답 조립(ratings 읽기)과 캐시 갱신은 잠금을 푼 뒤에 한다
+  // 복원 응답 조립(ratings 읽기)과 캐시 무효화는 잠금을 푼 뒤에 한다
   if (outcome.found) return restoreResponse_(outcome.found, eventId, event);
   invalidateResults_(eventId);
-  putParticipantIds_(eventId, outcome.ids);
   return { ok: true, token: outcome.id, consentSms: req.consentSms, restored: false, ratings: [] };
 }
 
@@ -368,7 +391,7 @@ function handleSaveRating_(req, eventId, event) {
  * - 같은 제품이 여러 번이면 마지막 값
  * - 검증은 saveRating과 같고, 하나라도 잘못되면 아무것도 쓰지 않고 전체 invalid_input
  *   (휴대폰이 입력 규칙으로 미리 걸러 거의 생기지 않는다. 생기면 휴대폰이 한 건씩 saveRating으로 다시 보내 가려낸다)
- * - 잠금 한 번, 읽기 한 번, 새 행은 건마다 appendRow. 응답의 updatedAt은 모든 항목에 같다
+ * - 잠금 한 번, 읽기 한 번, 기존 행 고치기는 연속 행끼리 묶어 쓰고 새 행은 한 블록으로 한 번에. 응답의 updatedAt은 모든 항목에 같다
  */
 function handleSaveRatings_(req, eventId, event) {
   const token = cleanToken_(req.token);
@@ -408,9 +431,10 @@ function cleanRatingItem_(value, event) {
 }
 
 /**
- * 참석자 x 제품당 1행 upsert (잠금 한 번). 기존 행은 rating~updated_at만 고치고 hidden은 그대로, 새 행은 appendRow로 시트 끝에
+ * 참석자 x 제품당 1행 upsert (잠금 한 번). 기존 행은 rating~updated_at만 고치고 hidden은 그대로, 새 행은 할당기가 준 행에 한 블록으로
  * 같은 참석자 x 제품의 중복 행을 막기 위해 ratings는 잠금 안에서 읽는다
- * 그래도 중복 행이 생겨 있으면 대표 행(updated_at이 가장 늦은 행, latestRatingRows_)을 고친다. 집계와 복원도 대표 행만 쓴다
+ * 시트 읽기가 직전 저장을 놓치면 중복 행이 생길 수 있다(덮어쓰기는 없음). 그때는 대표 행(updated_at이 가장 늦은 행,
+ * latestRatingRows_)을 고치고, 집계와 복원도 대표 행만 쓴다
  */
 function upsertRatings_(token, eventId, items) {
   return withLock_(function () {
@@ -424,15 +448,13 @@ function upsertRatings_(token, eventId, items) {
       rowOf[String(table.rows[i][c.product_id]).trim()] = i;
     });
 
+    const updates = [];
     const fresh = [];
     items.forEach(function (item) {
       const i = rowOf[item.productId];
       if (i !== undefined) {
-        // rating부터 updated_at까지 연속 열을 한 번에 쓴다. hidden은 방금 읽은 값을 그대로 다시 쓴다
-        const hidden = table.rows[i][c.hidden];
-        table.sheet
-          .getRange(i + 2, c.rating + 1, 1, c.updated_at - c.rating + 1)
-          .setValues([[item.rating, item.tagText, item.memoText, hidden, now]]);
+        // rating부터 updated_at까지. hidden은 방금 읽은 값을 그대로 다시 쓴다
+        updates.push({ row: i + 2, values: [item.rating, item.tagText, item.memoText, table.rows[i][c.hidden], now] });
       } else {
         fresh.push({
           participant_id: token,
@@ -446,7 +468,8 @@ function upsertRatings_(token, eventId, items) {
         });
       }
     });
-    appendRecords_(table, 'ratings', fresh);
+    writeRowRuns_(table.sheet, c.rating + 1, updates);
+    writeNewRows_(table, 'ratings', fresh);
     return now;
   });
 }
@@ -457,11 +480,11 @@ function handleResults_(req, eventId, event) {
 
   let snapshot = getSnapshot_(eventId, event, true);
   if (!snapshot.ids[token]) {
-    // 캐시된 스냅숏에 없으면: 방금 입장한 참석자일 수 있다
-    // 참석자 id만 가볍게 확인하고, 참석자일 때만 전체를 다시 계산한다 (잘못된 토큰에 전체 재계산을 하지 않음)
-    if (!snapshot.fromCache || !isParticipant_(token, eventId)) fail_('invalid_token');
-    snapshot = getSnapshot_(eventId, event, false);
-    if (!snapshot.ids[token]) fail_('invalid_token');
+    // 스냅숏에 없으면: 방금 입장한 참석자일 수 있다
+    // 참석자 id만 가볍게 확인하고(속성 목록 → 시트), 참석자일 때만 캐시를 건너뛰고 다시 계산한다 (잘못된 토큰에 전체 재계산을 하지 않음)
+    // 다시 계산한 스냅숏에도 없으면(시트 읽기가 늦음) 그 참석자의 기록은 아직 안 보이는 것으로 보고 그대로 응답한다
+    if (!isParticipant_(token, eventId)) fail_('invalid_token');
+    if (snapshot.fromCache) snapshot = getSnapshot_(eventId, event, false);
   }
 
   const rated = {};
@@ -510,7 +533,11 @@ function handleUpdateProfile_(req, eventId, event) {
     // 같은 id 행이 여러 개면(재전송이 겹쳐 생긴 중복) 모두 고쳐 어느 행을 봐도 같은 값이 되게 한다
     const table = readColumns_('participants', 'event_id');
     const rowIndexes = findParticipantRows_(table.rows, token, eventId);
-    if (!rowIndexes.length) fail_('invalid_token');
+    if (!rowIndexes.length) {
+      // 참석자 목록에는 있는데 시트 읽기가 아직 그 행을 못 보면 busy로 돌려 휴대폰이 잠시 뒤 다시 보내게 한다
+      if (readIdList_(PropertiesService.getScriptProperties(), eventId).indexOf(token) >= 0) fail_('busy');
+      fail_('invalid_token');
+    }
     rowIndexes.forEach(function (i) {
       table.sheet.getRange(i + 2, COL.participants.consent_sms + 1).setValue(req.consentSms);
     });
@@ -526,9 +553,9 @@ function handleLogClick_(req, eventId, event) {
   requireParticipantId_(token, eventId);
 
   return withLock_(function () {
-    // 1열만 읽어 헤더를 확인하고, 새 행은 appendRow로 시트 끝에
+    // 1열만 읽어 헤더를 확인하고, 새 행은 할당기가 준 행에
     const table = readColumns_('clicks', 'participant_id');
-    appendRecords_(table, 'clicks', [
+    writeNewRows_(table, 'clicks', [
       {
         participant_id: token,
         event_id: eventId,
@@ -570,18 +597,24 @@ function getSnapshot_(eventId, event, useCache) {
   const snapshot = buildSnapshot_(eventId, event);
   const text = JSON.stringify(snapshot);
   if (text.length < CACHE_VALUE_MAX) cache.put(key, text, CONFIG.RESULTS_CACHE_SECONDS);
-  putParticipantIds_(eventId, Object.keys(snapshot.ids));
   return snapshot;
 }
 
+/**
+ * 참석자는 시트의 id와 속성 목록(ids:회차)의 합집합이다 (시트 읽기가 방금 입장한 참석자를 놓쳐도 인원과 토큰 확인에 들어가게)
+ * 속성 목록은 setup, deleteTestData가 시트 기준으로 다시 맞추므로 지운 참석자는 남지 않는다
+ */
 function buildSnapshot_(eventId, event) {
   const pTable = readColumns_('participants', 'event_id');
   const ids = {};
   let participantCount = 0;
-  participantIdsOf_(pTable.rows, eventId).forEach(function (id) {
-    ids[id] = 1;
-    participantCount++;
-  });
+  participantIdsOf_(pTable.rows, eventId)
+    .concat(readIdList_(PropertiesService.getScriptProperties(), eventId))
+    .forEach(function (id) {
+      if (ids[id]) return;
+      ids[id] = 1;
+      participantCount++;
+    });
 
   const productById = {};
   const products = {};
@@ -662,18 +695,13 @@ function resultsCacheKey_(eventId) {
   return 'results:' + CONFIG.VERSION + ':' + eventId;
 }
 
-function idsCacheKey_(eventId) {
-  return 'ids:' + CONFIG.VERSION + ':' + eventId;
-}
-
 function invalidateResults_(eventId) {
   CacheService.getScriptCache().remove(resultsCacheKey_(eventId));
 }
 
-/** setup, deleteTestData 뒤에 모든 회차의 집계와 참석자 id 캐시를 비운다 */
+/** setup, deleteTestData 뒤에 모든 회차의 집계 캐시를 비운다 */
 function invalidateAllCaches_() {
-  const eventIds = Object.keys(CONFIG.EVENTS);
-  CacheService.getScriptCache().removeAll(eventIds.map(resultsCacheKey_).concat(eventIds.map(idsCacheKey_)));
+  CacheService.getScriptCache().removeAll(Object.keys(CONFIG.EVENTS).map(resultsCacheKey_));
 }
 
 /* =========================================================
@@ -681,31 +709,80 @@ function invalidateAllCaches_() {
  * ======================================================= */
 
 /**
- * 참석자 id 목록 캐시 (토큰 확인용, 이름과 전화번호 없음)
- * - "있다"는 판단에만 쓴다. 캐시에 없으면 시트에서 다시 읽으므로 방금 입장한 참석자도 통과한다
- * - 시트에서 참석자 행을 직접 지운 경우 IDS_CACHE_SECONDS 동안 남을 수 있다 (deleteTestData, setup은 즉시 비움)
+ * 토큰 확인: 속성 목록(ids:회차) → 없으면 시트
+ * - 속성 목록은 join이 쓰기 잠금 안에서 보태므로 시트 읽기가 늦어도 방금 입장한 참석자가 통과한다
+ *   (2026-12-02.3까지의 캐시 목록은 시트 읽기 결과로 덮어써져 방금 입장한 참석자가 빠지는 일이 있었음)
+ * - 시트에서만 찾은 참석자(속성 목록 도입 전 입장 등)는 잠금을 짧게 얻어 목록에 보탠다. 못 얻으면 보태지 않고 통과
+ * - 시트에서 참석자 행을 직접 지운 경우 setup을 실행해야 목록에서 빠진다 (deleteTestData는 스스로 맞춤)
  */
 function isParticipant_(token, eventId) {
-  const cached = CacheService.getScriptCache().get(idsCacheKey_(eventId));
-  if (cached) {
+  const props = PropertiesService.getScriptProperties();
+  if (readIdList_(props, eventId).indexOf(token) >= 0) return true;
+  const ids = participantIdsOf_(readColumns_('participants', 'event_id').rows, eventId);
+  if (ids.indexOf(token) < 0) return false;
+
+  const lock = LockService.getScriptLock();
+  if (lock.tryLock(SELF_HEAL_LOCK_WAIT_MS)) {
     try {
-      if (JSON.parse(cached).indexOf(token) >= 0) return true;
-    } catch (ignore) {
-      // 손상된 캐시는 무시하고 시트에서 확인
+      const known = readIdList_(props, eventId);
+      if (known.indexOf(token) < 0) {
+        known.push(token);
+        writeIdList_(props, eventId, known);
+      }
+    } finally {
+      lock.releaseLock();
     }
   }
-  const ids = participantIdsOf_(readColumns_('participants', 'event_id').rows, eventId);
-  putParticipantIds_(eventId, ids);
-  return ids.indexOf(token) >= 0;
+  return true;
 }
 
 function requireParticipantId_(token, eventId) {
   if (!isParticipant_(token, eventId)) fail_('invalid_token');
 }
 
-function putParticipantIds_(eventId, ids) {
+/** 회차 참석자 id 목록 (속성). 없거나 손상되면 빈 목록 (그때는 시트 확인으로 넘어감) */
+function readIdList_(props, eventId) {
+  const text = props.getProperty(IDS_KEY + eventId);
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) ? list : [];
+  } catch (ignore) {
+    return [];
+  }
+}
+
+/**
+ * 회차 참석자 id 목록을 쓴다. 쓰기 잠금 안에서만 호출한다 (읽고 보태고 쓰는 사이에 다른 입장이 끼지 않도록)
+ * 값 한도를 넘으면 쓰지 않고 경고만 남긴다 (목록은 "있다" 판단에만 쓰므로 일부만 있어도 안전, 나머지는 시트 확인)
+ */
+function writeIdList_(props, eventId, ids) {
   const text = JSON.stringify(ids);
-  if (text.length < CACHE_VALUE_MAX) CacheService.getScriptCache().put(idsCacheKey_(eventId), text, CONFIG.IDS_CACHE_SECONDS);
+  if (text.length > PROPERTY_VALUE_MAX) {
+    console.warn('ids_property_full event=' + eventId + ' count=' + ids.length);
+    return;
+  }
+  props.setProperty(IDS_KEY + eventId, text);
+}
+
+/**
+ * 행 번호 할당기와 참석자 id 목록을 시트 기준으로 다시 맞춘다 (setup, deleteTestData 전용, 쓰기 잠금 안)
+ * - nextRow:시트 = 1열 기준 마지막 데이터 행 + 1
+ * - ids:회차 = participants 시트의 그 회차 id (CONFIG.EVENTS에 없는 회차의 목록은 지운다)
+ */
+function rebuildProperties_() {
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(HEADERS).forEach(function (name) {
+    props.setProperty(NEXT_ROW_KEY + name, String(readColumns_(name, HEADERS[name][0]).lastDataRow + 1));
+  });
+  const pRows = readColumns_('participants', 'event_id').rows;
+  Object.keys(props.getProperties()).forEach(function (key) {
+    if (key.indexOf(IDS_KEY) === 0 && !CONFIG.EVENTS[key.slice(IDS_KEY.length)]) props.deleteProperty(key);
+  });
+  Object.keys(CONFIG.EVENTS).forEach(function (eventId) {
+    props.deleteProperty(IDS_KEY + eventId);
+    writeIdList_(props, eventId, participantIdsOf_(pRows, eventId));
+  });
 }
 
 /** 해당 회차 참석자 id 목록 (중복, 빈 값 제외) */
@@ -855,9 +932,9 @@ function getSheet_(name) {
  * 1열부터 lastKey 열까지만 1행(헤더)과 데이터를 한 번에 읽는다
  * - 헤더 순서는 계약으로 고정되어 있으므로 읽은 열의 헤더가 다르면 오류로 멈춘다 (잘못된 열에 쓰지 않도록)
  * - rows는 1열(id, participant_id)이 채워진 마지막 행까지만 돌려준다 (아래쪽에 남은 빈 행, 잡음 값 제외)
- * - 읽은 값으로 새 행 위치를 정하지 않는다. 새 행은 appendRecords_(appendRow)가 시트 끝에 붙인다
- *   (2026-12-02.2까지 이 값 + 1 행에 썼더니 동시 입장에서 같은 행을 덮어쓴 일이 있었음)
- * - sheetLastRow: 읽은 시점의 getLastRow(). 행 수 확보(ensureRowCapacity_) 판단에만 쓴다
+ *   중간에 1열이 빈 행(할당기 틈, 운영팀이 내용만 지운 행)이 있을 수 있다. 읽는 쪽은 모두 1열이 빈 행을 건너뛴다
+ * - lastDataRow: 1열이 채워진 마지막 시트 행 번호 (데이터가 없으면 1). 새 행 위치는 이 값이 아니라 할당기가 정하고,
+ *   이 값은 할당기가 실제보다 뒤처졌는지 확인하는 데만 쓴다 (allocateRows_)
  */
 function readColumns_(name, lastKey) {
   const sheet = getSheet_(name);
@@ -869,7 +946,8 @@ function readColumns_(name, lastKey) {
       throw new Error('header_mismatch:' + name + '.' + headers[i] + ' (1행 헤더 이름과 순서 확인)');
     }
   }
-  return { sheet: sheet, sheetLastRow: values.length, rows: values.slice(1, lastKeyRow_(values)) };
+  const lastDataRow = lastKeyRow_(values);
+  return { sheet: sheet, lastDataRow: lastDataRow, rows: values.slice(1, lastDataRow) };
 }
 
 /** 읽은 값(1행 헤더 포함)에서 1열이 비어 있지 않은 마지막 행 번호. 데이터가 없으면 1 (헤더) */
@@ -881,55 +959,80 @@ function lastKeyRow_(values) {
 }
 
 /**
- * 새 행을 시트 끝에 appendRow로 붙인다. 쓰기 잠금 안에서만 호출한다 (table: 잠금 안에서 읽은 readColumns_ 결과)
- * - appendRow는 시트 서버가 마지막 내용 행 아래 위치를 정하고 쓰는 원자적 동작이다. 읽은 값으로 행 번호를 정하지 않으므로
- *   잠금 안 읽기가 직전 실행의 쓰기를 놓쳐도 기존 행을 덮어쓰지 않는다. 여러 건이면 건마다 appendRow
- * - 숫자 형식(텍스트 '@', 일시)은 setup과 ensureRowCapacity_가 미리 적용한 행에 붙는다
- * - ratings는 붙인 행의 hidden 칸에만 체크박스를 적용한다 (attachHiddenCheckboxes_)
+ * 새 행들을 할당기가 준 연속 행에 setValues 한 번으로 쓴다. 쓰기 잠금 안에서만 호출한다 (table: 잠금 안에서 읽은 readColumns_ 결과)
+ * - ratings는 그 블록의 hidden 칸에 체크박스를 한 번에 적용한다 (값은 방금 쓴 FALSE. 행 번호를 알므로 다시 읽어 확인하지 않음)
+ * - 숫자 형식(텍스트 '@', 일시)은 setup과 ensureRowCapacity_가 미리 적용한 행에 쓴다
  */
-function appendRecords_(table, name, objs) {
+function writeNewRows_(table, name, objs) {
   if (!objs.length) return;
-  const sheet = table.sheet;
-  ensureRowCapacity_(sheet, name, table.sheetLastRow + objs.length);
   const headers = HEADERS[name];
   const values = objs.map(function (obj) {
     return headers.map(function (key) {
       return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : '';
     });
   });
-  values.forEach(function (row) {
-    sheet.appendRow(row);
-  });
-  if (name === 'ratings') attachHiddenCheckboxes_(sheet, values);
+  const start = allocateRows_(table, name, values.length);
+  table.sheet.getRange(start, 1, values.length, headers.length).setValues(values);
+  if (name === 'ratings') table.sheet.getRange(start, COL.ratings.hidden + 1, values.length, 1).setDataValidation(checkboxRule_());
 }
 
 /**
- * 방금 붙인 ratings 행들의 hidden 칸에 체크박스를 적용한다 (값은 appendRow로 쓴 FALSE)
- * - 행 번호: 잠금 안에서 append 직후의 getLastRow(). appendRow는 마지막 내용 행 바로 아래에 붙이고,
- *   앱의 모든 쓰기는 같은 잠금 안에서만 하므로 그 사이에 다른 요청의 행이 끼지 않는다. 마지막 n행이 방금 붙인 행이다
- * - 운영팀이 같은 순간 시트를 직접 고치는 경우까지 막으려고 1열과 product_id가 방금 쓴 값과 같은지 확인한 뒤 적용한다
- *   다르면 체크박스만 건너뛴다 (기록은 이미 저장됨. setup을 다시 실행하면 기록 행 전체에 체크박스가 붙는다)
+ * 행 번호 할당기: 새 행 count개를 쓸 첫 행 번호를 돌려주고 카운터(nextRow:시트)를 count만큼 올린다. 쓰기 잠금 안에서만 호출한다
+ * - LockService로 직렬화한 ScriptProperties 읽기, 쓰기는 실행 사이에 바로 보이므로(Apps Script의 표준 원자 카운터 방식)
+ *   시트 읽기가 직전 실행의 쓰기를 못 봐도 두 실행이 같은 행을 받지 않는다
+ * - 카운터를 먼저 올리고 시트에 쓴다. 쓰기가 실패하면 빈 행(틈)이 남을 뿐 다음 요청이 그 행을 덮어쓰지 않는다
+ * - 카운터가 없으면(첫 실행) 1열 기준 마지막 데이터 행 + 1로 시작한다 (이때만 시트 읽기 결과로 위치를 정함)
+ * - 잠금 안에서 읽은 마지막 데이터 행이 카운터 이상이면(운영팀이 아래에 행을 직접 넣거나 끼워 넣음) 그 아래로 건너뛴다.
+ *   시트 읽기가 늦으면 이 값은 작게만 보이므로 카운터를 되돌리는 일은 없다
+ * - 카운터가 시트 최대 행보다 크면(운영팀이 행을 많이 지움) 마지막 데이터 행 + 1로 다시 맞춘다
+ * - 카운터가 실제보다 크면 1열이 빈 행이 생길 뿐 덮어쓰기는 없다. setup을 실행하면 다시 맞춰진다
  */
-function attachHiddenCheckboxes_(sheet, values) {
-  const c = COL.ratings;
-  const count = values.length;
-  const start = sheet.getLastRow() - count + 1;
-  if (start < 2) return;
-  const written = sheet.getRange(start, 1, count, c.product_id + 1).getValues();
-  const same = written.every(function (r, i) {
-    return String(r[c.participant_id]) === String(values[i][c.participant_id]) && String(r[c.product_id]) === String(values[i][c.product_id]);
-  });
-  if (!same) {
-    console.warn('hidden_checkbox_skipped rows=' + count);
-    return;
+function allocateRows_(table, name, count) {
+  const props = PropertiesService.getScriptProperties();
+  const key = NEXT_ROW_KEY + name;
+  const seen = table.lastDataRow + 1;
+  let next = parseInt(props.getProperty(key), 10);
+  if (!(next >= 2)) {
+    next = seen;
+  } else if (next < seen) {
+    console.warn('row_counter_behind sheet=' + name + ' counter=' + next + ' seen=' + seen);
+    next = seen;
   }
-  sheet.getRange(start, c.hidden + 1, count, 1).setDataValidation(checkboxRule_());
+  if (next + count - 1 > CONFIG.PREFORMAT_ROWS / 2 && next > table.sheet.getMaxRows() + 1) {
+    console.warn('row_counter_beyond_sheet sheet=' + name + ' counter=' + next);
+    next = seen;
+  }
+  props.setProperty(key, String(next + count));
+  ensureRowCapacity_(table.sheet, name, next + count - 1);
+  return next;
 }
 
 /**
- * 붙일 행이 숫자 형식을 미리 적용한 범위 안에 들도록 시트 행 수를 확인하고, 모자라면 행을 늘려 같은 형식을 적용한다
- * - appendRow도 시트 끝에서는 행을 스스로 늘리지만, 그 행에는 텍스트 형식이 없어 전화번호 앞자리 0이 사라질 수 있다
- * - lastRowAfter: 붙인 뒤 예상 마지막 행. PREFORMAT_ROWS의 절반 이하에서는 확인하지 않는다 (getMaxRows 호출 생략)
+ * 기존 행 고치기를 연속 행끼리 묶어 setValues 한 번씩으로 쓴다 (updates: [{ row, values }], 같은 열 너비)
+ * 한 참석자의 기록은 보통 묶음(3병)마다 연속 행이라 3건이 한 번에 쓰인다
+ */
+function writeRowRuns_(sheet, startCol, updates) {
+  if (!updates.length) return;
+  const sorted = updates.slice().sort(function (a, b) {
+    return a.row - b.row;
+  });
+  let i = 0;
+  while (i < sorted.length) {
+    let j = i + 1;
+    while (j < sorted.length && sorted[j].row === sorted[j - 1].row + 1) j++;
+    sheet.getRange(sorted[i].row, startCol, j - i, sorted[i].values.length).setValues(
+      sorted.slice(i, j).map(function (u) {
+        return u.values;
+      })
+    );
+    i = j;
+  }
+}
+
+/**
+ * 쓸 행이 숫자 형식을 미리 적용한 범위 안에 들도록 시트 행 수를 확인하고, 모자라면 행을 늘려 같은 형식을 적용한다
+ * - 형식이 없는 행에 쓰면 전화번호 앞자리 0이 사라질 수 있다
+ * - lastRowAfter: 이번에 쓸 마지막 행. PREFORMAT_ROWS의 절반 이하에서는 확인하지 않는다 (getMaxRows 호출 생략)
  */
 function ensureRowCapacity_(sheet, name, lastRowAfter) {
   if (lastRowAfter <= CONFIG.PREFORMAT_ROWS / 2) return;
@@ -946,7 +1049,7 @@ function addFormattedRows_(sheet, name, count) {
 
 /**
  * startRow부터 numRows행에 열별 숫자 형식을 적용한다 (값은 바꾸지 않음)
- * - 체크박스(데이터 검증)는 여기서 적용하지 않는다: 빈 칸의 체크박스는 FALSE 값으로 내용이 되어 getLastRow()를 아래로 끌어내린다
+ * - 체크박스(데이터 검증)는 여기서 적용하지 않는다: 빈 칸의 체크박스는 FALSE 값으로 내용이 되어 운영팀에게 빈 기록처럼 보인다
  */
 function applyRowFormats_(sheet, name, startRow, numRows) {
   if (numRows < 1) return;
@@ -986,9 +1089,10 @@ function checkboxRule_() {
 
 /**
  * 쓰기 직렬화. 대기 시간 안에 잠금을 못 얻으면 busy
- * - flush는 유지한다: 잠금을 풀기 전에 쓰기를 확정해야 다음 요청이 잠금 안에서 최신 행을 읽는다
- *   (빼면 join 중복 등록, 같은 참석자 x 제품 중복 행이 생길 수 있음. 확정 비용은 어차피 실행 끝에 치르는 비용)
- * - 새 행 위치는 잠금이 아니라 appendRow가 보장한다. 잠금은 중복 판정과 upsert(기존 행 고치기)를 위해 둔다
+ * - flush는 유지한다: 잠금을 풀기 전에 쓰기를 확정해 다음 요청이 최신 행을 읽을 가능성을 높인다
+ *   (그래도 늦게 보이는 경우가 실측되어, 새 행 위치는 시트 읽기가 아니라 할당기(allocateRows_)가 정한다.
+ *    늦은 읽기의 영향은 join 중복 등록, 같은 참석자 x 제품 중복 행으로 한정되고 읽는 쪽이 대표 행 하나만 쓴다)
+ * - 잠금은 할당기 카운터, 참석자 목록의 읽고 쓰기와 중복 판정, upsert(기존 행 고치기)를 위해 둔다
  */
 function withLock_(fn, waitMs) {
   const lock = LockService.getScriptLock();
