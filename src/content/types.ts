@@ -462,4 +462,40 @@ export interface RecordsCopy {
    * rejected: 서버가 거부해 되돌아감(쓰기 잠금 외)
    */
   sms: { label: string; helper: string; note: string; locked: string; rejected: string }
+  /**
+   * 집에서도 즐기고 싶은 한 병 (P2, 선택 4 A안, DESIGN.md 5.16)
+   * title은 선반 제목이자 카드 안 문구. hint는 {symbol}, {name}(매우 좋음 첫 병). locked는 6종 기록 전,
+   * closed는 쓰기 잠금 뒤, rejected는 서버가 거부해 되돌아감
+   */
+  pick: {
+    title: string
+    note: string
+    hint: string
+    none: string
+    choose: string
+    locked: string
+    closed: string
+    rejected: string
+  }
+  /**
+   * 취향 카드 (P2, 선택 4 A안, DESIGN.md 5.16). title은 영역의 sr 제목
+   * shareText는 {name}, 둘째 줄은 회차 JSON nextEvent.label과 주소. alt는 {symbol}, {name}, {sentence}
+   */
+  card: {
+    title: string
+    empty: string
+    busy: string
+    error: string
+    retry: string
+    save: string
+    share: string
+    saved: string
+    shareCancel: string
+    shareFail: string
+    hold: string
+    openExternal: string
+    note: string
+    shareText: string
+    alt: string
+  }
 }
