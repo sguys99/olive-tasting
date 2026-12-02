@@ -33,3 +33,296 @@
   position: relative;
   z-index: 1;
 }
+
+/* =========================================================
+   집에서도 즐기고 싶은 한 병과 취향 카드 (DESIGN.md 5.16, 7.4 연출 포인트 4)
+   출처: design/mockups/taste-card/a.html. 값은 tokens.css만
+   ========================================================= */
+
+/* 선반: 6병을 한 줄로. 오일 3칸 | 구분 칸 | 발사믹 3칸 (3.4 레일 구분선) */
+.pick-shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--pick-sep-col) repeat(3, minmax(0, 1fr));
+  align-items: end;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 라이트: 무대 띠(5.5)를 화면 폭으로 */
+:root[data-theme="light"] .pick-shelf {
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 16px var(--gutter) 0;
+  background: var(--stage);
+}
+
+.pick-sep {
+  align-self: end;
+  justify-self: center;
+  width: 1px;
+  height: var(--rail-sep-h);
+  margin-bottom: 8px;
+  background: var(--line-2);
+}
+
+.pick-slot {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto var(--pick-mark-h);
+  justify-items: center;
+  min-width: 0;
+  min-height: var(--touch);
+  padding-top: 4px;
+}
+
+.pick-slot:focus-visible {
+  outline-offset: 0;
+}
+
+.pick-stand {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: var(--bottle-h-row);
+}
+
+/* 바닥 빛 (The Floor Light Rule): 병 뒤 후광이 아니라 테이블에 떨어진 납작한 타원. 고른 병 하나에만 */
+.pick-stand::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: var(--pick-floor-w);
+  height: var(--pick-floor-h);
+  transform: translateX(-50%);
+  background: var(--floor-pool);
+  opacity: 0;
+  transition: opacity var(--t-lamp) var(--ease-light);
+  pointer-events: none;
+}
+
+/* 접지 그늘 (6장 내 기록 48x5) */
+.pick-stand::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -3px;
+  width: var(--pick-contact-w);
+  height: var(--pick-contact-h);
+  transform: translateX(-50%);
+  background: var(--contact-pool);
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .pick-stand::before {
+  bottom: -4px;
+  height: 10px;
+  background: var(--contact-pool);
+}
+
+/* 병: 기본은 불 꺼진 값 (5.5). 고른 병, 권하는 병만 원래 밝기 */
+.pick-stand > img {
+  position: relative;
+  z-index: 2;
+  width: auto;
+  max-width: none;
+  height: var(--bottle-h-row);
+  filter: var(--bottle-off);
+  opacity: var(--bottle-off-o);
+  transition:
+    filter var(--t-lamp) var(--ease-light),
+    opacity var(--t-lamp) var(--ease-light),
+    transform var(--t-press) var(--ease-light);
+}
+
+.pick-mark {
+  position: relative;
+  align-self: start;
+  display: grid;
+  place-items: start center;
+  height: 28px;
+  margin-top: 12px;
+  padding-top: 2px;
+  color: var(--muted);
+  transition: color var(--t-fast) var(--ease-light);
+}
+
+/* 선호 밑선 (5.4 기록됨 밑선의 확장): 길이 = 내 선호 */
+.pick-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--pref-w, 0px);
+  height: 1px;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+
+.pick-slot[data-pref="3"],
+.pick-legend-mark[data-pref="3"] {
+  --pref-w: var(--pref-mark-3);
+}
+.pick-slot[data-pref="2"],
+.pick-legend-mark[data-pref="2"] {
+  --pref-w: var(--pref-mark-2);
+}
+.pick-slot[data-pref="1"],
+.pick-legend-mark[data-pref="1"] {
+  --pref-w: var(--pref-mark-1);
+}
+
+/* 기록 전 병: 기호 dim, 밑선 없음 */
+.pick-slot[data-pref=""] .pick-mark {
+  color: var(--dim);
+}
+
+button.pick-slot:active .pick-stand > img {
+  transform: scale(var(--press-scale));
+}
+
+/* 고른 병: 원래 밝기 + 바닥 빛 1, 기호 ink */
+.pick-slot[data-lit] .pick-stand > img {
+  filter: none;
+  opacity: 1;
+}
+.pick-slot[data-lit] .pick-stand::before {
+  opacity: 1;
+}
+.pick-slot[data-lit] .pick-mark {
+  color: var(--ink);
+}
+
+/* 권하는 병 (아직 안 고름): 원래 밝기 + 바닥 빛 .5 (5.5 미기록 세기). 기호는 muted 그대로 */
+.pick-slot[data-hint] .pick-stand > img {
+  filter: none;
+  opacity: 1;
+}
+.pick-slot[data-hint] .pick-stand::before {
+  opacity: var(--floor-o-0);
+}
+
+/* 누를 수 없는 선반 (6종 기록 전, 쓰기 잠금): 결과 잠긴 묶음과 같은 언어. 기록 전 병은 더 어둡게 */
+.pick-shelf[data-off] .pick-slot[data-pref=""] .pick-stand > img {
+  opacity: calc(var(--bottle-off-o) * 0.7);
+}
+
+.pick-legend-mark {
+  display: block;
+  width: var(--pref-w);
+  height: 1px;
+  background: var(--muted);
+}
+
+/* ---------- 카드 ---------- */
+
+/* 프레임 4:5, 카드 바탕. 다크에서는 화면 바탕과 같아 1px line 윤곽, 라이트에서는 어두운 카드 자체가 경계 */
+.card-frame {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: var(--card-bg);
+}
+
+:root:not([data-theme="light"]) .card-frame {
+  outline: 1px solid var(--line);
+}
+
+.card-frame > img {
+  width: 100%;
+  height: 100%;
+  /* 인앱 브라우저: 길게 눌러 사진에 저장 */
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+
+/* 다시 고르면 불투명도만 (t-view) */
+.card-swap {
+  animation: card-swap var(--t-view) var(--ease-light) both;
+}
+
+@keyframes card-swap {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 연출 포인트 4 (7.4): 카드가 한 번 현상된다. 입장 연출과 같은 언어(entrance.css의 @property --lit)
+   병 자리에서 빛이 번지는 방사형 마스크 + enter-from → 원래. 다크 고정 카드라 출발 밝기도 다크 값 */
+.card-develop {
+  -webkit-mask-image: radial-gradient(circle at var(--develop-at), var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  mask-image: radial-gradient(circle at var(--develop-at), var(--mask) var(--lit), transparent calc(var(--lit) + 34%));
+  animation: card-develop var(--t-develop) var(--ease-light) both;
+}
+
+@keyframes card-develop {
+  from {
+    --lit: 0%;
+    filter: var(--card-enter-from);
+  }
+  to {
+    --lit: 140%;
+    filter: none;
+  }
+}
+
+/* 카드 자리 안내 (빈 무대, 만드는 중, 실패): 카드 바탕 위라 모드와 무관하게 카드 글자색 */
+.card-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  padding: 0 24px 32px;
+  color: var(--card-muted);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+}
+
+.card-msg[data-tone="text"],
+.card-busy {
+  color: var(--card-text);
+}
+
+/* 빈 무대의 바닥 빛 .5: 병이 놓일 자리 */
+.card-msg[data-stage]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--floor-w);
+  max-width: 88%;
+  height: var(--floor-h);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, var(--card-floor) 0%, var(--card-floor) 38%, transparent);
+  opacity: var(--floor-o-0);
+}
+
+.card-busy-dot {
+  background: var(--card-text);
+}
+
+/* 실패 안내의 다시 만들기: 카드 바탕 위 기록 이동 링크 */
+.card-msg .card-retry {
+  color: var(--card-text);
+}
+.card-msg .card-retry > span {
+  border-color: var(--card-line-2);
+}
+
+/* 저장, 공유 상태 한 줄: 비어 있어도 줄 높이를 지켜 아래가 흔들리지 않게 */
+.card-status {
+  min-height: calc(1em * var(--text-label--line-height));
+}
+
+/* 움직임 줄이기 (7.5): JS가 연출 클래스를 붙이지 않지만, 붙어 있어도 바로 최종 상태 (base.css 전역 규칙과 같은 결과) */
+@media (prefers-reduced-motion: reduce) {
+  .card-develop,
+  .card-swap {
+    animation: none;
+  }
+}

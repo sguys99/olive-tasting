@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Navigate, useParams } from 'react-router'
 import { clearSession, flushAll, logClick, updateConsentSms, type Session } from '../api/index.ts'
 import { BottomTab } from '../components/BottomTab.tsx'
+import { HomePick } from '../components/card/HomePick.tsx'
 import { ExternalTextLink, LineActionButton, RecordLink, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck } from '../components/Fields.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
@@ -43,11 +44,11 @@ import { EventNotFound } from './EventNotFound.tsx'
 
 /*
  * 내 기록 (basic-plan 4.5, DESIGN.md 5.6, 5.11, 5.13, 5.14, decisions.md 2026-12-02)
- * - 순서: 회차 줄 → 제목 → n/6 → 선호 분포 → 매우 좋음을 고른 병(병마다 자사몰 링크) → 전체 기록(시음 순서)
- *   → 문자 수신 동의 → 다른 사람으로 입장. 아래 둘은 기록이 아니라 이 휴대폰의 입장 정보라 맨 아래에 모은다
+ * - 순서: 회차 줄 → 제목 → n/6 → 집에서도 즐기고 싶은 한 병(선반) → 취향 카드 → 선호 분포 → 매우 좋음을 고른 병(병마다 자사몰 링크)
+ *   → 전체 기록(시음 순서) → 문자 수신 동의 → 다른 사람으로 입장. 아래 둘은 기록이 아니라 이 휴대폰의 입장 정보라 맨 아래에 모은다
+ * - 한 병 고르기와 취향 카드(P2, 선택 4 A안 a.html 순서)는 components/card/. 기록 0병이면 두지 않는다(빈 상태가 맡음)
  * - 카드, 배지, 아이콘 없이 위쪽 1px 괘선, 여백, 글자 크기로만 구획한다. 기호 ①②③ A B C가 목록의 왼쪽 리듬
  * - 상세로 갈 때 출처(records)를 넘겨, 상세의 닫기와 뒤로 가기가 여기로 돌아온다. 돌아오면 보던 병의 기록 제목에 포커스
- * - 취향 카드(P2)는 이 단계에서 만들지 않는다
  */
 
 export function MyRecords() {
@@ -129,7 +130,10 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
         />
       ) : (
         <>
-          <RatingDistribution summary={summary} />
+          <HomePick eventId={eventId} event={event} products={products} session={session} />
+
+          {/* 한 병 고르기가 있으면 카드(또는 선반) 아래 48px, 없으면(등록 실패) 머리 아래 32px */}
+          <RatingDistribution summary={summary} spacing={failed ? 'mt-8' : 'mt-12'} />
 
           {/* 분포의 아래 괘선이 이 묶음의 위 괘선을 겸한다 (괘선 두 줄이 겹쳐 보이지 않게) */}
           <Section title={t.favorites} rule={false}>
@@ -193,9 +197,9 @@ function recordHeadingId(productId: ProductId): string {
  * 선호 분포: 선호 3칸(5.6)과 같은 틀(3칸 균등, 위아래와 칸 사이 1px line, 56px)에 단계별 병 수
  * 차트, 카운트업 없이 숫자와 글자만. 0인 칸은 숫자를 muted로
  */
-function RatingDistribution({ summary }: { summary: RatingSummary }) {
+function RatingDistribution({ summary, spacing }: { summary: RatingSummary; spacing: 'mt-8' | 'mt-12' }) {
   return (
-    <dl aria-label={copy.results.distribution} className="records-dist mt-8 grid grid-cols-3 border-y border-line">
+    <dl aria-label={copy.results.distribution} className={`records-dist ${spacing} grid grid-cols-3 border-y border-line`}>
       {RATING_OPTIONS.map((option) => {
         const count = summary.counts[option.value]
         return (

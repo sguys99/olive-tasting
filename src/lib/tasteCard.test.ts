@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest'
+import type { FlavorTag, Rating } from '../content/index.ts'
+import type { TastingRecords } from './record.ts'
+import {
+  buildShareData,
+  buildShareText,
+  CARD_BOTTLE_MAX,
+  CARD_H,
+  cardDevelopedKey,
+  cardFileName,
+  chooseCardEntrance,
+  classifyShareError,
+  computeCardLayout,
+  detectInAppBrowser,
+  fitTagSentence,
+  formatCardDate,
+  formatCardHost,
+  getCardScrollDelta,
+  getCardTagPool,
+  getFirstUnratedId,
+  getPickHintId,
+  getShelfArrowTarget,
+  getShelfFocusId,
+  isCardDeveloped,
+  isShareAvailable,
+  joinTagSentence,
+  josaWaGwa,
+  kakaoOpenExternalUrl,
+  markCardDeveloped,
+} from './tasteCard.ts'
+
+const ORDER = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
+
+function rec(rating: Rating | undefined, tags: string[]): { rating?: Rating; tags: FlavorTag[]; memo: string } {
+  const t = tags as FlavorTag[]
+  return rating === undefined ? { tags: t, memo: '' } : { rating, tags: t, memo: '' }
+}
+
+function records(map: Record<string, ReturnType<typeof rec>>): TastingRecords {
+  return Object.fromEntries(Object.entries(map).map(([id, r]) => [id, { productId: id, ...r }]))
+}
+
+// 시안 data.js의 all 시나리오 (가짜 기록)
+const ALL = records({
+  'trofico-4drops': rec(2, ['과일향', '부드러움']),
+  'vassilakis-mg200': rec(2, ['고소함', '부드러움']),
+  'vassilakis-eg200': rec(3, ['풀향', '매운맛', '쓴맛']),
+  'valeri-dark': rec(3, ['단맛', '숙성향', '진한 점도']),
+  'castelli-white': rec(1, ['산뜻함']),
+  'castelli-dark': rec(2, ['숙성향', '산미']),
+})
+
+describe('josaWaGwa', () => {
+  it('받침이 있으면 과, 없으면 와', () => {
+    expect(josaWaGwa('단맛')).toBe('과')
+    expect(josaWaGwa('숙성향')).toBe('과')
+    expect(josaWaGwa('고소함')).toBe('과')
+    expect(josaWaGwa('진한 점도')).toBe('와')
+    expect(josaWaGwa('산미')).toBe('와')
+  })
+  it('한글로 끝나지 않으면 와', () => {
+    expect(josaWaGwa('EG200')).toBe('와')
+    expect(josaWaGwa('')).toBe('와')
+  })
+})
+
+describe('getCardTagPool', () => {
+  it('고른 병 먼저, 이어서 선호가 높은 병(같으면 시음 순서), 병마다 2개, 중복 제거', () => {
+    expect(getCardTagPool(ORDER, ALL, 'valeri-dark')).toEqual([
+      '단맛',
+      '숙성향',
+      '풀향',
+      '매운맛',
+      '과일향',
+      '부드러움',
+      '고소함',
+      '산미',
+      '산뜻함',
+    ])
+  })
+  it('고른 병에 태그가 없으면 다음 병부터', () => {
+    const r = records({ ...Object.fromEntries(ORDER.map((id) => [id, rec(2, [])])), 'castelli-dark': rec(1, ['산미']) })
+    expect(getCardTagPool(ORDER, r, 'trofico-4drops')).toEqual(['산미'])
+  })
+})
+
+describe('joinTagSentence, fitTagSentence', () => {
+  it('두 개씩 과/와로 잇고 쉼표로 나눈다', () => {
+    expect(joinTagSentence(['단맛', '숙성향', '풀향', '매운맛'])).toBe('단맛과 숙성향, 풀향과 매운맛')
+    expect(joinTagSentence(['진한 점도', '산미', '풀향'])).toBe('진한 점도와 산미, 풀향')
+    expect(joinTagSentence(['산미'])).toBe('산미')
+    expect(joinTagSentence([])).toBe('')
+  })
+  it('4개까지, 넘치면 뒤에서부터 줄인다', () => {
+    const pool = getCardTagPool(ORDER, ALL, 'valeri-dark')
+    const wide = fitTagSentence(pool, 1000, (s) => s.length * 10)
+    expect(wide.sentence).toBe('단맛과 숙성향, 풀향과 매운맛')
+    const narrow = fitTagSentence(pool, 130, (s) => s.length * 10)
+    expect(narrow.tags).toEqual(['단맛', '숙성향', '풀향'])
+    expect(narrow.sentence).toBe('단맛과 숙성향, 풀향')
+    expect(fitTagSentence(pool, 1, (s) => s.length).tags).toEqual(['단맛'])
+    expect(fitTagSentence([], 100, () => 0)).toEqual({ tags: [], sentence: '' })
+  })
+})
+
+describe('선반', () => {
+  it('권하는 병은 매우 좋음 첫 병, 없으면 null', () => {
+    expect(getPickHintId(ORDER, ALL)).toBe('vassilakis-eg200')
+    expect(getPickHintId(ORDER, records({ 'trofico-4drops': rec(2, []) }))).toBeNull()
+  })
+  it('이어서 기록할 첫 병', () => {
+    expect(getFirstUnratedId(ORDER, ALL)).toBeNull()
+    const partial = records({ 'trofico-4drops': rec(2, []), 'vassilakis-mg200': rec(undefined, ['고소함']) })
+    expect(getFirstUnratedId(ORDER, partial)).toBe('vassilakis-mg200')
+  })
+  it('로빙 tabindex: 고른 병 > 권하는 병 > 첫 병', () => {
+    expect(getShelfFocusId(ORDER, 'castelli-dark', 'valeri-dark')).toBe('castelli-dark')
+    expect(getShelfFocusId(ORDER, null, 'valeri-dark')).toBe('valeri-dark')
+    expect(getShelfFocusId(ORDER, null, null)).toBe('trofico-4drops')
+  })
+  it('화살표는 끝에서 처음으로 돈다', () => {
+    expect(getShelfArrowTarget(ORDER, 'castelli-dark', 'ArrowRight')).toBe('trofico-4drops')
+    expect(getShelfArrowTarget(ORDER, 'trofico-4drops', 'ArrowLeft')).toBe('castelli-dark')
+    expect(getShelfArrowTarget(ORDER, 'valeri-dark', 'ArrowDown')).toBe('castelli-white')
+    expect(getShelfArrowTarget(ORDER, 'valeri-dark', 'End')).toBe('castelli-dark')
+    expect(getShelfArrowTarget(ORDER, 'valeri-dark', 'Enter')).toBeNull()
+  })
+})
+
+describe('computeCardLayout', () => {
+  it('아래에서 위로 쌓고 병은 168을 넘지 않는다 (a.html 수치)', () => {
+    const l = computeCardLayout(30, true)
+    expect(l.footBase2).toBe(CARD_H - 26)
+    expect(l.ruleY).toBe(371.5)
+    expect(l.sentenceBase).toBe(338.5)
+    expect(l.labelBase).toBe(295)
+    expect(l.nameBase).toBeCloseTo(275 - 30 * 0.39 + 2)
+    expect(l.bottleH).toBeLessThanOrEqual(CARD_BOTTLE_MAX)
+    expect(l.bottleH).toBeGreaterThan(100)
+    expect(l.floorCy).toBeLessThan(l.stageBottom)
+  })
+  it('문장이 없으면 문장 줄 없이 위로 당긴다', () => {
+    const a = computeCardLayout(30, true)
+    const b = computeCardLayout(30, false)
+    expect(b.sentenceBase).toBeNull()
+    expect(b.labelBase - a.labelBase).toBe(47.5)
+  })
+  it('제품명이 작으면 무대가 커진다', () => {
+    expect(computeCardLayout(25, true).stageBottom).toBeGreaterThan(computeCardLayout(30, true).stageBottom)
+  })
+})
+
+describe('카드 글자, 파일 이름', () => {
+  it('회차 날짜는 한국 시간', () => {
+    expect(formatCardDate('2026-12-08T19:00:00+09:00')).toBe('2026.12.8')
+    expect(formatCardDate('2026-12-31T23:30:00+09:00')).toBe('2026.12.31')
+    expect(formatCardDate('nope')).toBe('')
+  })
+  it('주소 글자는 호스트만', () => {
+    expect(formatCardHost('https://vanaplace.com/?utm_source=tasting')).toBe('vanaplace.com')
+    expect(formatCardHost('https://www.vanaplace.com/')).toBe('vanaplace.com')
+    expect(formatCardHost('::')).toBe('')
+  })
+  it('파일 이름에는 회차와 제품 ID만', () => {
+    expect(cardFileName('20261208-picb', 'valeri-dark')).toBe('vanaplace-20261208-picb-valeri-dark.png')
+    expect(cardFileName('a/b', 'c d')).toBe('vanaplace-ab-cd.png')
+  })
+})
+
+describe('인앱, 공유', () => {
+  it('카카오톡, 네이버 인앱 판별', () => {
+    expect(detectInAppBrowser('Mozilla/5.0 (iPhone) KAKAOTALK 10.4.5')).toBe('kakao')
+    expect(detectInAppBrowser('Mozilla/5.0 (Linux; Android 14) NAVER(inapp; search; 1000; 12.1.0)')).toBe('naver')
+    expect(detectInAppBrowser('Mozilla/5.0 (iPhone) Safari/604.1')).toBeNull()
+    expect(kakaoOpenExternalUrl('https://x.test/#/e/a?b=1')).toBe(
+      'kakaotalk://web/openExternal?url=https%3A%2F%2Fx.test%2F%23%2Fe%2Fa%3Fb%3D1',
+    )
+  })
+  it('공유 API가 있을 때만 공유 버튼', () => {
+    expect(isShareAvailable(undefined)).toBe(false)
+    expect(isShareAvailable({})).toBe(false)
+    expect(isShareAvailable({ share: () => Promise.resolve() })).toBe(true)
+  })
+  it('파일 공유가 되면 파일 + 문구, 아니면 문구만', () => {
+    const file = new File(['x'], 'card.png', { type: 'image/png' })
+    const text = buildShareText('VANAPLACE 시음회에서 고른 한 병, 발레리 다크', '다음 시음회 안내 보기', 'https://vanaplace.com/')
+    expect(text).toBe('VANAPLACE 시음회에서 고른 한 병, 발레리 다크\n다음 시음회 안내 보기 https://vanaplace.com/')
+    expect(buildShareData({ canShare: () => true }, file, text)).toEqual({ files: [file], text })
+    expect(buildShareData({ canShare: () => false }, file, text)).toEqual({ text })
+    expect(buildShareData({}, file, text)).toEqual({ text })
+    expect(
+      buildShareData(
+        {
+          canShare: () => {
+            throw new TypeError('x')
+          },
+        },
+        file,
+        text,
+      ),
+    ).toEqual({ text })
+  })
+  it('공유 취소(AbortError)와 실패를 나눈다', () => {
+    const abort = new Error('cancel')
+    abort.name = 'AbortError'
+    expect(classifyShareError(abort)).toBe('cancelled')
+    expect(classifyShareError(new Error('NotAllowedError'))).toBe('failed')
+    expect(classifyShareError('x')).toBe('failed')
+  })
+})
+
+describe('현상 기록', () => {
+  function mem(): { getItem(k: string): string | null; setItem(k: string, v: string): void; map: Map<string, string> } {
+    const map = new Map<string, string>()
+    return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) }
+  }
+  it('회차별로 한 번', () => {
+    const s = mem()
+    expect(isCardDeveloped(s, 'e1')).toBe(false)
+    markCardDeveloped(s, 'e1')
+    expect(s.map.get(cardDevelopedKey('e1'))).toBe('1')
+    expect(isCardDeveloped(s, 'e1')).toBe(true)
+    expect(isCardDeveloped(s, 'e2')).toBe(false)
+  })
+  it('저장소가 없거나 막혀도 예외 없이', () => {
+    expect(isCardDeveloped(null, 'e1')).toBe(false)
+    expect(() => markCardDeveloped(null, 'e1')).not.toThrow()
+    const broken = {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+    }
+    expect(isCardDeveloped(broken, 'e1')).toBe(false)
+    expect(() => markCardDeveloped(broken, 'e1')).not.toThrow()
+  })
+  it('연출: 처음 현상, 이후 바뀌면 교체, 움직임 줄이기면 없음', () => {
+    expect(chooseCardEntrance({ developed: false, hadImage: false, reduced: false })).toBe('develop')
+    expect(chooseCardEntrance({ developed: true, hadImage: true, reduced: false })).toBe('swap')
+    expect(chooseCardEntrance({ developed: true, hadImage: false, reduced: false })).toBe('none')
+    expect(chooseCardEntrance({ developed: false, hadImage: false, reduced: true })).toBe('none')
+  })
+  it('카드와 버튼이 하단 탭 위 16px에 들어오게 내릴 거리', () => {
+    expect(getCardScrollDelta(500, 72, 844, 64)).toBe(0)
+    expect(getCardScrollDelta(900, 72, 844, 64)).toBe(900 + 72 - (844 - 64 - 16))
+  })
+})
