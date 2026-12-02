@@ -6,7 +6,7 @@
 ## 진행 현황
 
 - 현재 단계: 6. 결과 시안 (5단계 12/2 완료, 이틀 앞당김)
-- 다음 할 일: 시험 데이터 정리(deleteTestData). 6단계 결과 시안 2~3안. 운영팀 문구 검수 결과 반영. 4절 실기기 확인 목록(인앱 브라우저 등)은 8단계 통합 테스트 때 함께
+- 다음 할 일: 선택 3(결과 시안 비교 `/mockups/results/`, 추천 B) → 오늘의 결과 구현. 시험 데이터 정리(deleteTestData). 운영팀 문구 검수 결과 반영. 4절 실기기 확인 목록(인앱 브라우저 등)은 8단계 통합 테스트 때 함께
 - 막힌 점: 없음. 행사 전 시트 테스트 행 삭제(편집기에서 deleteTestData 실행). 운영팀 요청 대기: 로고 SVG, 바실라키스 고해상도 누끼, 발레리 다크 정식 누끼. 운영팀 답변 대기(8단계 전까지): 제품 문구 검수(검수 페이지), 발레리 1.35 점도/밀도와 품종, 발사믹 첨가물 표기, 트로피코 500ml/100ml 링크, 집에서 해볼 요리 6개
 
 - [x] 0. 준비 (12/1 완료)
@@ -112,7 +112,8 @@
 
 - [x] 시안(12/3 오후, 선택 2 대기 중 제작): 결과 시각화 2~3안(`design/mockups/results/`: 선호 분포, 태그 순위, 익명 메모, 잠금 상태, 결과 공개 연출 = 포인트 3). 12명 가상 데이터 사용 (12/2)
   - 공용 가상 데이터 `data.js`(`?state=oil|all|none|early|loading|error`). A 한 장 목록(impeccable, 가로 막대 + 병 96px), B 한 병씩 무대(hallmark, 레일과 스와이프, 큰 숫자 3개), C 테이블의 점(design-taste-frontend, 한 사람 한 점, 향미 표). 각 `?static ?theme ?replay ?tick`, 브리프 `a.md~c.md`, `shots/` 5장씩
-- [ ] 검수, 비교 페이지, 추천안
+- [x] 검수, 비교 페이지, 추천안 (12/2)
+  - 교차 검수(impeccable critique A 28, B 28, C 26 / hallmark audit), 고칠 것 A 8, B 5, C 12 반영, 기각과 사용자 판단은 각 브리프 6절. 비교 `design/mockups/results/index.html`, 추천 B(두 검수 모두 B)
 - [x] 선택 대기 중: 결과 화면의 데이터 연결, 잠금 규칙, 20초 갱신을 먼저 구현 (시각화만 나중에 교체) (12/2)
   - `Results`(페이지), `useResults`(보일 때만 20초 갱신, 첫 조회 전 대기 기록 전송), `lib/resultsView.ts`(묶음 상태 locked/loading/waiting/open, 내 선택, 최애, KST 시각, 첫 공개 묶음), 임시 그리기 `ResultsView`(선택 3 뒤 이것만 교체). ViewPending 삭제
   - 서버 반영 대기(기기는 다 기록, 서버는 잠김)는 잠금 대신 "저장 중" 문구로 3초 간격 최대 5회 다시 조회. 오류는 이전 값 유지. results의 invalid_token도 등록 실패로 전환. 공개 기록 `vp-results-seen:<회차>`

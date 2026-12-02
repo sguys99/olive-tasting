@@ -106,9 +106,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 }
 .top-r { display: inline-flex; align-items: center; gap: 16px; min-width: 0; }
 .stat-line { font-size: 13px; line-height: 1.5; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.stat-line i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--text); animation: breathe 900ms ease-in-out infinite alternate; }
-.stat-line:not([data-state="loading"]) i { display: none; }
-.stat-line[data-state="loading"] { color: var(--text); }
+.stat-line[hidden] { display: none; }
 @keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
 .top .row2 { display: flex; align-items: center; height: 52px; }
 /* 오류: 이전 값과 시각은 그대로 두고 바로 아래 한 줄로 (5.9 error와 같은 모양) */
@@ -197,6 +195,8 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .sec { margin-top: 24px; }
 .sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .sec-h .en { font-size: 15px; }
+/* 먼저 기록한 몇 명뿐일 때: 분포 머리 아래 caption 한 줄 (A와 같은 문구) */
+.early { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .dist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0; }
 .dist > div { display: flex; flex-direction: column; align-items: center; padding: 20px 0 16px; }
 .dist > div + div { border-left: 1px solid var(--line); }
@@ -234,13 +234,18 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .fav-stat p:not(.num) { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 .fav-stat p b { font-weight: 400; color: var(--ink); }
 /* 여섯 병 한 줄 비교: 기호와 매우 좋음 수. 누르면 그 병으로 */
-.strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.strip { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .strip button { width: 100%; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); transition: color var(--t-fast) ease, background-color var(--t-fast) ease; }
 .strip button:active { background: var(--wash-1); }
 .strip .m { font-family: var(--f-mark); font-size: 20px; line-height: 1; }
 .strip .m.c { font-size: 25px; }
 .strip .en { font-size: 22px; line-height: 1; letter-spacing: -.02em; }
-.strip .is-fav { color: var(--ink); }
+.strip .is-fav, .strip [aria-current="true"] { color: var(--ink); }
+/* 병 슬라이드의 비교 줄: 분포 큰 숫자(56) 아래 보조. 숫자는 numeral 22보다 한 단계 낮은 heading 크기(17), 높이 56 */
+.slide:not(.fav) .strip button { min-height: 56px; gap: 6px; }
+.slide:not(.fav) .strip .m { font-size: 17px; }
+.slide:not(.fav) .strip .m.c { font-size: 21px; }
+.slide:not(.fav) .strip .en { font-size: 17px; letter-spacing: -.01em; }
 
 /* ---------- 잠김 ---------- */
 .lock h2 { color: var(--dim); }
@@ -306,7 +311,7 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
     <div class="row1">
       <span class="label-en" id="grp" aria-live="polite">Olive oil</span>
       <span class="top-r">
-        <span class="stat-line" id="stat" role="status"><i aria-hidden="true"></i><span id="stat-t"></span></span>
+        <span class="stat-line" id="stat" role="status"><span id="stat-t"></span></span>
         <button type="button" class="theme-btn" data-theme-toggle>
           <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
           <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
@@ -335,6 +340,7 @@ const C = Object.assign({}, FX.copy, {
   distribution: "선호 분포", distributionSr: "{label} {count}명", favoriteNone: "아직 매우 좋음을 받은 병이 없어요",
   noResponses: "아직 기록이 없어요",
   tabTasting: "시음", tabResults: "결과", tabRecords: "내 기록", tabLocked: "오일 3종 뒤", tabPartial: "발사믹 3종 뒤",
+  early: "먼저 기록한 {count}명의 결과예요",
   /* 이 안의 새 문구 (b.md 5) */
   strip: "병마다 매우 좋음"
 });
@@ -392,11 +398,16 @@ function bottleImg(id, alt = true, lazy = false) {
   const p = P(id), m = IMG[id];
   return `<img class="bottle" src="../assets/${p.img}" width="${m.w}" height="${m.h}" style="--sink:${m.sink || 0}" alt="${alt ? esc(p.nameKo) + " 병" : ""}"${lazy ? ' loading="lazy"' : ""}>`;
 }
+/* 머리 오른쪽 "n명 기록"은 일부만 기록했을 때만. 절반 미만이면 대신 아래 caption 한 줄 (같은 사실을 두 번 쓰지 않는다) */
+const isEarly = r => r.responses < Math.ceil(data.participants / 2);
+const respText = r => r.responses < data.participants && !isEarly(r) ? fmt(C.responses, { count: r.responses }) : "";
+const earlyText = r => isEarly(r) ? fmt(C.early, { count: r.responses }) : "";
 function distHTML(id) {
   const r = resultOf(id), mine = myPref(id);
   const max = Math.max(...RK.map(k => r.counts[k]));
   return `<div class="sec">
-    <p class="sec-h"><span>${C.distribution}</span><span data-resp>${fmt(C.responses, { count: r.responses })}</span></p>
+    <p class="sec-h"><span>${C.distribution}</span><span data-resp>${respText(r)}</span></p>
+    <p class="early" data-early${isEarly(r) ? "" : " hidden"}>${earlyText(r)}</p>
     <dl class="dist">${RK.map(k => {
       const n = r.counts[k], label = FX.ratingLabels[k], me = mine === k;
       const cls = ["num", n === max && n > 0 ? "is-top" : "", n === 0 ? "is-zero" : ""].join(" ");
@@ -432,6 +443,17 @@ function nextHTML(i) {
   return `<div class="next-row"><span class="pos">${pos}</span><button type="button" data-go="${i + 1}" aria-label="${esc(label)}">다음 <span class="m ${circ(np.symbol)}">${np.symbol}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></button></div>`;
 }
 
+/* 병마다 매우 좋음: 열린 묶음의 병만 (오일만 열림 3칸, 모두 열림 6칸). 누르면 그 병으로 */
+function stripHTML(hid, cur, curCls) {
+  const ids = FX.order.filter(pid => isOpen(groupOf(pid)));
+  return `<div class="sec"><p class="sec-h" id="${hid}"><span>${C.strip}</span></p>
+    <ol class="strip" style="--n:${ids.length}" aria-labelledby="${hid}">${ids.map(pid => {
+      const q3 = resultOf(pid).counts["3"], pp = P(pid), me = pid === cur;
+      return `<li><button type="button" class="${me && curCls ? curCls : ""}" data-go="${slideOf(pid)}"${me && !curCls ? ' aria-current="true"' : ""} aria-label="${esc(pp.symbol + " " + pp.nameKo)}, ${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: q3 })}">
+        <span class="m ${circ(pp.symbol)}" aria-hidden="true">${pp.symbol}</span><span class="en" aria-hidden="true" data-strip="${pid}">${q3}</span></button></li>`;
+    }).join("")}</ol></div>`;
+}
+
 function slideHTML(s, i) {
   if (s.kind === "fav") {
     const id = favorite();
@@ -448,12 +470,7 @@ function slideHTML(s, i) {
         </div>
         <div class="fav-stat"><p class="num" aria-hidden="true" data-fav>${r.counts["3"]}</p>
           <p><span class="sr-only">${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: r.counts["3"] })}, </span><span aria-hidden="true">${FX.ratingLabels["3"]}</span><br>${fmt(C.responses, { count: r.responses })}</p></div>
-        <div class="sec"><p class="sec-h" id="st-h"><span>${C.strip}</span></p>
-          <ol class="strip" aria-labelledby="st-h">${FX.order.map(pid => {
-            const q3 = resultOf(pid).counts["3"], pp = P(pid);
-            return `<li><button type="button" class="${pid === id ? "is-fav" : ""}" data-go="${slideOf(pid)}" aria-label="${esc(pp.symbol + " " + pp.nameKo)}, ${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: q3 })}">
-              <span class="m ${circ(pp.symbol)}" aria-hidden="true">${pp.symbol}</span><span class="en" aria-hidden="true" data-strip="${pid}">${q3}</span></button></li>`;
-          }).join("")}</ol></div>
+        ${stripHTML(`st-${i}`, id, "is-fav")}
         ${nextHTML(i)}
       </div></section>`;
   }
@@ -474,8 +491,8 @@ function slideHTML(s, i) {
   }
   const id = s.id, p = P(id), r = resultOf(id);
   const body = loading
-    ? `<p class="wait" role="status"><i aria-hidden="true"></i>${C.loading}</p>`
-    : r.responses ? distHTML(id) + tagsHTML(id) + memosHTML(id) : `<p class="wait empty">${C.noResponses}</p>`;
+    ? `<p class="wait"${i === 0 ? ' role="status"' : ""}><i aria-hidden="true"></i>${C.loading}</p>`
+    : r.responses ? distHTML(id) + stripHTML(`st-${i}`, id) + tagsHTML(id) + memosHTML(id) : `<p class="wait empty">${C.noResponses}</p>` + stripHTML(`st-${i}`, id);
   return `<section class="slide" data-i="${i}" data-id="${id}" aria-labelledby="sl-${i}" style="--lux:${(.5 + .5 * share(r)).toFixed(2)}">
     <div class="stage"><span class="mark" aria-hidden="true">${p.symbol}</span>${bottleImg(id, true, i > 2)}</div>
     <div class="copy">
@@ -505,8 +522,9 @@ railHTML();
 /* ---------- 상단 상태, 탭 부제 ---------- */
 function refreshStat() {
   const st = $("#stat");
-  if (loading) { st.dataset.state = "loading"; $("#stat-t").textContent = ""; return; }
-  st.dataset.state = "ok";
+  /* 로딩: 상단은 비우고 본문 .wait 한 곳에서만 알린다 */
+  st.hidden = loading;
+  if (loading) return;
   $("#stat-t").textContent = `${fmt(C.participants, { count: data.participants })}, ${fmt(C.updatedAt, { time: hhmm(data.updatedAt) })}`;
 }
 refreshStat();
@@ -543,8 +561,8 @@ function light(i) {
   const s = slides[i];
   const ids = s.kind === "product" ? [s.id] : s.kind === "locked" ? s.ids : [];
   rail.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.classList.contains("fav") ? s.kind === "fav" : ids.includes(b.dataset.rail))));
-  const g = s.kind === "fav" ? (favorite() ? groupOf(favorite()) : "oil") : s.kind === "locked" ? s.group : groupOf(s.id);
-  $("#grp").textContent = GROUP_EN[g];
+  /* 최애 슬라이드는 두 묶음을 아우르므로 그룹명을 비운다 */
+  $("#grp").textContent = s.kind === "fav" ? "" : GROUP_EN[s.kind === "locked" ? s.group : groupOf(s.id)];
   maybeReveal(el);
 }
 const io = new IntersectionObserver(es => es.forEach(en => {
@@ -576,11 +594,12 @@ function applyValues() {
         const sr = sl.querySelector(`[data-sr="${k}"]`);
         sr.textContent = fmt(C.distributionSr, { label: FX.ratingLabels[k], count: n }) + (myPref(id) === k ? ", " + C.mine : "");
       });
-      sl.querySelector("[data-resp]").textContent = fmt(C.responses, { count: r.responses });
+      const resp = sl.querySelector("[data-resp]"); if (resp) resp.textContent = respText(r);
+      const ea = sl.querySelector("[data-early]"); if (ea) { ea.textContent = earlyText(r); ea.hidden = !isEarly(r); }
       sl.style.setProperty("--lux", (.5 + .5 * share(r)).toFixed(2));
     }
     const rb = rail.querySelector(`[data-rail="${id}"]`); if (rb) rb.style.setProperty("--share", share(r).toFixed(3));
-    swap(track.querySelector(`[data-strip="${id}"]`), r.counts["3"]);
+    track.querySelectorAll(`[data-strip="${id}"]`).forEach(el => swap(el, r.counts["3"]));
   });
   const fid = favorite(); swap(track.querySelector("[data-fav]"), fid ? resultOf(fid).counts["3"] : 0);
   refreshStat();
