@@ -44,6 +44,22 @@ describe('전송 계층', () => {
     expect(JSON.parse(String(captured?.body))).toEqual(req)
   })
 
+  it('keepalive: 화면을 끌 때만 fetch에 keepalive를 넘긴다', async () => {
+    const inits: (RequestInit | undefined)[] = []
+    const api = createHttpTransport({
+      url: URL,
+      log: () => {},
+      fetch: async (_url, init) => {
+        inits.push(init)
+        return jsonResponse({ ok: true })
+      },
+    })
+    await api(req)
+    await api(req, { keepalive: true })
+    expect(inits[0]).not.toHaveProperty('keepalive')
+    expect(inits[1]).toMatchObject({ keepalive: true, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+  })
+
   it('연결 실패는 network, HTTP 오류와 JSON 아닌 응답은 server_error', async () => {
     const offline = createHttpTransport({ url: URL, log: () => {}, fetch: () => Promise.reject(new TypeError('Failed to fetch')) })
     expect(await offline(req)).toMatchObject({ ok: false, error: 'network' })

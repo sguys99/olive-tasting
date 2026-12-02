@@ -65,6 +65,23 @@ export interface SaveRatingRequest {
   memo: string
 }
 
+/** saveRatings의 항목 (saveRating에서 action, token, eventId를 뺀 값) */
+export type SaveRatingItem = Pick<SaveRatingRequest, 'productId' | 'rating' | 'tags' | 'memo'>
+
+/** 묶어 보내기 상한 (Code.gs CONFIG.LIMITS.BATCH_MAX, 한 회차 제품 수) */
+export const SAVE_RATINGS_MAX = 6
+
+/**
+ * 여러 제품의 기록을 한 요청으로 (Code.gs 2026-12-02.2부터). 같은 제품이 여러 번이면 마지막 값
+ * 항목 중 하나라도 잘못되면 전체 invalid_input. 구버전 서버도 모르는 동작이라 invalid_input
+ */
+export interface SaveRatingsRequest {
+  action: 'saveRatings'
+  token: string
+  eventId: string
+  items: SaveRatingItem[]
+}
+
 export interface ResultsRequest {
   action: 'results'
   token: string
@@ -86,7 +103,13 @@ export interface LogClickRequest {
   type: ClickType
 }
 
-export type ApiRequest = JoinRequest | SaveRatingRequest | ResultsRequest | UpdateProfileRequest | LogClickRequest
+export type ApiRequest =
+  | JoinRequest
+  | SaveRatingRequest
+  | SaveRatingsRequest
+  | ResultsRequest
+  | UpdateProfileRequest
+  | LogClickRequest
 export type ApiAction = ApiRequest['action']
 
 /** 재전송 큐로 보내는 쓰기 요청. join은 낙관적 입장의 백그라운드 등록 (clientToken 필수) */
@@ -123,6 +146,8 @@ export type EmptyData = Record<string, never>
 export interface ApiDataMap {
   join: JoinData
   saveRating: SaveRatingData
+  /** 묶음 전체가 같은 시각 */
+  saveRatings: SaveRatingData
   results: ResultsData
   updateProfile: EmptyData
   logClick: EmptyData
@@ -131,5 +156,13 @@ export interface ApiDataMap {
 /** 호출 결과. ms는 왕복 시간 (목 API는 주입한 지연 포함) */
 export type ApiResult<T> = { ok: true; data: T; ms: number } | { ok: false; error: ApiFailure; ms: number }
 
+export interface SendOptions {
+  /**
+   * 화면을 끄거나 앱을 전환할 때: fetch keepalive로 보내 페이지가 멈추거나 닫혀도 요청이 서버에 닿게 한다
+   * (본문 합계 64KB 제한. 요청 하나는 BODY_MAX 4000자 이하)
+   */
+  keepalive?: boolean
+}
+
 /** 요청 하나를 보내고 결과를 받는 함수. 실제 호출과 목 API가 같은 형태 */
-export type Transport = <R extends ApiRequest>(req: R) => Promise<ApiResult<ApiDataMap[R['action']]>>
+export type Transport = <R extends ApiRequest>(req: R, options?: SendOptions) => Promise<ApiResult<ApiDataMap[R['action']]>>

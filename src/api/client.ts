@@ -16,6 +16,7 @@ import {
   type JoinErrors,
   type RatingInputError,
 } from '../lib/validate.ts'
+import { createRatingBatcher } from './batch.ts'
 import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
 import { createMockTransport } from './mock.ts'
 import { createPoller, type Poller } from './poller.ts'
@@ -24,6 +25,7 @@ import { loadSession, mergeJoinRecords, removeSession, saveSession, type Session
 import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
 import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
 import type {
+  ApiFailure,
   ApiResult,
   ClickType,
   JoinData,
@@ -31,6 +33,7 @@ import type {
   QueuedRequest,
   SaveRatingData,
   SaveRatingRequest,
+  SendOptions,
   Transport,
 } from './types.ts'
 import { createClientToken } from './uuid.ts'
@@ -44,6 +47,11 @@ export const MEMO_DEBOUNCE_MS = 1_500
 export const RATING_COALESCE_MS = 1_000
 /** 계속 눌러도 첫 변경 후 이 시간 안에는 보낸다 (모아 보내기 창 상한) */
 export const RATING_MAX_WAIT_MS = 3_000
+/**
+ * flushAll 대기 상한. 앞 요청이 전송 중이면 끝난 뒤 남은 것을 보내므로 응답 대기 상한(20초)보다 길게
+ * 넘으면 실패(timeout)로 돌려주고 큐는 계속 보낸다
+ */
+export const FLUSH_ALL_TIMEOUT_MS = 30_000
 
 export interface JoinInput {
   name: string
@@ -73,6 +81,17 @@ export type SaveOutcome =
   | { ok: false; error: LocalFailure; reason?: RatingInputError }
 
 export type ActionOutcome = { ok: true } | { ok: false; error: LocalFailure }
+
+/**
+ * flushAll 실패 사유
+ * - ApiFailure: 서버나 연결 오류 (busy, network, timeout 등은 큐가 계속 다시 보낸다. invalid_token, write_locked 등은 버려짐)
+ * - not_registered: 등록이 안 끝났거나 실패해 보류 중 (session.registration 확인, failed면 다시 입장 안내)
+ * - no_session: 입장 정보 없음
+ */
+export type FlushFailure = ApiFailure | 'no_session' | 'not_registered'
+
+/** ok: 이 참석자의 기록이 모두 서버에 반영됨. pending: 아직 큐에 남은 기록 수 */
+export type FlushOutcome = { ok: true } | { ok: false; error: FlushFailure; pending: number }
 
 /** not_registered: 서버 등록이 아직 안 끝났거나 실패해 조회할 수 없음 (session.registration 확인) */
 export type ResultsOutcome = ApiResult<ResultsData> | { ok: false; error: 'no_session' | 'not_registered'; ms: 0 }
@@ -115,6 +134,18 @@ export interface ApiClient {
   retryNow(): void
   /** 모아 보내기 창에서 기다리는 선호, 태그, 메모를 지금 보낸다 (상세 화면을 떠날 때) */
   flushPending(): void
+  /** 그 병의 기다리는 기록만 지금 보낸다 (시음 화면에서 다른 병으로 넘길 때) */
+  flushProduct(eventId: string, productId: ProductId): void
+  /**
+   * 남은 기록을 모두 지금 보내고(창, 백오프 무시) 결과를 기다린다 ("기록 마치기")
+   * 실패해도 재시도 가능한 기록은 큐에 남아 계속 전송된다
+   */
+  flushAll(eventId: string, options?: { timeoutMs?: number }): Promise<FlushOutcome>
+  /**
+   * 이 참석자의 기록 중 아직 서버에 반영되지 않은 제품 (모아 보내기 대기, 전송 중, 재시도 대기, 등록 전 보류)
+   * 바뀌기 전까지 같은 Set을 돌려준다 (useSyncExternalStore 스냅숏). 변화는 subscribeSaveStatus, subscribeSession으로 알 수 있다
+   */
+  getPendingProductIds(eventId: string): ReadonlySet<ProductId>
   dispose(): void
 }
 
@@ -177,8 +208,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return next
   }
 
+  /** saveRating이 재시도 불가 오류로 버려진 횟수와 마지막 오류 (flushAll 결과 판단) */
+  let ratingRejects = 0
+  let lastRatingReject: ApiFailure | undefined
+
   const queue: SyncQueue = createSyncQueue({
-    send: (req: QueuedRequest) => transport(req),
+    send: (req: QueuedRequest, sendOptions?: SendOptions) => transport(req, sendOptions),
+    // 같은 참석자의 선호, 태그, 메모는 saveRatings 하나로 묶는다 (구버전 서버면 한 건씩으로 되돌아감, batch.ts)
+    batch: createRatingBatcher(transport),
     storage,
     ...(options.queueStorageKey ? { storageKey: options.queueStorageKey } : {}),
     clock,
@@ -203,6 +240,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       updateSession(req.eventId, (s) => ({ ...s, records: { ...s.records, [req.productId]: { ...record, updatedAt } } }))
     },
     onReject(req, error) {
+      if (req.action === 'saveRating') {
+        ratingRejects += 1
+        lastRatingReject = error
+      }
       if (req.action !== 'join') {
         // 서버가 참석자를 모름(운영자가 참석자 행을 지움 등): 등록 실패로 바꿔 다시 입장을 안내한다
         // 기록은 세션에 그대로 남고(거부된 저장 내용도 이미 세션에 반영돼 있다), 남은 요청은 isHeld로 보류된다
@@ -270,10 +311,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   ): void {
     const event = getEvent(eventId)
     if (!event || isWriteLocked(event, clock.now())) return
+    const resend: SaveRatingRequest[] = []
     for (const [productId, record] of Object.entries(records)) {
       // mergeJoinRecords는 고른 쪽 객체를 그대로 돌려준다. 서버 객체면 서버에 이미 있는 기록
       if (!record || record.rating === undefined || pending[productId] || record === fromServer[productId]) continue
-      queue.enqueue({
+      resend.push({
         action: 'saveRating',
         token,
         eventId,
@@ -283,6 +325,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         memo: normalizeMemo(record.memo),
       })
     }
+    // 등록으로 보류가 풀린 기록과 함께 한 묶음으로 보낸다
+    queue.enqueueMany(resend)
   }
 
   function join(eventId: string, input: JoinInput): JoinOutcome {
@@ -383,6 +427,51 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return { ok: true }
   }
 
+  function flushProduct(eventId: string, productId: ProductId): void {
+    queue.flushDebounced((req) => req.action === 'saveRating' && req.eventId === eventId && req.productId === productId)
+  }
+
+  /** 이 세션의 큐에 남은 saveRating 제품 (넣은 순서) */
+  function pendingProductList(eventId: string, token: string): ProductId[] {
+    const ids: ProductId[] = []
+    for (const req of queue.list()) {
+      if (req.action === 'saveRating' && req.eventId === eventId && req.token === token && !ids.includes(req.productId)) {
+        ids.push(req.productId)
+      }
+    }
+    return ids
+  }
+
+  const pendingIdsCache = new Map<string, { signature: string; ids: ReadonlySet<ProductId> }>()
+
+  function getPendingProductIds(eventId: string): ReadonlySet<ProductId> {
+    const session = peekSession(eventId)
+    const list = session ? pendingProductList(eventId, session.token) : []
+    const signature = [...list].sort().join('|')
+    const cached = pendingIdsCache.get(eventId)
+    if (cached?.signature === signature) return cached.ids
+    const ids: ReadonlySet<ProductId> = new Set(list)
+    pendingIdsCache.set(eventId, { signature, ids })
+    return ids
+  }
+
+  async function flushAll(eventId: string, opts: { timeoutMs?: number } = {}): Promise<FlushOutcome> {
+    if (!getSession(eventId)) return { ok: false, error: 'no_session', pending: 0 }
+    const rejectsBefore = ratingRejects
+    queue.sendAllNow()
+    await queue.whenSettled(opts.timeoutMs ?? FLUSH_ALL_TIMEOUT_MS)
+    // 기다리는 동안 등록이 끝나 토큰이 바뀌었을 수 있다
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session', pending: 0 }
+    const pending = pendingProductList(eventId, session.token).length
+    if (ratingRejects !== rejectsBefore && lastRatingReject) return { ok: false, error: lastRatingReject, pending }
+    if (pending === 0) return { ok: true }
+    if (session.registration !== 'registered') return { ok: false, error: 'not_registered', pending }
+    const status = queue.getStatus()
+    // 재시도 대기면 마지막 실패 사유, 대기 상한을 넘겨 아직 전송 중이면 timeout
+    return { ok: false, error: status.error ?? (env.isOnline() ? 'timeout' : 'network'), pending }
+  }
+
   async function fetchResults(eventId: string, opts: { waitForSync?: boolean } = {}): Promise<ResultsOutcome> {
     if (!getSession(eventId)) return { ok: false, error: 'no_session', ms: 0 }
     if (opts.waitForSync ?? true) {
@@ -425,6 +514,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     subscribeSaveStatus: (listener) => queue.subscribe(listener),
     retryNow: () => queue.flush(),
     flushPending: () => queue.flushDebounced(),
+    flushProduct,
+    flushAll,
+    getPendingProductIds,
     dispose: () => queue.dispose(),
   }
 }

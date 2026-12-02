@@ -3,7 +3,7 @@
 
 import { devLog, systemClock, type Clock } from './env.ts'
 import { isObject } from './storage.ts'
-import { isApiErrorCode, type ApiResult, type Transport } from './types.ts'
+import { isApiErrorCode, type ApiResult, type SendOptions, type Transport } from './types.ts'
 
 export type ApiMode = 'mock' | 'http'
 
@@ -51,7 +51,7 @@ export function createHttpTransport(options: HttpTransportOptions): Transport {
   const { url, timeoutMs = DEFAULT_TIMEOUT_MS, clock = systemClock, log = devLog } = options
   const doFetch = options.fetch ?? ((...args: Parameters<typeof fetch>) => globalThis.fetch(...args))
 
-  const send = async (req: { action: string }): Promise<ApiResult<unknown>> => {
+  const send = async (req: { action: string }, sendOptions: SendOptions = {}): Promise<ApiResult<unknown>> => {
     const started = clock.now()
     const elapsed = () => clock.now() - started
     const controller = typeof AbortController === 'undefined' ? undefined : new AbortController()
@@ -68,7 +68,7 @@ export function createHttpTransport(options: HttpTransportOptions): Transport {
 
     const finish = (result: ApiResult<unknown>, note = ''): ApiResult<unknown> => {
       clock.clearTimeout(timer)
-      log(`${req.action} ${result.ok ? 'ok' : result.error} ${result.ms}ms${note}`)
+      log(`${req.action} ${result.ok ? 'ok' : result.error} ${result.ms}ms${sendOptions.keepalive ? ' keepalive' : ''}${note}`)
       return result
     }
 
@@ -83,6 +83,8 @@ export function createHttpTransport(options: HttpTransportOptions): Transport {
         // 구글 쿠키를 보낼 이유가 없다 (익명 웹 앱)
         credentials: 'omit',
         signal: controller?.signal,
+        // 화면을 끌 때 보내는 요청은 페이지가 멈추거나 닫혀도 끝까지 간다 (응답은 못 받을 수 있음)
+        ...(sendOptions.keepalive ? { keepalive: true } : {}),
       })
       // 시간 초과로 버린 요청이 나중에 실패해도 처리되지 않은 거부로 남지 않게
       request.catch(() => {})

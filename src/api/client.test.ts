@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS, type ResultsOutcome } from './client.ts'
+import { createApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS, type FlushOutcome, type ResultsOutcome } from './client.ts'
 import { createMockTransport, MOCK_KEYS } from './mock.ts'
 import { sessionKey } from './session.ts'
 import { createMemoryStorage } from './storage.ts'
 import { createFakeClock, createFakeEnv } from './test-helpers.ts'
-import type { ApiRequest, Transport } from './types.ts'
+import type { ApiFailure, ApiRequest, ApiResult, SendOptions, Transport } from './types.ts'
 
 const EVENT = '20261208-picb'
 const OIL = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200']
@@ -222,7 +222,9 @@ describe('API 클라이언트', () => {
     expect(res.ok && res.data.groups.oil.unlocked).toBe(true)
     expect(res.ok && res.data.groups.balsamic.unlocked).toBe(false)
     const actions = sent.map((r) => r.action)
-    expect(actions.lastIndexOf('saveRating')).toBeLessThan(actions.indexOf('results'))
+    // 3종은 한 요청으로 묶여 결과 조회 전에 반영된다
+    expect(actions.filter((a) => a === 'saveRating' || a === 'saveRatings')).toEqual(['saveRatings'])
+    expect(actions.indexOf('saveRatings')).toBeLessThan(actions.indexOf('results'))
   })
 
   it('결과 폴링: 보일 때만 20초마다, 가려지면 멈추고 돌아오면 바로', async () => {
@@ -264,5 +266,178 @@ describe('API 클라이언트', () => {
     client.clearSession(EVENT)
     expect(seen).toEqual(['in', null])
     expect(client.getSession(EVENT)).toBeNull()
+  })
+})
+
+describe('API 클라이언트 저장 경로 (묶어 보내기, 병 이동, keepalive, 기록 마치기)', () => {
+  const SIX = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
+
+  interface PathOptions {
+    /** 목 전송 앞에서 응답을 바꾼다. null이면 목 서버로 */
+    intercept?: (req: ApiRequest) => ApiFailure | null
+    delayMs?: number
+  }
+
+  function pathSetup(options: PathOptions = {}) {
+    const storage = createMemoryStorage()
+    const clock = createFakeClock()
+    const env = createFakeEnv()
+    const sent: { req: ApiRequest; options: SendOptions | undefined }[] = []
+    const delay = options.delayMs ?? 0
+    const mock = createMockTransport({ storage, clock, delayMs: [delay, delay], seed: false, log: () => {} })
+    const transport = ((req: ApiRequest, opts?: SendOptions) => {
+      sent.push({ req, options: opts })
+      const forced = options.intercept?.(req) ?? null
+      if (forced) return Promise.resolve<ApiResult<unknown>>({ ok: false, error: forced, ms: 0 })
+      return mock(req)
+    }) as Transport
+    const client = createApiClient({ transport, mode: 'mock', storage, clock, env, random: () => 0.5 })
+    const actions = () => sent.map((x) => x.req.action)
+    return { client, storage, clock, env, sent, actions }
+  }
+
+  async function joined(options: PathOptions = {}) {
+    const ctx = pathSetup(options)
+    ctx.client.join(EVENT, PERSON)
+    await ctx.clock.advance(options.delayMs ?? 0)
+    expect(ctx.client.getSession(EVENT)?.registration).toBe('registered')
+    ctx.sent.length = 0
+    return ctx
+  }
+
+  it('6병을 0.7초 간격으로 기록하면 앞 요청이 끝날 때마다 쌓인 병을 묶어 요청 3건으로 저장한다 (전에는 6건)', async () => {
+    // 서버 응답 2.5초 (12/2 실기기 실측 건당 시간)
+    const { client, clock, sent, actions } = await joined({ delayMs: 2_500 })
+    for (const id of SIX) {
+      client.saveRating(EVENT, id, { rating: 3 })
+      client.saveRating(EVENT, id, { tags: id.startsWith('trofico') || id.startsWith('vassilakis') ? ['풀향'] : ['단맛'] })
+      // 다음 병으로 넘긴다 (병 이동 즉시 전송)
+      await clock.advance(700)
+      client.flushProduct(EVENT, id)
+    }
+    await clock.advance(10_000)
+    // 0번 혼자(0.7초) → 응답(3.2초) 때 준비된 1~3번 → 응답(5.7초) 때 4~5번
+    expect(actions()).toEqual(['saveRating', 'saveRatings', 'saveRatings'])
+    const items = sent.flatMap((x) => (x.req.action === 'saveRatings' ? x.req.items.map((i) => i.productId) : []))
+    expect(items).toEqual(SIX.slice(1))
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    const records = client.getSession(EVENT)?.records ?? {}
+    expect(SIX.every((id) => typeof records[id]?.updatedAt === 'string')).toBe(true)
+  })
+
+  it('병 이동(flushProduct): 그 병의 대기 중인 선호를 모으기 대기 없이 바로 보낸다', async () => {
+    const { client, clock, sent } = await joined()
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { rating: 3 })
+    client.flushProduct(EVENT, SIX[0] ?? '')
+    await clock.advance(0)
+    expect(sent.map((x) => x.req)).toEqual([expect.objectContaining({ action: 'saveRating', productId: SIX[0], rating: 2 })])
+    // 다른 병은 원래 창대로
+    await clock.advance(RATING_COALESCE_MS)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('화면을 끄면(hidden, pagehide) 남은 기록을 keepalive로 바로 보낸다', async () => {
+    const { client, clock, env, sent } = await joined()
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { rating: 3, memo: '메모' })
+    env.hide()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.req.action).toBe('saveRatings')
+    expect(sent[0]?.options).toEqual({ keepalive: true })
+    await clock.advance(0)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+  })
+
+  it('구버전 서버(saveRatings를 모름)에서도 저장되고, 그 뒤로는 한 건씩 보낸다', async () => {
+    const { client, clock, actions, storage } = await joined({ intercept: (req) => (req.action === 'saveRatings' ? 'invalid_input' : null) })
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { rating: 3 })
+    await clock.advance(RATING_COALESCE_MS)
+    expect(actions()).toEqual(['saveRatings', 'saveRating', 'saveRating'])
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    const db = JSON.parse(storage.getItem(MOCK_KEYS.db) ?? '{}') as { ratings: unknown[] }
+    expect(db.ratings).toHaveLength(2)
+
+    client.saveRating(EVENT, SIX[2] ?? '', { rating: 1 })
+    client.saveRating(EVENT, SIX[3] ?? '', { rating: 1 })
+    await clock.advance(RATING_COALESCE_MS)
+    expect(actions().slice(3)).toEqual(['saveRating', 'saveRating'])
+  })
+
+  it('묶음이 invalid_token으로 거부되면 세션을 등록 실패로 바꾸고 기록은 남긴다', async () => {
+    let deleted = false
+    const { client, clock, actions } = await joined({ intercept: (req) => (deleted && req.action !== 'join' ? 'invalid_token' : null) })
+    deleted = true
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { rating: 3 })
+    await clock.advance(RATING_COALESCE_MS)
+    expect(actions()).toEqual(['saveRatings'])
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ registration: 'failed', joinError: 'invalid_token' })
+    expect(session?.records[SIX[0] ?? '']?.rating).toBe(2)
+    expect(session?.records[SIX[1] ?? '']?.rating).toBe(3)
+  })
+
+  it('pendingProductIds: 큐에 남은 병만, 바뀌기 전까지 같은 Set', async () => {
+    const { client, clock } = await joined()
+    const empty = client.getPendingProductIds(EVENT)
+    expect(empty.size).toBe(0)
+    client.saveRating(EVENT, SIX[0] ?? '', { tags: ['풀향'] }) // 선호 전 초안은 보내지 않음
+    expect(client.getPendingProductIds(EVENT)).toBe(empty)
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[3] ?? '', { rating: 1 })
+    const two = client.getPendingProductIds(EVENT)
+    expect([...two]).toEqual([SIX[0], SIX[3]])
+    expect(client.getPendingProductIds(EVENT)).toBe(two)
+    await clock.advance(RATING_COALESCE_MS)
+    expect(client.getPendingProductIds(EVENT).size).toBe(0)
+  })
+
+  it('flushAll: 창을 기다리지 않고 모두 보내고 ok', async () => {
+    const { client, clock, actions } = await joined({ delayMs: 500 })
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { memo: '아직 선호 없음' })
+    client.saveRating(EVENT, SIX[2] ?? '', { rating: 3, memo: '메모' })
+    let out: FlushOutcome | undefined
+    void client.flushAll(EVENT).then((r) => (out = r))
+    await clock.advance(500)
+    expect(out).toEqual({ ok: true })
+    expect(actions()).toEqual(['saveRatings'])
+  })
+
+  it('flushAll: 연결이 끊기면 사유와 남은 수를 돌려주고 큐는 계속 다시 보낸다', async () => {
+    let offline = true
+    const { client, clock } = await joined({ intercept: (req) => (offline && req.action !== 'join' ? 'network' : null) })
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    client.saveRating(EVENT, SIX[1] ?? '', { rating: 3 })
+    let out: FlushOutcome | undefined
+    void client.flushAll(EVENT).then((r) => (out = r))
+    await clock.advance(0)
+    expect(out).toEqual({ ok: false, error: 'network', pending: 2 })
+    offline = false
+    await clock.advance(10_000)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+  })
+
+  it('flushAll: 재시도해도 소용없는 거부(쓰기 잠금 등)는 실패로 알린다', async () => {
+    const { client, clock } = await joined({ intercept: (req) => (req.action === 'saveRating' ? 'write_locked' : null) })
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    let out: FlushOutcome | undefined
+    void client.flushAll(EVENT).then((r) => (out = r))
+    await clock.advance(0)
+    expect(out).toEqual({ ok: false, error: 'write_locked', pending: 0 })
+  })
+
+  it('flushAll: 등록 전 보류 기록은 not_registered, 입장 전은 no_session', async () => {
+    const { client, clock } = pathSetup({ intercept: (req) => (req.action === 'join' ? 'invalid_input' : null) })
+    expect(await client.flushAll(EVENT)).toEqual({ ok: false, error: 'no_session', pending: 0 })
+    client.join(EVENT, PERSON)
+    client.saveRating(EVENT, SIX[0] ?? '', { rating: 2 })
+    let out: FlushOutcome | undefined
+    void client.flushAll(EVENT).then((r) => (out = r))
+    await clock.advance(0)
+    expect(client.getSession(EVENT)?.registration).toBe('failed')
+    expect(out).toEqual({ ok: false, error: 'not_registered', pending: 1 })
   })
 })

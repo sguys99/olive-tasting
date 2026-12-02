@@ -363,12 +363,14 @@ describe('참석자 행이 지워진 세션 (invalid_token)', () => {
     expect(session).toMatchObject({ registration: 'registered' })
     expect(session?.joinError).toBeUndefined()
     const newToken = session?.token ?? ''
-    const saves = sent.filter((r) => r.action === 'saveRating')
-    expect(saves).toHaveLength(6)
-    expect(saves.every((r) => r.token === newToken)).toBe(true)
-    expect(new Set(saves.map((r) => r.action === 'saveRating' && r.productId))).toEqual(new Set(order))
+    // 6건은 묶어 보내기 한 번으로 간다
+    expect(actions(sent)).toEqual(['join', 'saveRatings'])
+    const batch = sent.find((r) => r.action === 'saveRatings')
+    if (batch?.action !== 'saveRatings') throw new Error('no batch')
+    expect(batch.token).toBe(newToken)
+    expect(new Set(batch.items.map((r) => r.productId))).toEqual(new Set(order))
     // 거부됐던 변경도 그대로 올라간다
-    expect(saves.find((r) => r.action === 'saveRating' && r.productId === first)).toMatchObject({ rating: 1, memo: '바꾼 메모' })
+    expect(batch.items.find((r) => r.productId === first)).toMatchObject({ rating: 1, memo: '바꾼 메모' })
     expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
     expect(visibleSaveState('idle', session ?? { registration: 'failed', records: {} })).toBe('saved')
 

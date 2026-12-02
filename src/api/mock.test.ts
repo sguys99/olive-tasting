@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createMockServer, createMockTransport, MOCK_KEYS, parseDelayFlag, parseFailFlag, SEED_PARTICIPANTS } from './mock.ts'
 import { createMemoryStorage } from './storage.ts'
 import { createFakeClock } from './test-helpers.ts'
-import type { JoinRequest, SaveRatingRequest, Transport } from './types.ts'
+import type { JoinRequest, SaveRatingItem, SaveRatingRequest, SaveRatingsRequest, Transport } from './types.ts'
 
 const EVENT = '20261208-picb'
 const OIL = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200']
@@ -152,6 +152,60 @@ describe('목 API saveRating과 쓰기 잠금', () => {
     const { api, storage } = setup()
     storage.setItem(MOCK_KEYS.writeLocked, '1')
     expect(await api(PERSON)).toMatchObject({ ok: false, error: 'write_locked' })
+  })
+})
+
+describe('목 API saveRatings (묶어 보내기)', () => {
+  async function registered() {
+    const ctx = setup()
+    const joined = await ctx.api(PERSON)
+    if (!joined.ok) throw new Error('join 실패')
+    const base: SaveRatingsRequest = { action: 'saveRatings', token: joined.data.token, eventId: EVENT, items: [] }
+    const rows = () => (JSON.parse(ctx.storage.getItem(MOCK_KEYS.db) ?? '{}') as { ratings: { productId: string; rating: number; memo: string }[] }).ratings
+    return { ...ctx, base, rows }
+  }
+  const item = (productId: string, rating: 1 | 2 | 3, memo = ''): SaveRatingItem => ({ productId, rating, tags: [], memo })
+
+  it('여러 제품을 한 번에 upsert, 같은 제품은 마지막 값, 응답은 updatedAt만', async () => {
+    const { api, base, rows } = await registered()
+    const res = await api({ ...base, items: [item(OIL[0] ?? '', 1, '처음'), item(OIL[1] ?? '', 2), item(OIL[0] ?? '', 3, '마지막')] })
+    expect(res).toEqual({ ok: true, data: { updatedAt: expect.any(String) }, ms: 0 })
+    expect(rows().map((r) => [r.productId, r.rating, r.memo])).toEqual([
+      [OIL[0], 3, '마지막'],
+      [OIL[1], 2, ''],
+    ])
+    // 기존 행은 고친다
+    await api({ ...base, items: [item(OIL[1] ?? '', 3), item(OIL[2] ?? '', 1)] })
+    expect(rows().map((r) => [r.productId, r.rating])).toEqual([
+      [OIL[0], 3],
+      [OIL[1], 3],
+      [OIL[2], 1],
+    ])
+  })
+
+  it('하나라도 잘못되면 아무것도 쓰지 않고 invalid_input. 토큰 오류는 invalid_token', async () => {
+    const { api, base, rows } = await registered()
+    const bad: SaveRatingsRequest['items'][] = [
+      [],
+      Array.from({ length: 7 }, () => item(OIL[0] ?? '', 1)),
+      [item(OIL[0] ?? '', 1), item('unknown', 1)],
+      [item(OIL[0] ?? '', 1), { ...item(OIL[1] ?? '', 1), tags: ['단맛'] as SaveRatingItem['tags'] }],
+      [item(OIL[0] ?? '', 1, '가'.repeat(61))],
+      [null as unknown as SaveRatingItem],
+    ]
+    for (const items of bad) expect(await api({ ...base, items })).toMatchObject({ ok: false, error: 'invalid_input' })
+    expect(await api({ ...base, items: 'x' as unknown as SaveRatingItem[] })).toMatchObject({ ok: false, error: 'invalid_input' })
+    expect(rows()).toHaveLength(0)
+    expect(await api({ ...base, token: '00000000-0000-4000-8000-000000000000', items: [item(OIL[0] ?? '', 1)] })).toMatchObject({
+      ok: false,
+      error: 'invalid_token',
+    })
+  })
+
+  it('쓰기 잠금 이후 거부', async () => {
+    const { api, base, storage } = await registered()
+    storage.setItem(MOCK_KEYS.writeLocked, '1')
+    expect(await api({ ...base, items: [item(OIL[0] ?? '', 1)] })).toMatchObject({ ok: false, error: 'write_locked' })
   })
 })
 

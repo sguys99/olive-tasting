@@ -12,13 +12,14 @@ import type { FlavorTag, ProductId, Rating, TastingEvent } from '../content/inde
 import { isWriteLocked } from '../lib/lock.ts'
 import { getGroupProductIds, PRODUCT_GROUPS } from '../lib/record.ts'
 import { buildResults, type ResultRow } from '../lib/results.ts'
-import { isUuid, validateJoin, validateRatingInput } from '../lib/validate.ts'
+import { isUuid, validateJoin, validateRatingInput, type RatingFields } from '../lib/validate.ts'
 import { devLog, systemClock, type Clock } from './env.ts'
 import { isObject, readJson, readText, removeKey, writeJson, type KeyValueStorage } from './storage.ts'
 import { toResult } from './transport.ts'
 import { createUuid } from './uuid.ts'
 import {
   API_ERROR_CODES,
+  SAVE_RATINGS_MAX,
   type ApiErrorCode,
   type ApiFailure,
   type ApiRequest,
@@ -213,6 +214,23 @@ export function createMockServer(options: MockServerOptions): MockServer {
     return { ok: true, token: p.id, consentSms: p.consentSms, restored: true, ratings }
   }
 
+  function checkRatingFields(event: TastingEvent, raw: Record<string, unknown>): RatingFields {
+    const checked = validateRatingInput(event, { productId: raw.productId, rating: raw.rating, tags: raw.tags, memo: raw.memo })
+    if (!checked.ok) fail('invalid_input')
+    return checked.value
+  }
+
+  /** 참석자 x 제품당 1행 upsert. 모두 같은 시각 */
+  function upsertRatings(db: MockDb, id: string, event: TastingEvent, items: RatingFields[]): string {
+    const updatedAt = new Date(clock.now()).toISOString()
+    for (const { productId, rating, tags, memo } of items) {
+      const existing = db.ratings.find((r) => r.participantId === id && r.eventId === event.eventId && r.productId === productId)
+      if (existing) Object.assign(existing, { rating, tags, memo, updatedAt })
+      else db.ratings.push({ participantId: id, eventId: event.eventId, productId, rating, tags, memo, hidden: false, updatedAt })
+    }
+    return updatedAt
+  }
+
   const handlers: Record<string, (db: MockDb, req: Record<string, unknown>, event: TastingEvent) => Record<string, unknown>> = {
     join(db, req, event) {
       const checked = validateJoin({ name: req.name, phone: req.phone, consentPrivacy: req.consentPrivacy })
@@ -237,16 +255,27 @@ export function createMockServer(options: MockServerOptions): MockServer {
 
     saveRating(db, req, event) {
       checkToken(req.token)
-      const checked = validateRatingInput(event, { productId: req.productId, rating: req.rating, tags: req.tags, memo: req.memo })
-      if (!checked.ok) fail('invalid_input')
+      const item = checkRatingFields(event, req)
       if (writeLocked(event)) fail('write_locked')
       const id = requireParticipant(db, req.token, event.eventId)
-      const updatedAt = new Date(clock.now()).toISOString()
-      const { productId, rating, tags, memo } = checked.value
-      const existing = db.ratings.find((r) => r.participantId === id && r.eventId === event.eventId && r.productId === productId)
-      if (existing) Object.assign(existing, { rating, tags, memo, updatedAt })
-      else db.ratings.push({ participantId: id, eventId: event.eventId, productId, rating, tags, memo, hidden: false, updatedAt })
-      return { ok: true, updatedAt }
+      return { ok: true, updatedAt: upsertRatings(db, id, event, [item]) }
+    },
+
+    // Code.gs handleSaveRatings_와 같은 규칙: 1~6건, 하나라도 잘못되면 전체 invalid_input, 같은 제품은 마지막 값
+    saveRatings(db, req, event) {
+      checkToken(req.token)
+      const items = req.items
+      if (!Array.isArray(items) || items.length < 1 || items.length > SAVE_RATINGS_MAX) fail('invalid_input')
+      const byProduct = new Map<ProductId, RatingFields>()
+      for (const raw of items as unknown[]) {
+        if (!isObject(raw)) fail('invalid_input')
+        const item = checkRatingFields(event, raw)
+        // 같은 제품이 다시 오면 자리는 처음 그대로, 값은 마지막 것
+        byProduct.set(item.productId, item)
+      }
+      if (writeLocked(event)) fail('write_locked')
+      const id = requireParticipant(db, req.token, event.eventId)
+      return { ok: true, updatedAt: upsertRatings(db, id, event, [...byProduct.values()]) }
     },
 
     results(db, req, event) {
@@ -366,6 +395,7 @@ export function createMockTransport(options: MockTransportOptions): Transport {
     options.server ?? createMockServer({ storage, clock, random, ...(options.seed === undefined ? {} : { seed: options.seed }) })
   const sleep = (ms: number) => new Promise<void>((resolve) => (ms > 0 ? clock.setTimeout(resolve, ms) : resolve()))
 
+  // keepalive는 실제 전송에만 의미가 있다 (목은 같은 페이지 안에서 처리)
   const send = async (req: ApiRequest): Promise<ApiResult<unknown>> => {
     const [min, max] = parseDelayFlag(readText(storage, MOCK_KEYS.delay), options.delayMs ?? DEFAULT_MOCK_DELAY)
     const delay = Math.round(min + (max - min) * random())

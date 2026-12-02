@@ -7,11 +7,15 @@
 //   창이 겹치면 더 늦게 끝나는 쪽 기준으로 한 건, maxWaitMs를 주면 계속 바뀌어도 그 안에는 보낸다
 // - 재시도 가능 실패는 지수 백오프(상한 있음), online과 화면 복귀 때 즉시 재시도
 // - 재시도해도 소용없는 오류는 큐에서 빼고 상태로 알린다
+// - 묶어 보내기(batch): 같은 묶음 키(같은 참석자, 같은 회차의 saveRating)는 준비된 것을 모아 요청 하나로 보낸다
+//   묶음 키마다 전송 중인 요청은 하나 (서버가 쓰기를 직렬화하므로 여러 개를 동시에 보내도 빨라지지 않는다. 그동안 쌓인 것은 다음 묶음으로)
+// - 화면을 끄거나 앱을 전환하면(hidden, pagehide) 모아 보내기 창, 백오프, 동시 전송 제한을 무시하고 남은 요청을 keepalive로 바로 보낸다
+//   응답을 받으면 평소처럼 처리하고, 못 받으면(페이지가 멈춤) 큐에 남아 화면이 돌아올 때 다시 보낸다 (서버 upsert라 중복 무해)
 
 import { browserEnv, systemClock, type Clock, type PageEnv, type TimerHandle } from './env.ts'
 import { isObject, readJson, writeJson, type KeyValueStorage } from './storage.ts'
 import { isUuid } from '../lib/validate.ts'
-import { isRetryable, type ApiFailure, type ApiResult, type QueuedRequest, type TokenRequest } from './types.ts'
+import { isRetryable, type ApiFailure, type ApiResult, type QueuedRequest, type SendOptions, type TokenRequest } from './types.ts'
 
 export const QUEUE_STORAGE_KEY = 'vp-queue'
 const QUEUE_VERSION = 1
@@ -99,7 +103,17 @@ interface Entry {
   version: number
 }
 
-export type QueueSend = (req: QueuedRequest) => Promise<ApiResult<unknown>>
+export type QueueSend = (req: QueuedRequest, options?: SendOptions) => Promise<ApiResult<unknown>>
+
+/** 묶어 보내기 설정 */
+export interface QueueBatch {
+  /** 묶음 키. 같은 키끼리 한 요청으로 보낸다. null이면 묶지 않고 하나씩 */
+  key(req: QueuedRequest): string | null
+  /** 한 요청에 담는 최대 수 */
+  max: number
+  /** 2건 이상을 한 요청으로 보낸다 (1건이면 send). 결과는 reqs와 같은 순서, 같은 길이 */
+  send(reqs: QueuedRequest[], options?: SendOptions): Promise<ApiResult<unknown>[]>
+}
 
 export interface SyncQueueOptions {
   send: QueueSend
@@ -111,6 +125,8 @@ export interface SyncQueueOptions {
   backoff?: Partial<BackoffOptions>
   /** 동시에 보내는 요청 수 (서버가 LockService로 직렬화하므로 작게) */
   maxConcurrent?: number
+  /** 묶어 보내기. 없으면 하나씩 */
+  batch?: QueueBatch
   onSuccess?: (req: QueuedRequest, data: unknown) => void
   onReject?: (req: QueuedRequest, error: ApiFailure) => void
   /**
@@ -129,10 +145,22 @@ export interface EnqueueOptions {
 
 export interface SyncQueue {
   enqueue(req: QueuedRequest, options?: EnqueueOptions): void
+  /** 여러 요청을 한꺼번에 넣는다 (묶음이 갈라지지 않게 다 넣은 뒤 보낸다) */
+  enqueueMany(reqs: QueuedRequest[], options?: EnqueueOptions): void
   /** 백오프를 무시하고 지금 다시 시도 */
   flush(): void
-  /** 모아 보내기 창에서 기다리는 요청(선호, 태그, 메모)을 지금 보낸다 (화면을 떠날 때, 결과 조회 직전) */
-  flushDebounced(): void
+  /**
+   * 모아 보내기 창에서 기다리는 요청(선호, 태그, 메모)을 지금 보낸다 (화면을 떠날 때, 결과 조회 직전)
+   * filter를 주면 그 요청만 (병을 넘길 때 그 병의 기록만)
+   */
+  flushDebounced(filter?: (req: QueuedRequest) => boolean): void
+  /**
+   * 화면을 끄거나 앱을 전환할 때: 창, 백오프, 동시 전송 제한 없이 남은 요청을 keepalive로 지금 보낸다
+   * 보류 중이거나 이미 전송 중인 요청은 그대로 둔다. hidden, pagehide에서 자동으로 부른다
+   */
+  flushKeepalive(): void
+  /** 창과 백오프를 모두 무시하고 지금 보낼 수 있는 요청을 보낸다 (동시 전송 제한, 묶음은 그대로). "기록 마치기" */
+  sendAllNow(): void
   hasPending(key: string): boolean
   /** 남아 있는 요청 (보류 포함, 넣은 순서) */
   list(): QueuedRequest[]
@@ -191,6 +219,11 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
   const entries = new Map<string, Entry>()
   /** 전송 중인 키 → 보낸 version */
   const inFlight = new Map<string, number>()
+  /** 전송 중인 요청 수 (묶음 하나 = 요청 하나) */
+  let requestsInFlight = 0
+  /** 묶음 키 → 전송 중인 요청 수 */
+  const groupsInFlight = new Map<string, number>()
+  const batch = options.batch
   const listeners = new Set<(status: SaveStatus) => void>()
   let settleWaiters: (() => void)[] = []
   let wakeTimer: TimerHandle | undefined
@@ -303,35 +336,87 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     }, next - now)
   }
 
-  function pump(): void {
+  function groupOf(e: Entry): string | null {
+    if (!batch) return null
+    try {
+      return batch.key(e.req)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * 보낼 수 있는 요청을 보낸다
+   * urgent(화면을 끌 때): 창, 백오프, 동시 전송 제한을 무시하고 keepalive로. 보류, 전송 중인 요청은 건너뛴다
+   */
+  function pump(urgent = false): void {
     if (disposed) return
     const now = clock.now()
+    const sendOptions: SendOptions | undefined = urgent ? { keepalive: true } : undefined
+    const sendable = (e: Entry) => !inFlight.has(e.key) && !held(e) && (urgent || readyAt(e) <= now)
     for (const entry of entries.values()) {
-      if (inFlight.size >= maxConcurrent) break
-      if (inFlight.has(entry.key) || readyAt(entry) > now || held(entry)) continue
-      dispatch(entry)
+      if (!urgent && requestsInFlight >= maxConcurrent) break
+      if (!sendable(entry)) continue
+      const group = groupOf(entry)
+      if (group === null) {
+        dispatch([entry], null, sendOptions)
+        continue
+      }
+      // 같은 묶음이 전송 중이면 끝난 뒤 그동안 쌓인 것과 함께 보낸다
+      if (!urgent && groupsInFlight.has(group)) continue
+      const members = [entry]
+      for (const other of entries.values()) {
+        if (members.length >= (batch?.max ?? 1)) break
+        if (other === entry || !sendable(other) || groupOf(other) !== group) continue
+        members.push(other)
+      }
+      dispatch(members, group, sendOptions)
     }
     scheduleWake()
     notify()
   }
 
-  function dispatch(entry: Entry): void {
-    const { key, req, version } = entry
-    inFlight.set(key, version)
-    // 보낸 순간 창을 닫는다. 전송 중 바뀐 값은 새 창에서 모인다
-    entry.debounceUntil = 0
-    entry.maxWaitUntil = 0
-    let promise: Promise<ApiResult<unknown>>
+  function dispatch(members: Entry[], group: string | null, sendOptions: SendOptions | undefined): void {
+    const sent = members.map((entry) => {
+      inFlight.set(entry.key, entry.version)
+      // 보낸 순간 창을 닫는다. 전송 중 바뀐 값은 새 창에서 모인다
+      entry.debounceUntil = 0
+      entry.maxWaitUntil = 0
+      return { key: entry.key, req: entry.req, version: entry.version }
+    })
+    requestsInFlight += 1
+    if (group !== null) groupsInFlight.set(group, (groupsInFlight.get(group) ?? 0) + 1)
+    const network: ApiResult<unknown> = { ok: false, error: 'network', ms: 0 }
+    let promise: Promise<ApiResult<unknown>[]>
     try {
-      promise = send(req)
+      const reqs = sent.map((x) => x.req)
+      const [first] = reqs
+      // 1건은 단건 요청 (구버전 서버와 같은 형식)
+      promise =
+        reqs.length > 1 && batch
+          ? batch.send(reqs, sendOptions)
+          : first
+            ? send(first, sendOptions).then((result) => [result])
+            : Promise.resolve([])
     } catch {
-      promise = Promise.resolve({ ok: false, error: 'network', ms: 0 })
+      promise = Promise.resolve(sent.map(() => network))
     }
     promise
-      .catch((): ApiResult<unknown> => ({ ok: false, error: 'network', ms: 0 }))
-      .then((result) => complete(key, req, version, result))
+      .catch((): ApiResult<unknown>[] => sent.map(() => network))
+      .then((results) => {
+        requestsInFlight -= 1
+        if (group !== null) {
+          const left = (groupsInFlight.get(group) ?? 1) - 1
+          if (left > 0) groupsInFlight.set(group, left)
+          else groupsInFlight.delete(group)
+        }
+        sent.forEach((x, i) => complete(x.key, x.req, x.version, results[i] ?? network))
+        persist()
+        pump()
+      })
   }
 
+  /** 요청 하나의 결과 반영. 저장과 다음 전송은 dispatch가 묶음 단위로 한 번 */
   function complete(key: string, req: QueuedRequest, version: number, result: ApiResult<unknown>): void {
     inFlight.delete(key)
     const current = entries.get(key)
@@ -369,12 +454,21 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
         // 무시
       }
     }
+  }
+
+  function enqueue(req: QueuedRequest, opts: EnqueueOptions = {}): void {
+    enqueueMany([req], opts)
+  }
+
+  /** 여러 요청을 넣고 한 번에 보낸다 (하나씩 enqueue하면 첫 요청이 혼자 먼저 나가 묶음이 갈라진다) */
+  function enqueueMany(reqs: QueuedRequest[], opts: EnqueueOptions = {}): void {
+    if (disposed || reqs.length === 0) return
+    for (const req of reqs) put(req, opts)
     persist()
     pump()
   }
 
-  function enqueue(req: QueuedRequest, opts: EnqueueOptions = {}): void {
-    if (disposed) return
+  function put(req: QueuedRequest, opts: EnqueueOptions): void {
     const key = queueKey(req)
     const now = clock.now()
     const windowed = opts.debounceMs !== undefined && opts.debounceMs > 0
@@ -398,8 +492,6 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     } else {
       entries.set(key, { key, req, attempts: 0, retryAt: 0, debounceUntil, maxWaitUntil, version: 0 })
     }
-    persist()
-    pump()
   }
 
   function flush(): void {
@@ -407,12 +499,30 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     pump()
   }
 
-  function flushDebounced(): void {
+  function flushDebounced(filter?: (req: QueuedRequest) => boolean): void {
     for (const e of entries.values()) {
+      if (filter && !filter(e.req)) continue
       e.debounceUntil = 0
       e.maxWaitUntil = 0
     }
     pump()
+  }
+
+  function sendAllNow(): void {
+    for (const e of entries.values()) {
+      e.retryAt = 0
+      e.debounceUntil = 0
+      e.maxWaitUntil = 0
+    }
+    pump()
+  }
+
+  function flushKeepalive(): void {
+    for (const e of entries.values()) {
+      e.debounceUntil = 0
+      e.maxWaitUntil = 0
+    }
+    pump(true)
   }
 
   function retoken(eventId: string, from: string, to: string): void {
@@ -447,15 +557,18 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     }
   }
 
-  const unsubscribes = [env.onOnline(flush), env.onVisible(flush), env.onHidden(flushDebounced)]
+  const unsubscribes = [env.onOnline(flush), env.onVisible(flush), env.onHidden(flushKeepalive)]
 
   // 복원한 요청이 있으면 시작하자마자 보낸다
   if (entries.size > 0) pump()
 
   return {
     enqueue,
+    enqueueMany,
     flush,
     flushDebounced,
+    flushKeepalive,
+    sendAllNow,
     hasPending: (key) => entries.has(key),
     list: () => [...entries.values()].map((e) => e.req),
     retoken,

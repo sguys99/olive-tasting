@@ -29,6 +29,9 @@ export const subscribeSaveStatus: ApiClient['subscribeSaveStatus'] = (...args) =
   getApiClient().subscribeSaveStatus(...args)
 export const retryNow: ApiClient['retryNow'] = () => getApiClient().retryNow()
 export const flushPending: ApiClient['flushPending'] = () => getApiClient().flushPending()
+export const flushProduct: ApiClient['flushProduct'] = (...args) => getApiClient().flushProduct(...args)
+export const flushAll: ApiClient['flushAll'] = (...args) => getApiClient().flushAll(...args)
+export const getPendingProductIds: ApiClient['getPendingProductIds'] = (...args) => getApiClient().getPendingProductIds(...args)
 
 /** 'mock'이면 목 API (개발 표시용) */
 export function getApiModeInUse(): ApiClient['mode'] {
@@ -40,11 +43,20 @@ export function getMockControls(): MockControls {
   return createMockControls(getBrowserStorage())
 }
 
-export { createApiClient, createDefaultApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS } from './client.ts'
+export {
+  createApiClient,
+  createDefaultApiClient,
+  FLUSH_ALL_TIMEOUT_MS,
+  MEMO_DEBOUNCE_MS,
+  RATING_COALESCE_MS,
+  RATING_MAX_WAIT_MS,
+} from './client.ts'
 export type {
   ActionOutcome,
   ApiClient,
   ApiClientOptions,
+  FlushFailure,
+  FlushOutcome,
   JoinInput,
   JoinOutcome,
   LocalFailure,

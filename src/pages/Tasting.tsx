@@ -142,6 +142,9 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
 
   const show = (index: number) => {
     if (index === currentRef.current) return
+    // 넘기기 전 병의 기다리는 기록을 바로 보낸다 (모으기 대기 없이. 조합 중인 메모는 조합이 끝난 뒤 따로 간다)
+    const leaving = products[currentRef.current]
+    if (leaving) r.flushProduct(leaving.id)
     currentRef.current = index
     setCurrent(index)
     if (window.scrollY > SCROLL_TOP_AFTER) window.scrollTo({ top: 0, behavior: scrollBehavior() })
@@ -253,6 +256,8 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
   const onMemo = (product: Product, memo: string) => {
     const message = recordChangeMessage(r.setMemo(product.id, memo))
     if (message) showToast(message)
+    // 조합 중에 병을 넘겼다면 조합이 끝난 지금 바로 보낸다 (이미 떠난 병은 더 입력하지 않는다)
+    if (product.id !== products[currentRef.current]?.id) r.flushProduct(product.id)
   }
 
   const failed = session.registration === 'failed'
