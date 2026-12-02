@@ -7,15 +7,16 @@ import { SaveStatus } from '../components/SaveStatus.tsx'
 import { useEntryNotice, useRegistrationNotice, useSession } from '../components/session.ts'
 import { EmptyState } from '../components/States.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
-import { copy, fillCopy, getEvent } from '../content/index.ts'
+import { DetailTopBar } from '../components/TopBars.tsx'
+import { copy, fillCopy, getEvent, getProducts, tasting } from '../content/index.ts'
 import { getUnlockedGroups } from '../lib/lock.ts'
-import { eventPath } from '../lib/paths.ts'
+import { eventPath, tastingPath } from '../lib/paths.ts'
 import { getProgress } from '../lib/record.ts'
 import { EventNotFound } from './EventNotFound.tsx'
 
 /*
- * 시음 순서, 결과, 내 기록의 임시 자리 (4단계)
- * TODO: 시음 순서는 선택 2 뒤(4단계), 결과는 선택 3 뒤(6단계), 내 기록은 5단계에서 실제 화면으로 바꾼다
+ * 결과, 내 기록, 제품 상세의 임시 자리 (4단계)
+ * TODO: 결과는 선택 3 뒤(6단계), 내 기록과 제품 상세는 5단계에서 실제 화면으로 바꾼다
  * 입장 흐름을 끝까지 확인할 수 있게 세션 확인, 등록 상태 알림, 기록 수, 하단 탭만 연결해 둔다
  */
 
@@ -71,6 +72,40 @@ export function ViewPending({ view }: { view: TabKey }) {
           action={<RecordLink to={eventPath(eventId)}>{copy.ui.session.reenter}</RecordLink>}
         />
       ) : null}
+    </PageFrame>
+  )
+}
+
+/**
+ * 제품 상세 임시 자리 (#/e/:eventId/tasting/:productId). 시음 순서의 "제품 보기"가 여기로 온다
+ * 상세 상단 바(닫기 → 같은 병의 시음 순서)만 실제 모양으로 두고, 본문은 제품명과 준비 중 안내
+ * TODO: 5단계 제품 상세 구현 때 이 컴포넌트를 바꾼다
+ */
+export function ProductPending() {
+  const { eventId = '', productId = '' } = useParams()
+  const session = useSession(eventId)
+  const products = getProducts(eventId)
+  const index = products?.findIndex((p) => p.id === productId) ?? -1
+  const product = products?.[index]
+  if (!products || !product) return <EventNotFound />
+  if (!session) return <Navigate to={eventPath(eventId)} replace />
+
+  return (
+    <PageFrame
+      topBar={
+        <DetailTopBar
+          closeTo={tastingPath(eventId, product.id)}
+          groupLabel={tasting.groupLabelsEn[product.group]}
+          index={index + 1}
+          total={products.length}
+        />
+      }
+    >
+      <h1 className="pt-16 text-display text-ink">
+        <span className="sr-only">{product.symbol} </span>
+        {product.nameKo}
+      </h1>
+      <p className="mt-3 max-w-lede text-body text-muted">{copy.ui.viewPending}</p>
     </PageFrame>
   )
 }

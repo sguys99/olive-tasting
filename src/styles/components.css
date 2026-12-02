@@ -97,3 +97,13 @@
     outline-offset: -3px;
   }
 }
+
+/* 화면 키보드가 열린 동안 (useKeyboardInset이 <html data-keyboard="open">, --kb-inset을 남긴다)
+   - 하단 탭을 숨겨 키보드 위 좁은 화면을 입력에 돌린다 (5.10, 선택 2 A안)
+   - 토스트는 키보드 바로 위 16px로 내린다 (탭이 없으므로) */
+:root[data-keyboard="open"] [data-tabbar] {
+  visibility: hidden;
+}
+:root[data-keyboard="open"] [data-bottom="tab"] {
+  --toast-bottom: calc(var(--kb-inset, 0px) + 16px);
+}

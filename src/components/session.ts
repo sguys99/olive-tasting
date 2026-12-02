@@ -46,6 +46,7 @@ export function useEntryNotice(): void {
   useEffect(() => {
     if (notice !== 'resumed') return
     showToast(copy.entry.resumed)
-    void navigate(location.pathname, { replace: true, state: null })
-  }, [notice, navigate, location.pathname])
+    // 쿼리(시음 순서의 지금 보는 병 ?p=)는 남긴다
+    void navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [notice, navigate, location.pathname, location.search])
 }
