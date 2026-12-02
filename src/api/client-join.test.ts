@@ -1,5 +1,7 @@
 // 낙관적 입장: 즉시 반환, 등록 전 요청 보류(게이트), 복원 시 토큰 교체와 병합, 재전송 멱등, 등록 실패 상태
 import { describe, expect, it } from 'vitest'
+import { getEvent } from '../content/index.ts'
+import { visibleSaveState } from '../lib/tastingFlow.ts'
 import { createApiClient, RATING_COALESCE_MS, type ResultsOutcome } from './client.ts'
 import { createMockServer, createMockTransport, MOCK_KEYS } from './mock.ts'
 import { QUEUE_STORAGE_KEY } from './queue.ts'
@@ -268,5 +270,128 @@ describe('낙관적 입장', () => {
     })
     const { client } = setup({ storage })
     expect(client.getSession(EVENT)?.registration).toBe('failed')
+  })
+})
+
+interface MockDbShape {
+  participants: { id: string }[]
+  ratings: { participantId: string; productId: string; rating: number; memo: string }[]
+}
+
+function readDb(serverStorage: ReturnType<typeof createMemoryStorage>): MockDbShape {
+  return JSON.parse(serverStorage.getItem(MOCK_KEYS.db) ?? '{}') as MockDbShape
+}
+
+/** 운영자가 시트에서 참석자 행(과 기록 행)을 지운 상황 */
+function deleteParticipant(serverStorage: ReturnType<typeof createMemoryStorage>, token: string, withRatings: boolean): void {
+  const db = readDb(serverStorage)
+  db.participants = db.participants.filter((p) => p.id !== token)
+  if (withRatings) db.ratings = db.ratings.filter((r) => r.participantId !== token)
+  serverStorage.setItem(MOCK_KEYS.db, JSON.stringify(db))
+}
+
+describe('참석자 행이 지워진 세션 (invalid_token)', () => {
+  const order = getEvent(EVENT)?.order ?? []
+
+  /** 6종을 모두 기록해 서버 확인까지 받은 등록 세션 */
+  async function registeredWithSix(storage = createMemoryStorage()) {
+    const ctx = setup({ storage })
+    ctx.client.join(EVENT, PERSON)
+    order.forEach((id, i) => ctx.client.saveRating(EVENT, id, { rating: ((i % 3) + 1) as 1 | 2 | 3, memo: `메모 ${i}` }))
+    await ctx.clock.advance(RATING_COALESCE_MS + 1_000)
+    expect(ctx.client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    const token = ctx.client.getSession(EVENT)?.token ?? ''
+    return { ...ctx, token }
+  }
+
+  it('등록 뒤 저장이 invalid_token으로 거부되면 세션을 failed로 바꾸고 기록(거부된 변경 포함)은 지킨다', async () => {
+    expect(order).toHaveLength(6)
+    const { client, clock, serverStorage, token } = await registeredWithSix()
+    deleteParticipant(serverStorage, token, true)
+    const seen: (string | undefined)[] = []
+    client.subscribeSession(EVENT, (s) => seen.push(s ? `${s.registration}${s.joinError ? `:${s.joinError}` : ''}` : undefined))
+
+    const first = order[0] ?? ''
+    client.saveRating(EVENT, first, { rating: 1, memo: '바꾼 메모' })
+    await clock.advance(RATING_COALESCE_MS + 1_000)
+
+    expect(seen).toContain('failed:invalid_token')
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ token, registration: 'failed', joinError: 'invalid_token' })
+    expect(Object.keys(session?.records ?? {})).toHaveLength(6)
+    expect(session?.records[first]).toMatchObject({ rating: 1, memo: '바꾼 메모' })
+    // 저장됨으로 보이지 않는다
+    expect(client.getSaveStatus().state).toBe('error')
+    expect(visibleSaveState(client.getSaveStatus().state, session ?? { registration: 'failed', records: {} })).toBe('idle')
+
+    // 실패 뒤 입력은 보내지 않고 보류 (보내면 다시 invalid_token으로 버려진다)
+    const second = order[1] ?? ''
+    client.saveRating(EVENT, second, { rating: 3 })
+    await clock.advance(RATING_COALESCE_MS + 60_000)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'error', pending: 1 })
+  })
+
+  it('새로고침해도 실패 상태가 남고, 큐가 비어 있어도(idle) 저장됨으로 보이지 않는다', async () => {
+    const storage = createMemoryStorage()
+    const first = await registeredWithSix(storage)
+    deleteParticipant(first.serverStorage, first.token, true)
+    first.client.saveRating(EVENT, order[0] ?? '', { rating: 2 })
+    await first.clock.advance(RATING_COALESCE_MS + 1_000)
+    first.client.dispose()
+
+    const second = setup({ storage, serverStorage: first.serverStorage, clock: first.clock })
+    const session = second.client.getSession(EVENT)
+    expect(session).toMatchObject({ registration: 'failed', joinError: 'invalid_token' })
+    expect(second.client.getSaveStatus().state).toBe('idle')
+    expect(visibleSaveState('idle', session ?? { registration: 'failed', records: {} })).not.toBe('saved')
+  })
+
+  it('같은 이름과 번호로 다시 입장하면 기록 6건을 서버에 다시 보낸다', async () => {
+    const { client, clock, serverStorage, sent, token } = await registeredWithSix()
+    deleteParticipant(serverStorage, token, true)
+    const first = order[0] ?? ''
+    client.saveRating(EVENT, first, { rating: 1, memo: '바꾼 메모' })
+    await clock.advance(RATING_COALESCE_MS + 1_000)
+    expect(client.getSession(EVENT)?.registration).toBe('failed')
+
+    sent.length = 0
+    const again = client.join(EVENT, PERSON)
+    expect(again.ok && again.session).toMatchObject({ registration: 'pending' })
+    await clock.advance(1_000)
+
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ registration: 'registered' })
+    expect(session?.joinError).toBeUndefined()
+    const newToken = session?.token ?? ''
+    const saves = sent.filter((r) => r.action === 'saveRating')
+    expect(saves).toHaveLength(6)
+    expect(saves.every((r) => r.token === newToken)).toBe(true)
+    expect(new Set(saves.map((r) => r.action === 'saveRating' && r.productId))).toEqual(new Set(order))
+    // 거부됐던 변경도 그대로 올라간다
+    expect(saves.find((r) => r.action === 'saveRating' && r.productId === first)).toMatchObject({ rating: 1, memo: '바꾼 메모' })
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
+    expect(visibleSaveState('idle', session ?? { registration: 'failed', records: {} })).toBe('saved')
+
+    // 서버(목 시트)에 6건이 새 참석자 기록으로 남았다
+    const db = readDb(serverStorage)
+    expect(db.participants.map((p) => p.id)).toContain(newToken)
+    const rows = db.ratings.filter((r) => r.participantId === newToken)
+    expect(rows).toHaveLength(6)
+    expect(rows.find((r) => r.productId === first)).toMatchObject({ rating: 1, memo: '바꾼 메모' })
+  })
+
+  it('복원 응답이 같은 기록을 가지고 있으면 다시 보내지 않는다 (정상 재입장은 추가 전송 없음)', async () => {
+    const { client, clock, serverStorage, token } = await registeredWithSix()
+    // 참석자 행이 지워지지 않은 상태에서 다른 이유로 실패한 세션을 다시 입장
+    const s = client.getSession(EVENT)
+    if (!s) throw new Error('no session')
+    // 실패 세션을 저장소에 직접 만든다 (같은 토큰, 서버 확인을 받은 기록)
+    client.dispose()
+    const storage = createMemoryStorage({ [sessionKey(EVENT)]: JSON.stringify({ v: 2, ...s, registration: 'failed', joinError: 'invalid_input' }) })
+    const next = setup({ storage, serverStorage, clock })
+    next.client.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    expect(next.client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+    expect(actions(next.sent)).toEqual(['join'])
   })
 })

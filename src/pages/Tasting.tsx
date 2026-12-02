@@ -256,7 +256,6 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
   }
 
   const failed = session.registration === 'failed'
-  const hasAnyRecord = Object.keys(session.records).length > 0
 
   return (
     <PageFrame
@@ -276,7 +275,7 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
             />
           }
           progress={<ProgressCount done={r.progress.done} total={r.progress.total} />}
-          status={<SaveStatusView state={visibleSaveState(r.saveStatus.state, hasAnyRecord)} />}
+          status={<SaveStatusView state={visibleSaveState(r.saveStatus.state, session)} />}
         />
       }
     >

@@ -60,10 +60,25 @@ export function memoCounter(length: number, max: number): number {
 
 type SaveStateLike = 'idle' | 'saving' | 'saved' | 'offline' | 'error'
 
+/** 저장됨 판단에 필요한 세션 모양 (src/api Session의 일부) */
+export interface SavedSessionLike {
+  registration: 'pending' | 'registered' | 'failed'
+  records: Partial<Record<string, { rating?: unknown; updatedAt?: string }>>
+}
+
 /**
- * 상단 바 저장 상태 (5.9). 큐가 비어 있고 이번에 보낸 것이 없으면(idle, 새로고침 직후) 이미 저장된 기록이 있을 때 "저장됨"
- * 큐는 보내지 못한 요청을 localStorage에 남기므로 idle이면 기기에 남은 기록은 모두 서버에 간 상태다
+ * 상단 바 저장 상태 (5.9). 큐가 비어 있고 이번에 보낸 것이 없으면(idle, 새로고침 직후) 서버 확인을 받은 기록만 있을 때 "저장됨"
+ * - 서버 확인 = record.updatedAt. saveRating 성공 응답과 join 복원 응답의 서버 저장 시각만 들어간다 (기기에서는 만들지 않음)
+ * - 등록이 끝나지 않았거나(pending, failed: 참석자 행이 지워진 경우 포함), 선호가 있는데 updatedAt이 없는 기록이 있으면
+ *   서버에 없는 기록일 수 있으므로 idle 그대로 둔다 (아무것도 보이지 않음)
+ * - 등록 실패(failed)면 큐 상태와 상관없이 숨긴다. 남은 요청은 다시 입장할 때까지 보류라 "다시 보내는 중"이 아니고,
+ *   다시 입장 안내는 화면의 안내 줄이 맡는다
  */
-export function visibleSaveState(state: SaveStateLike, hasRecords: boolean): SaveStateLike {
-  return state === 'idle' && hasRecords ? 'saved' : state
+export function visibleSaveState(state: SaveStateLike, session: SavedSessionLike): SaveStateLike {
+  if (session.registration === 'failed') return 'idle'
+  if (state !== 'idle') return state
+  const list = Object.values(session.records)
+  if (list.length === 0 || session.registration !== 'registered') return 'idle'
+  const confirmed = list.every((r) => !r || r.rating === undefined || r.updatedAt !== undefined)
+  return confirmed ? 'saved' : 'idle'
 }

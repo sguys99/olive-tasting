@@ -18,6 +18,7 @@ const SESSION_VERSION = 2
  * - registered: 서버 등록 완료 (토큰이 participants.id와 같다)
  * - failed: 재시도해도 안 되는 오류(invalid_input, unknown_event, write_locked 등)로 등록 실패. 기록은 지우지 않고
  *   전송만 보류한다. 같은 기기에서 다시 입장(join)하면 같은 토큰과 기록으로 등록을 다시 시도한다
+ *   등록 뒤에 서버가 참석자를 모른다고 거부(invalid_token: 운영자가 참석자 행을 지움 등)해도 failed로 바꾼다
  */
 export type Registration = 'pending' | 'registered' | 'failed'
 
@@ -100,6 +101,7 @@ function time(iso: string | undefined): number {
  * 1) 아직 보내지 않은 변경(pending: 큐에 남은 saveRating)이 있으면 기기 값. 기기 기록이 없으면 보낼 요청 값
  * 2) 한쪽에만 있으면 그쪽
  * 3) 둘 다 있으면 updatedAt(서버 저장 시각)이 더 늦은 쪽. 기기 기록에 updatedAt이 없으면(선호 없는 초안 등) 서버
+ * 고른 쪽 기록 객체를 복사하지 않고 그대로 넣는다 (client가 서버 기록을 골랐는지 같은 객체인지로 판단)
  */
 export function mergeJoinRecords(
   server: TastingRecords,

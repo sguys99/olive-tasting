@@ -84,6 +84,7 @@ export interface ApiClient {
    * 서버 등록은 큐로 보낸다. 등록 전 저장, 동의 변경, 클릭 기록은 큐에서 보류했다가 등록 뒤 보낸다
    * - 같은 이름 + 전화번호가 서버에 있으면(다른 기기에서 입장) 서버 토큰으로 바꾸고 서버 기록과 병합해 세션을 갱신
    * - 등록이 재시도 불가 오류로 끝나면 registration: 'failed' (기록은 남김). 다시 join하면 같은 토큰으로 재시도
+   * - 등록 뒤 저장, 동의 변경, 클릭이 invalid_token(서버가 참석자를 모름)으로 거부돼도 'failed'. 다시 join하면 서버에 없는 기록을 다시 보낸다
    */
   join(eventId: string, input: JoinInput): JoinOutcome
   /** 입장 전이면 null. 바뀌기 전까지 같은 객체를 돌려준다 */
@@ -202,7 +203,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       updateSession(req.eventId, (s) => ({ ...s, records: { ...s.records, [req.productId]: { ...record, updatedAt } } }))
     },
     onReject(req, error) {
-      if (req.action !== 'join') return
+      if (req.action !== 'join') {
+        // 서버가 참석자를 모름(운영자가 참석자 행을 지움 등): 등록 실패로 바꿔 다시 입장을 안내한다
+        // 기록은 세션에 그대로 남고(거부된 저장 내용도 이미 세션에 반영돼 있다), 남은 요청은 isHeld로 보류된다
+        // 다시 입장하면 onJoined가 서버에 없는 기록을 다시 보낸다
+        if (error !== 'invalid_token') return
+        const s = peekSession(req.eventId)
+        if (!s || s.token !== req.token || s.registration !== 'registered') return
+        updateSession(req.eventId, (cur) => ({ ...cur, registration: 'failed', joinError: error }))
+        return
+      }
       // 전송 중 다시 입장해 최신 입력이 남아 있으면 그 결과를 기다린다
       if (queue.hasPending(joinKey(req.eventId, req.clientToken))) return
       const s = peekSession(req.eventId)
@@ -237,11 +247,42 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     for (const r of data.ratings) {
       fromServer[r.productId] = { productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, updatedAt: r.updatedAt }
     }
-    const records = mergeJoinRecords(fromServer, s.records, pendingRatings(eventId, token))
+    const pending = pendingRatings(eventId, token)
+    const records = mergeJoinRecords(fromServer, s.records, pending)
     // 수신 동의는 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값)
     const consentSms = queue.hasPending(profileKey(eventId, token)) ? s.consentSms : data.consentSms
     const next: Session = { eventId, token, registration: 'registered', consentSms, records, savedAt: new Date(clock.now()).toISOString() }
     setSession(eventId, next)
+    resendLocalRecords(eventId, token, records, fromServer, pending)
+  }
+
+  /**
+   * 병합 결과에서 기기 기록을 고른 제품(서버에 없거나 서버보다 늦음) 중 큐에 없는 것을 다시 보낸다
+   * 예: 참석자 행이 지워져 invalid_token으로 버려진 저장, 그 전에 서버에 갔던 기록 (다시 입장하면 서버에는 기록이 없다)
+   * 큐에 남은 변경(pending)은 이미 보낼 예정이라 건드리지 않는다. 선호 없는 초안은 서버가 받지 않으므로 보내지 않는다
+   */
+  function resendLocalRecords(
+    eventId: string,
+    token: string,
+    records: TastingRecords,
+    fromServer: TastingRecords,
+    pending: Partial<Record<ProductId, SaveRatingRequest>>,
+  ): void {
+    const event = getEvent(eventId)
+    if (!event || isWriteLocked(event, clock.now())) return
+    for (const [productId, record] of Object.entries(records)) {
+      // mergeJoinRecords는 고른 쪽 객체를 그대로 돌려준다. 서버 객체면 서버에 이미 있는 기록
+      if (!record || record.rating === undefined || pending[productId] || record === fromServer[productId]) continue
+      queue.enqueue({
+        action: 'saveRating',
+        token,
+        eventId,
+        productId,
+        rating: record.rating,
+        tags: [...record.tags],
+        memo: normalizeMemo(record.memo),
+      })
+    }
   }
 
   function join(eventId: string, input: JoinInput): JoinOutcome {

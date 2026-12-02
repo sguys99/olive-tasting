@@ -71,14 +71,34 @@ describe('memoCounter', () => {
 })
 
 describe('visibleSaveState', () => {
-  it('보낸 것이 없는 idle은 기록이 있으면 저장됨, 없으면 그대로', () => {
-    expect(visibleSaveState('idle', true)).toBe('saved')
-    expect(visibleSaveState('idle', false)).toBe('idle')
+  const at = '2026-12-08T10:40:00.000Z'
+  const confirmed = { registration: 'registered' as const, records: { a: { rating: 3, updatedAt: at }, b: { rating: 1, updatedAt: at } } }
+
+  it('보낸 것이 없는 idle은 서버 확인을 받은 기록만 있으면 저장됨, 기록이 없으면 그대로', () => {
+    expect(visibleSaveState('idle', confirmed)).toBe('saved')
+    expect(visibleSaveState('idle', { registration: 'registered', records: {} })).toBe('idle')
+    // 선호 없는 초안은 서버에 보내지 않는 기록이라 판단에서 뺀다
+    expect(visibleSaveState('idle', { registration: 'registered', records: { ...confirmed.records, c: {} } })).toBe('saved')
+  })
+
+  it('선호가 있는데 서버 확인(updatedAt)이 없는 기록이 있으면 저장됨으로 보이지 않는다', () => {
+    const records = { ...confirmed.records, c: { rating: 2 } }
+    expect(visibleSaveState('idle', { registration: 'registered', records })).not.toBe('saved')
+  })
+
+  it('등록이 끝나지 않은 세션(참석자 행이 지워져 실패 포함)은 저장됨으로 보이지 않는다', () => {
+    expect(visibleSaveState('idle', { ...confirmed, registration: 'failed' })).not.toBe('saved')
+    expect(visibleSaveState('idle', { ...confirmed, registration: 'pending' })).not.toBe('saved')
+  })
+
+  it('등록 실패 세션은 큐 상태와 상관없이 숨긴다 (다시 입장 전에는 보내지 않으므로 "다시 보내는 중"이 아님)', () => {
+    expect(visibleSaveState('error', { ...confirmed, registration: 'failed' })).toBe('idle')
+    expect(visibleSaveState('saving', { ...confirmed, registration: 'failed' })).toBe('idle')
   })
 
   it('그 밖의 상태는 그대로', () => {
-    expect(visibleSaveState('saving', true)).toBe('saving')
-    expect(visibleSaveState('offline', true)).toBe('offline')
-    expect(visibleSaveState('error', false)).toBe('error')
+    expect(visibleSaveState('saving', confirmed)).toBe('saving')
+    expect(visibleSaveState('offline', confirmed)).toBe('offline')
+    expect(visibleSaveState('error', { registration: 'registered', records: {} })).toBe('error')
   })
 })
