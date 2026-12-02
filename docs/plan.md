@@ -93,7 +93,7 @@
   - 6종 원본 대조, 라벨 통일(오일 산도, 발사믹 초산 함량), 수치 행 4~5개, 자사몰 idx 7개 상품 일치 확인. 확인 필요는 각 JSON `meta.pending`
   - 비움: 트로피코 폴리페놀(자료에 수치 없음). 운영팀 확인: 발레리 1.35(점도/밀도)와 품종 2종/3종, 발사믹 "보존료 없음"과 무수아황산 표기, 바실라키스 과산화물가 단위
   - 자사몰 오기(운영팀 전달): "Vassilakis Esstate", 카스텔리 제조사 "AZENDA AGRICOLA LOTTI ANDREA"(소개서는 AZIENDA AGRICOLA IOTTI ANDREA), 발레리 제조사도 같은 표기(상세페이지는 MUSSINI SRL)
-- [ ] (사용자) 제품 문구 운영팀 검수: 검수 페이지(비공개 Artifact, 체크와 메모 공유) 12/2 전달. 운영팀에 Contributor로 공유 → 결과를 JSON에 반영. 8단계 전까지 열어 둠(사용자 결정 12/2), 5단계 완료 판단에서 제외
+- (사용자) 제품 문구 운영팀 검수: 검수 페이지(비공개 Artifact) 12/2 전달. 8절로 이동(사용자 결정 12/2)
 - [x] 제품 상세: 병 이미지, 산지와 생산자 이야기, 핵심 지표, 내 기록 요약, 자사몰 버튼(UTM, logClick), 이전/다음 이동 (12/2)
   - `ProductDetail`, `lib/detail.ts`(이웃 병, 페어링 선택, 구매 링크, 닫기 동작), `styles/detail.css`, ProductStage `variant="detail"`. 히스토리 규칙은 decisions.md 12/2
   - 검수: impeccable critique(끝 병 포커스 수정), hallmark audit(DESIGN.md 충돌 7건 기각). 390x844 다크/라이트/static, 콘솔 오류 0
@@ -102,7 +102,7 @@
 - [x] 목록 ↔ 상세 전환 (절제된 전환) (12/2): 기존 PageFrame 본문 페이드(t-view 360ms, 불투명도만) 유지, 이전/다음은 병 점등만. View Transitions는 iOS 18 미만, 인앱 미지원과 react-router v8 폐기 예정으로 기각(DESIGN.md 7.4). 내 기록 매우 좋음 행에 병 누끼 80px(`--bottle-h-row`)
 - [x] 검증: `npm run check`, 390x844 스크린샷 (12/2): check 통과(329 테스트). 390x844 흐름(입장 → 기록 → 상세 이전/다음 → 닫기 복귀 → 내 기록 → 상세 → 복귀 → 구매 클릭 기록 → 6종 상세 열람) 다크/라이트/움직임 줄이기/운영 빌드 통과, 360/430 가로 스크롤 없음, 콘솔 오류 0. impeccable audit 지적 0
 
-- [x] 완료 기준: 6종 상세 열람, 자사몰 이동과 클릭 기록 확인 (12/2): 목 API 흐름 통과. 실서버는 배포 화면에서 가짜 참석자(홍길동)로 MG200 구매 클릭 → 새 탭 UTM 주소 열림, logClick 응답 ok, 재전송 큐 비움. 시트의 clicks 행은 사용자 확인 필요. 정리: "홍길동"은 이름에 "테스트"가 없어 deleteTestData 대상이 아니므로 participants의 홍길동 행을 직접 지운 뒤 deleteTestData 실행(주인 없는 ratings, clicks 행 삭제). 이후 실서버 시험 이름은 "홍길동테스트"
+- [x] 완료 기준: 6종 상세 열람, 자사몰 이동과 클릭 기록 확인 (12/2): 목 API 흐름 통과. 실서버는 배포 화면에서 가짜 참석자(홍길동)로 MG200 구매 클릭 → 새 탭 UTM 주소 열림, logClick 응답 ok, 재전송 큐 비움. clicks 시트 행 사용자 확인(12/2). 정리: "홍길동"은 이름에 "테스트"가 없어 deleteTestData 대상이 아니므로 participants의 홍길동 행을 직접 지운 뒤 deleteTestData 실행(주인 없는 ratings, clicks 행 삭제). 이후 실서버 시험 이름은 "홍길동테스트"
 - 어울리는 음식: 시안 B 선택, 12/8 PICB 실제 코스 4개 반영(EG200, 카스텔리 화이트, MG200, 트로피코). 집에서 해볼 요리 6개는 운영팀 대기
 
 ## 6. 결과 시안, 선택 3, 오늘의 결과 (12/3 오후~12/4)
@@ -142,6 +142,7 @@
 
 - [ ] 전 화면 디자인 검수: `/hallmark audit`, `/impeccable audit`, `/impeccable polish`, design-taste-frontend gate(390px) → 지적 사항 수정 또는 수용 사유 기록
 - [ ] 문구 검수: `/humanize-korean`, Em dash와 중간점 검색 0건, 습니다체 통일
+- [ ] (사용자) 제품 문구 운영팀 검수(5절에서 이동): 검수 페이지(비공개 Artifact, 체크와 메모 공유)를 운영팀에 Contributor로 공유 → 결과를 제품 JSON에 반영. 대기 항목은 진행 현황 막힌 점
 - [ ] 상태 점검: 로딩, 빈 상태, 오류, 저장 중, 오프라인, 결과 잠금
 - [ ] 접근성: 본문 대비 4.5:1, 터치 영역 44px, 입력 글자 16px, 모션 줄이기 설정
 - [ ] 성능: 번들과 이미지 용량, 느린 네트워크에서 첫 화면 표시 시간
