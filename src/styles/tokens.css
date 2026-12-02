@@ -141,6 +141,29 @@
   --floor-o-0: 0.5; /* 미기록 */
   --floor-o-favorite: 1; /* 오늘의 최애 무대 (5.15). 라이트 .9 */
 
+  /* 한 병 고르기와 취향 카드 (5.16, 선택 4 A안) */
+  --pick-floor-w: 96px; /* 선반 병(80px)의 바닥 빛: 무대 300x52를 병 비율로 */
+  --pick-floor-h: 16px;
+  --pick-contact-w: 48px; /* 선반 병 접지 (6장 내 기록 48x5) */
+  --pick-contact-h: 5px;
+  --pick-sep-col: 17px; /* 선반의 오일, 발사믹 사이 칸 */
+  --pick-mark-h: 40px; /* 선반 기호 칸 */
+  --pref-mark-3: 20px; /* 선호 밑선 길이: 매우 좋음 */
+  --pref-mark-2: 12px; /* 좋음 (= 레일 기록됨 밑선 5.4) */
+  --pref-mark-1: 4px; /* 보통 */
+  --develop-at: 50% 36%; /* 카드 현상의 빛 중심 = 카드 속 병 자리 (7.4) */
+  /* 카드 이미지 색: 모드와 무관하게 다크 고정(라이트에서 덮어쓰지 않음). Canvas도 이 값을 읽는다 */
+  --card-bg: #1c1d14;
+  --card-ink: #f9f1e8;
+  --card-text: #e2d8c9;
+  --card-muted: #b3ae92;
+  --card-brown: #bba692;
+  --card-line: #3a3b2d;
+  --card-line-2: #6f705d;
+  --card-floor: #4a4733;
+  --card-shade: #0e0f09;
+  --card-enter-from: brightness(0.08); /* 카드 현상의 출발 밝기: 다크 고정 카드라 라이트에서도 다크 값 (7.4) */
+
   /* 결과 블록 (5.15, 선택 3 A안) */
   --result-bottle-h: 96px; /* 병 블록의 작은 병 */
   --result-col-w: 44px; /* 병 블록 왼쪽 칸, 향미와 메모 라벨 열 */
@@ -171,6 +194,7 @@
   --t-light: 460ms;
   --t-lamp: 620ms;
   --t-enter: 1400ms;
+  --t-develop: 800ms; /* 취향 카드 현상 (7.4) */
 }
 
 /* 색: 라이트 (DESIGN.md 2.2). 모드 버튼으로만 켠다 */

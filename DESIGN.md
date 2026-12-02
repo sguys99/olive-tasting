@@ -33,6 +33,16 @@ colors:
   light-gold: "#a87700"
   light-warn: "#a3472a"
   light-sel: "#cccfab"
+  # 취향 카드 이미지 (5.16). 모드와 무관하게 다크 값 고정, 라이트에서 덮어쓰지 않는다. Canvas가 CSS 변수에서 읽는다
+  card-bg: "#1c1d14"
+  card-ink: "#f9f1e8"
+  card-text: "#e2d8c9"
+  card-muted: "#b3ae92"
+  card-brown: "#bba692"
+  card-line: "#3a3b2d"
+  card-line-2: "#6f705d"
+  card-floor: "#4a4733"
+  card-shade: "#0e0f09"
 typography:
   display: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.875rem", fontWeight: 300, lineHeight: 1.3, letterSpacing: "-0.03em" }
   title: { fontFamily: "IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, system-ui, sans-serif", fontSize: "1.5625rem", fontWeight: 400, lineHeight: 1.3, letterSpacing: "-0.025em" }
@@ -171,6 +181,7 @@ components:
   - 회차 콘텐츠를 바꾸면 `python3 scripts/fonts/build-fonts.py`를 다시 돌린다. `src/styles/webfonts.test.ts`가 서브셋에 없는 콘텐츠 글자를 잡는다
   - 쓰는 굵기나 폭을 늘리면 스크립트의 범위와 `index.html` preload도 함께 고친다
   - 화살표 ← → ↗: Plex 글자로 통일(5.11). Tasting KR 300에만 넣고, Arrow 컴포넌트가 `font-ko` 300으로 그린다
+  - 취향 카드 Canvas(5.16): Canvas는 글꼴이 늦으면 대체 서체로 그려 버린다. 카드 생성 전에 `plex-kr.css`가 붙어 있는지 보고 없으면 런타임에 붙인 뒤(onload까지, 3초 상한) `document.fonts.load`로 Tasting KR(200, 400)과 IBM Plex Sans KR, Bricolage를 카드의 실제 문자열로 받는다. 카드 문구는 콘텐츠 JSON에 있어 Tasting KR 서브셋이 그리고, Plex 조각은 서브셋 밖 글자의 대비
   - 라이선스: 두 서체 모두 SIL OFL 1.1, `public/fonts/OFL-*.txt`
 - 시안(b.html)은 Google Fonts에서 opsz 12~96, wdth 75~100, wght 200~700 전체 축과 Plex 600을 받았다. 구현은 위 파일을 따른다
 - 대체 스택 (`KR-FB` = "Plex KR Fallback Apple", "Plex KR Fallback Malgun", "Plex KR Fallback Noto", "Plex KR Fallback Roboto")
@@ -496,6 +507,49 @@ components:
 - 제목 구조: `<h1>` 오늘의 결과, `<h2>` 최애와 묶음, `<h3>` 제품명. 본문 건너뛰기 링크
 - a.html 맨 아래 "시안 전용" 줄(결과 공개 다시 보기, 20초 갱신 흉내)은 구현하지 않는다
 
+### 5.16 한 병 고르기와 취향 카드 (선택 4 A안 "한 병의 초상", 12/2)
+
+- 출처: `design/mockups/taste-card/a.html`(실제 CSS, Canvas 코드)과 `a.md`. B, C는 보관 자료
+- 위치: 내 기록 머리(n/6) 아래 40px, 1px line 괘선 + 안쪽 위 20px. 순서는 한 병 고르기 → 카드 → 선호 분포 → 매우 좋음을 고른 병 → 전체 기록 → 수신 동의 → 다른 사람으로 입장. 기록 0병이면 두지 않는다(빈 상태가 맡음)
+
+**선반 (한 병 고르기)**
+- 제목 title(25/400 ink) "집에서도 즐기고 싶은 한 병", 아래 8px label muted 안내 한 줄
+- 6병 한 줄: 오일 3칸 | 17px 칸(1x18px line-2 세로선, 아래 8px) | 발사믹 3칸. 칸마다 병 `bottle-h-row`(80px) + 기호 칸 40px(위 12px, mark-sm, 원문자 22px). 버튼 크기 약 54x124px(병 자체가 누르는 대상)
+- 병은 기본 불 꺼진 값(`bottle-off`, 5.5). 고른 병만 원래 밝기 + 바닥 빛 1(`pick-floor` 96x16px, 5.5 floor-pool을 80px 병 비율로) + 기호 ink. 접지 48x5px shade는 모든 병
+- 권하는 병(아직 안 고름, 매우 좋음 첫 병): 원래 밝기 + 바닥 빛 .5(5.5 미기록 세기), 기호 muted. 매우 좋음이 없으면 권하지 않는다
+- 선호 밑선(5.4 기록됨 밑선의 확장): 기호 아래 1px, 길이 = 내 선호 `pref-mark-3/2/1` 20/12/4px, 글자색(currentColor). 기록 전 병은 기호 dim, 밑선 없음. 시음 순서 레일은 그대로(레일은 선호를 보이지 않는다)
+- 범례: 선반 아래 12px 오른쪽, caption muted, 밑선 + 선호 이름, 간격 16px, `aria-hidden`
+- 라이트: 선반에 stage 띠(좌우 -gutter, 위 16px), 바닥 빛 대신 shade 그늘(높이 10px)
+- 고른 병 줄(아래 16px, 44px, `aria-live="polite"`): 왼쪽 mark-sm + 제품명 input-lg ink, 오른쪽 바깥 텍스트 링크 "바나플레이스에서 구매하기 ↗"(용량이 둘이면 "500ml 구매하기", "100ml 구매하기"). 좁으면 두 줄. 매우 좋음 묶음의 구매 링크와 겹쳐도 둘 다 둔다(decisions.md 12/2)
+- 아직 안 고름: 권하는 병 안내 label muted + 기록 이동 링크 "이 병으로 고르기"(누르면 그 병을 고르고 포커스를 그 병으로). 매우 좋음이 없으면 "한 병을 골라 주세요."만
+- 6종 기록 전: 제목 dim, 조건 습니다체 한 줄, 선반은 누를 수 없는 목록(모든 병 불 꺼짐, 기록 전 병은 불투명도 x.7), 기록한 병만 밑선. "이어서 기록하기 →"(기록 안 한 첫 병으로, 읽기 이름 "{기호} {제품명}부터"). 카드 영역 없음
+- 쓰기 잠금 뒤: 고른 병을 그대로 보여 주고 선반은 누를 수 없는 목록, 안내 자리에 잠금 문구. 카드 저장, 공유는 잠금 뒤에도 된다(기록 열람과 같은 성격)
+- 서버 거부(잠금 외): 안내 자리에 warn 한 줄, 선반은 서버 값으로 되돌아간다
+- gold를 쓰지 않는다(고른 병이지 선호가 아님). hover 밝기 변화 없음(터치 우선, 빛은 고른 병에만). 눌림 `scale(.985)`
+
+**카드 영역**
+- 선반 아래 32px. 프레임 4:5, 면 `card-bg`. 다크에서는 1px line 윤곽(카드 바탕과 화면 바탕이 같아서), 라이트에서는 어두운 카드 자체가 경계
+- 빈 무대(아직 안 고름): 프레임 가운데 바닥 빛 .5(300x52, `card-floor`, 폭 88% 이하) + 아래 왼쪽 label `card-muted` "한 병을 고르면 이 자리에 카드가 만들어집니다." 버튼 숨김
+- 만드는 중: 그리기가 300ms를 넘을 때만 프레임 안 5px 점 숨쉬기 + caption `card-text` "카드를 만드는 중". 그 전에는 빈 무대만. 버튼 `aria-disabled` dim
+- 실패(이미지, 서체, Canvas 오류): 프레임 안 label `card-text` "카드를 만들지 못했어요." + 기록 이동 링크 "다시 만들기". 고른 병은 유지
+- 버튼: 선 버튼(button-line) 2칸 "이미지 저장" | "공유하기", 간격 8px, 위 16px. 주요 버튼은 하단 고정에만이라 둘 다 선 버튼. 공유 API가 없으면 저장 1칸
+- 상태 한 줄(위 8px, label, `role="status"`): 저장 "카드 이미지를 내려받았어요."(muted), 공유 취소 muted, 공유 실패 warn
+- 아래: 바깥 텍스트 링크 "다음 시음회 안내 보기 ↗"(회차 JSON nextEvent), caption muted "이름과 번호는 카드에 담기지 않습니다."
+- 인앱 브라우저(카카오톡, 네이버, UA 판별): 저장 버튼 대신 body text "카드를 길게 눌러 사진에 저장해 주세요." 미리보기는 data URL `<img>` + `-webkit-touch-callout: default`. 카카오톡은 아래에 "기본 브라우저로 열기 ↗"(`kakaotalk://web/openExternal?url=`). 공유 API가 있으면 공유 버튼은 남긴다
+- 접근성: 선반 `role="radiogroup"`, 병 `role="radio"` + `aria-checked`, 로빙 tabindex, 화살표로 이동하며 고름, 읽기 이름 "{기호} {제품명}, {선호}". 카드 `<img alt>` "취향 카드. {기호} {제품명}, 집에서도 즐기고 싶은 한 병. {문장}". 영역 제목은 sr-only "취향 카드"
+
+**카드 이미지 (Canvas 2D)**
+- 1080x1350(4:5), PNG. 논리 360x450을 3배로 그려 이 문서의 px 값을 그대로 쓴다. 톤은 다크 고정(`card-*`). 라이브러리, DOM 캡처, `ctx.filter` 없음
+- 위: 큰 기호(Tasting KR 200, 92px, 자간 -.04em) 왼쪽 위 24px, 로고(logo-light, 폭 96) 오른쪽 위 32px
+- 무대: 병 높이 최대 168(=504px) 가운데 아래 정렬, 아래 24px. 바닥 빛 타원 300x52(바닥 6px), 접지 120x12(바닥 20px). 5.5 수치 그대로
+- 아래에서 위로: 바닥 줄 → 1px `card-line` 괘선(바닥 줄 위 20px) → 내 태그 문장(lead 21 `card-text`, 한 줄) → "집에서도 즐기고 싶은 한 병"(label 14 `card-muted`) → 제품명(display 30 `card-ink`, 넘치면 title 25)
+- 바닥 줄 왼쪽: 6기호(18px, 원문자 22px, 간격 14, 오일과 발사믹 사이 1x18 `card-line-2` 세로선) + 기호 아래 선호 밑선 16/10/4px. 고른 병 기호만 `card-ink`, 나머지 `card-muted`. 오른쪽: "2026.12.8  PICB"(Bricolage 13 `card-brown`), 다음 시음회 주소 글자 "vanaplace.com"(`card-muted`)
+- 태그 문장: 고른 병의 태그를 먼저, 이어서 선호가 높은 병(같으면 시음 순서)의 태그. 병마다 2개, 같은 태그는 한 번, 모두 4개까지. 두 개씩 "과/와"(받침 규칙)로 잇고 쉼표로 나눈다. 한 줄(312px)을 넘으면 뒤에서부터 하나씩 줄인다. 태그가 하나도 없으면 문장 줄 없음
+- 이름, 번호, 유형 이름, 수치, 효능은 넣지 않는다
+
+**컴포넌트 상수와 토큰**
+- `--pick-floor-w/h` 96x16px, `--pick-contact-w/h` 48x5px, `--pick-sep-col` 17px, `--pick-mark-h` 40px, `--pref-mark-3/2/1` 20/12/4px, `--develop-at` 50% 36%, `--card-enter-from` brightness(.08)(다크 고정), `--card-*`(frontmatter), `--mask` #000(7.4), `--t-develop` 800ms(7.1)
+
 ## 6. 이미지
 
 - 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`
@@ -535,9 +589,10 @@ components:
 | t-light | 460ms | 병 노출, 슬라이드 글 영역, 선호 점 크기(정규화 420→460) |
 | t-lamp | 620ms | 선호 플레어, 상세 병 점등, 바닥 빛 세기(정규화 600→620) |
 | t-enter | 1400ms | 입장 사진 노출 |
+| t-develop | 800ms | 취향 카드 현상 (7.4) |
 
 - CSS transition과 keyframes만. 모션 라이브러리 없음. 결과 공개, 취향 카드도 CSS로 해결하고, 부족하면 decisions.md에 이유를 적고 1개만 도입
-- 무한 반복은 저장 중 숨쉬기(900ms alternate) 하나뿐: 상단 저장 상태 점, 레일 저장 대기 밑선, 기록 마치기 보내는 중 점, 결과 불러오는 중과 서버 반영 대기 점(5.14)
+- 무한 반복은 저장 중 숨쉬기(900ms alternate) 하나뿐: 상단 저장 상태 점, 레일 저장 대기 밑선, 기록 마치기 보내는 중 점, 결과 불러오는 중과 서버 반영 대기 점(5.14), 취향 카드 만드는 중 점(5.16)
 
 ### 7.2 연출 포인트 1: 입장 (b.html 그대로)
 
@@ -569,7 +624,12 @@ components:
   - 숫자는 카운트업 없이 처음부터 최종값. 최애 무대, 향미, 메모, 잠긴 묶음에는 연출이 없다
   - 20초 갱신: 연출 없이 칸 비율과 이름표 위치만 t-fast, 숫자와 집계 시각은 바로 (5.15)
   - 움직임 줄이기, `?static`: 재생하지 않고 막대를 바로 최종 상태로 그리며 열린 묶음을 모두 본 것으로 기록한다(7.5)
-- 취향 카드(P2, 선택 4에서 확정, 방향 지침): 카드가 한 번 "현상"된다. 입장과 같은 `enter-from` → 원래, 800ms ease-light. 저장 이미지에는 모션이 없다. TODO(확정 필요)
+- 취향 카드(선택 4 A안 확정, 12/2): 카드가 한 번 "현상"된다
+  - 대상: 회차마다 처음 만들어지는 카드 한 번. 기록 localStorage `vp-card-developed:<회차>`("1", 읽기와 쓰기 try/catch). 이미 고른 병이 있는 채로 처음 열어도 한 번
+  - 순서: 누른 병이 불 꺼진 값 → 원래 밝기, 바닥 빛 0 → 1(t-lamp ease-light) → 240ms 뒤 카드와 버튼이 하단 탭 위 16px에 들어오게 부드럽게 내림(5.6 선호 선택 뒤 스크롤과 같은 방식) → 약 760ms에 현상
+  - 현상: 병 자리(50% 36%)에서 방사형 마스크가 번진다(입장의 `--lit` 0% → 140%, 가장자리 +34%, `--mask`) + `enter-from` → 원래, `t-develop`(800ms) ease-light. 끝나면(animationend) 클래스를 지운다
+  - 다시 고르면: 새 병으로 빛이 옮겨 가고(t-lamp) 카드는 불투명도만 t-view로 바뀐다
+  - 저장 이미지에는 모션이 없다. 움직임 줄이기, `?static`: 빛과 카드가 바로 최종 상태, 스크롤 즉시, 현상한 것으로 기록
 - 화면 전환: 불투명도만 t-view ease-light. filter는 고정 바의 기준을 바꾸므로 화면 단위에 쓰지 않는다
   - 목록과 상세 사이(시음 순서, 내 기록 ↔ 상세, 12/2): 들어가는 화면의 본문(main)만 이 페이드, 나가는 화면은 즉시 사라진다. 상단 바와 이전/다음 바는 페이드 없이 바로 바뀐다. 병 공유 요소 전환(View Transitions)과 위치 이동은 쓰지 않는다(노출 성격, iOS 18 미만과 인앱 브라우저 미지원). 상세 이전/다음은 본문 페이드 없이 병 점등(아래)만으로 병이 바뀐 것을 알린다
 - 상세 병 점등: 80ms 지연 후 t-lamp ease-light, `lamp-from`(다크 `brightness(.15)`, 라이트 `brightness(1.18) saturate(.3)`) + 불투명도 .4 → 원래
@@ -619,6 +679,11 @@ components:
   - 잠긴 병 읽기 이름: "기록함", "기록 전"
   - 하단 탭 결과 부제: `resultsPartial` "발사믹 3종 뒤" → "오일 열림"으로 교체, 발사믹만 열림 "발사믹 열림" 추가 (resultsLocked "오일 3종 뒤", resultsOpen "열림"은 그대로)
   - 쓰지 않음: `refreshing` "새로 불러오는 중"(20초 갱신은 표시 없이 값만 바뀐다), `distribution` "선호 분포"는 이름표 목록 읽기 이름("{제품명} 선호 분포")에만
+- 취향 카드 문구(선택 4 A안, 12/2): `copy.records.pick`, `copy.records.card`. 고르기 안내와 버튼 상태는 해요체, 조건과 사실(잠금, 빈 카드 자리, 이름과 번호 안내)은 습니다체
+  - 선반: "집에서도 즐기고 싶은 한 병"(제목, 카드에도 씀), "고른 병으로 취향 카드를 만들어요.", "매우 좋음을 준 {symbol} {name}부터 비춰 두었어요.", "한 병을 골라 주세요.", "이 병으로 고르기", 잠금 "6종을 모두 기록하면 한 병을 고르고 취향 카드를 만들 수 있습니다.", 기록 기간 끝 "기록 기간이 끝나 여기서는 바꿀 수 없습니다.", 서버 거부 "고르지 못했어요. 다시 눌러 주세요."
+  - 카드: "취향 카드"(sr 제목), "한 병을 고르면 이 자리에 카드가 만들어집니다.", "카드를 만드는 중", "카드를 만들지 못했어요.", "다시 만들기", "이미지 저장", "공유하기", "카드 이미지를 내려받았어요.", "공유를 취소했어요.", "공유하지 못했어요. 이미지 저장으로 내려받을 수 있어요.", "카드를 길게 눌러 사진에 저장해 주세요.", "기본 브라우저로 열기", "이름과 번호는 카드에 담기지 않습니다."
+  - 공유 문구: "VANAPLACE 시음회에서 고른 한 병, {name}" + 줄바꿈 + 다음 시음회 안내 라벨과 링크. 대체 텍스트 "취향 카드. {symbol} {name}, 집에서도 즐기고 싶은 한 병. {sentence}"
+  - 재사용: "이어서 기록하기", "{symbol} {name}부터", 구매 링크 문구, 선호 이름, 새 탭 읽기 꼬리, 다음 시음회 라벨(회차 JSON)
 - 금지: 느낌표, "~해보세요!", "특별한", "완벽한" 같은 수식어, 이모지, 번역투("~를 통해", "~하는 것이 가능합니다"), 습니다체 안내의 기계적 반복, 섹션마다 붙는 영문 eyebrow
 
 ## 10. Do's and Don'ts (금지 패턴)
