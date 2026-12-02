@@ -146,6 +146,15 @@ export interface ApiClient {
    * 바뀌기 전까지 같은 Set을 돌려준다 (useSyncExternalStore 스냅숏). 변화는 subscribeSaveStatus, subscribeSession으로 알 수 있다
    */
   getPendingProductIds(eventId: string): ReadonlySet<ProductId>
+  /**
+   * 등록된 세션이 서버에 아직 있는지 results로 확인한다 (decisions.md 2026-12-02. 운영자가 참석자 행을 지운 기기)
+   * - 회차별로 이 클라이언트(페이지 로드)에서 처음 부를 때만 본다. 그때 registered가 아니면(입장 전, 등록 중, 실패) 확인하지 않는다
+   *   이후 등록은 이번 로드의 서버 응답으로 끝나므로 다시 볼 필요가 없다
+   * - 오프라인이면 연결이 돌아올 때 한 번 시도한다
+   * - invalid_token이면 failed로 바꾼다 (쓰기 거부와 같은 규칙). 그 밖의 오류와 성공 응답은 버린다
+   * - 큐를 거치지 않고 transport로 바로 보낸다 (보내지 않은 기록이 있어도 기다리지 않음)
+   */
+  verifySession(eventId: string): Promise<void>
   dispose(): void
 }
 
@@ -208,6 +217,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return next
   }
 
+  /**
+   * 서버가 참석자를 모름(invalid_token: 운영자가 참석자 행을 지움 등): 등록 실패로 바꿔 다시 입장을 안내한다
+   * 그 사이 다른 사람으로 입장했거나(토큰이 바뀜) 이미 실패, 등록 중이면 건드리지 않는다
+   */
+  function markTokenRejected(eventId: string, token: string): void {
+    const s = peekSession(eventId)
+    if (!s || s.token !== token || s.registration !== 'registered') return
+    updateSession(eventId, (cur) => ({ ...cur, registration: 'failed', joinError: 'invalid_token' }))
+  }
+
+  /** 이번 로드에서 등록이 끝난 횟수 (회차별). 확인 응답이 오기 전에 다시 입장해 같은 토큰으로 등록되면 옛 응답을 버린다 */
+  const joinedCount = new Map<string, number>()
+
   /** saveRating이 재시도 불가 오류로 버려진 횟수와 마지막 오류 (flushAll 결과 판단) */
   let ratingRejects = 0
   let lastRatingReject: ApiFailure | undefined
@@ -245,13 +267,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         lastRatingReject = error
       }
       if (req.action !== 'join') {
-        // 서버가 참석자를 모름(운영자가 참석자 행을 지움 등): 등록 실패로 바꿔 다시 입장을 안내한다
         // 기록은 세션에 그대로 남고(거부된 저장 내용도 이미 세션에 반영돼 있다), 남은 요청은 isHeld로 보류된다
         // 다시 입장하면 onJoined가 서버에 없는 기록을 다시 보낸다
-        if (error !== 'invalid_token') return
-        const s = peekSession(req.eventId)
-        if (!s || s.token !== req.token || s.registration !== 'registered') return
-        updateSession(req.eventId, (cur) => ({ ...cur, registration: 'failed', joinError: error }))
+        if (error === 'invalid_token') markTokenRejected(req.eventId, req.token)
         return
       }
       // 전송 중 다시 입장해 최신 입력이 남아 있으면 그 결과를 기다린다
@@ -293,6 +311,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // 수신 동의는 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값)
     const consentSms = queue.hasPending(profileKey(eventId, token)) ? s.consentSms : data.consentSms
     const next: Session = { eventId, token, registration: 'registered', consentSms, records, savedAt: new Date(clock.now()).toISOString() }
+    joinedCount.set(eventId, (joinedCount.get(eventId) ?? 0) + 1)
     setSession(eventId, next)
     resendLocalRecords(eventId, token, records, fromServer, pending)
   }
@@ -485,6 +504,44 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return transport({ action: 'results', token: session.token, eventId })
   }
 
+  /** 회차별 확인 여부 (이번 로드에서 한 번만) */
+  const verifyStarted = new Set<string>()
+  const verifyOffline = new Map<string, () => void>()
+
+  async function sendVerify(eventId: string): Promise<void> {
+    const session = getSession(eventId)
+    if (!session || session.registration !== 'registered') return
+    const { token } = session
+    const joined = joinedCount.get(eventId) ?? 0
+    let out: ApiResult<unknown>
+    try {
+      out = await transport({ action: 'results', token, eventId })
+    } catch {
+      return
+    }
+    if (out.ok || out.error !== 'invalid_token') return
+    if ((joinedCount.get(eventId) ?? 0) !== joined) return
+    markTokenRejected(eventId, token)
+  }
+
+  function verifySession(eventId: string): Promise<void> {
+    if (verifyStarted.has(eventId)) return Promise.resolve()
+    verifyStarted.add(eventId)
+    const session = getSession(eventId)
+    if (!session || session.registration !== 'registered') return Promise.resolve()
+    if (env.isOnline()) return sendVerify(eventId)
+    // 오프라인: 연결이 돌아오면 한 번 (그때 상태로 다시 판단)
+    verifyOffline.set(
+      eventId,
+      env.onOnline(() => {
+        verifyOffline.get(eventId)?.()
+        verifyOffline.delete(eventId)
+        void sendVerify(eventId)
+      }),
+    )
+    return Promise.resolve()
+  }
+
   return {
     mode,
     join,
@@ -517,7 +574,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     flushProduct,
     flushAll,
     getPendingProductIds,
-    dispose: () => queue.dispose(),
+    verifySession,
+    dispose: () => {
+      verifyOffline.forEach((off) => off())
+      verifyOffline.clear()
+      queue.dispose()
+    },
   }
 }
 

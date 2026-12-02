@@ -32,6 +32,7 @@ export const flushPending: ApiClient['flushPending'] = () => getApiClient().flus
 export const flushProduct: ApiClient['flushProduct'] = (...args) => getApiClient().flushProduct(...args)
 export const flushAll: ApiClient['flushAll'] = (...args) => getApiClient().flushAll(...args)
 export const getPendingProductIds: ApiClient['getPendingProductIds'] = (...args) => getApiClient().getPendingProductIds(...args)
+export const verifySession: ApiClient['verifySession'] = (...args) => getApiClient().verifySession(...args)
 
 /** 'mock'이면 목 API (개발 표시용) */
 export function getApiModeInUse(): ApiClient['mode'] {

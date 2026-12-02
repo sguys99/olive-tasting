@@ -7,7 +7,7 @@ import { createMockServer, createMockTransport, MOCK_KEYS } from './mock.ts'
 import { QUEUE_STORAGE_KEY } from './queue.ts'
 import { sessionKey, type Session } from './session.ts'
 import { createMemoryStorage } from './storage.ts'
-import { createFakeClock, createFakeEnv, deferred, type FakeClock } from './test-helpers.ts'
+import { createFakeClock, createFakeEnv, deferred, flushPromises, type FakeClock } from './test-helpers.ts'
 import type { ApiFailure, ApiRequest, Transport } from './types.ts'
 
 const EVENT = '20261208-picb'
@@ -23,7 +23,10 @@ interface SetupOptions {
   fail?: (req: ApiRequest) => ApiFailure | null
 }
 
-/** hold()를 부르면 그 뒤 join 응답을 release()까지 붙잡는다 */
+/**
+ * hold()를 부르면 그 뒤 join 응답을 release()까지 붙잡는다 (서버 처리도 release 뒤)
+ * holdResults()는 results를 서버가 처리한 뒤 응답만 releaseResults()까지 붙잡는다
+ */
 function setup(options: SetupOptions = {}) {
   const serverStorage = options.serverStorage ?? createMemoryStorage()
   const storage = options.storage ?? createMemoryStorage()
@@ -40,10 +43,13 @@ function setup(options: SetupOptions = {}) {
   })
   const sent: ApiRequest[] = []
   let gate: ReturnType<typeof deferred<void>> | undefined
+  let resultsGate: ReturnType<typeof deferred<void>> | undefined
   const transport = (async (req: ApiRequest) => {
     sent.push(req)
     if (req.action === 'join' && gate) await gate.promise
-    return mock(req)
+    const out = mock(req)
+    if (req.action === 'results' && resultsGate) await resultsGate.promise
+    return out
   }) as Transport
   const client = createApiClient({ transport, mode: 'mock', storage, clock, env, random: () => 0.5 })
   return {
@@ -57,6 +63,11 @@ function setup(options: SetupOptions = {}) {
     release: () => {
       gate?.resolve()
       gate = undefined
+    },
+    holdResults: () => void (resultsGate = deferred<void>()),
+    releaseResults: () => {
+      resultsGate?.resolve()
+      resultsGate = undefined
     },
   }
 }
@@ -395,5 +406,129 @@ describe('참석자 행이 지워진 세션 (invalid_token)', () => {
     await clock.advance(1_000)
     expect(next.client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
     expect(actions(next.sent)).toEqual(['join'])
+  })
+})
+
+describe('화면을 열 때 등록 세션 확인 (verifySession)', () => {
+  const order = getEvent(EVENT)?.order ?? []
+
+  /** 6종을 기록해 서버 확인까지 받은 뒤, 같은 기기 저장소로 새로고침한 클라이언트 */
+  async function reloadedRegistered(options: { deleted: boolean; fail?: SetupOptions['fail'] }) {
+    const storage = createMemoryStorage()
+    const first = setup({ storage })
+    first.client.join(EVENT, PERSON)
+    order.forEach((id) => first.client.saveRating(EVENT, id, { rating: 3 }))
+    await first.clock.advance(RATING_COALESCE_MS + 1_000)
+    const token = first.client.getSession(EVENT)?.token ?? ''
+    expect(first.client.getSession(EVENT)?.registration).toBe('registered')
+    first.client.dispose()
+    if (options.deleted) deleteParticipant(first.serverStorage, token, true)
+    const next = setup({
+      storage,
+      serverStorage: first.serverStorage,
+      clock: first.clock,
+      ...(options.fail ? { fail: options.fail } : {}),
+    })
+    return { ...next, token }
+  }
+
+  it('서버에서 지운 참석자면 failed로 바꾸고 기록은 지킨다', async () => {
+    const { client, sent, token } = await reloadedRegistered({ deleted: true })
+    await client.verifySession(EVENT)
+    expect(sent).toEqual([{ action: 'results', token, eventId: EVENT }])
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ token, registration: 'failed', joinError: 'invalid_token' })
+    expect(Object.keys(session?.records ?? {})).toHaveLength(6)
+  })
+
+  it('참석자가 있으면 그대로 registered, 회차별로 한 번만 확인한다', async () => {
+    const { client, sent } = await reloadedRegistered({ deleted: false })
+    await client.verifySession(EVENT)
+    await client.verifySession(EVENT)
+    await client.verifySession(EVENT)
+    expect(actions(sent)).toEqual(['results'])
+    expect(client.getSession(EVENT)?.registration).toBe('registered')
+  })
+
+  it('네트워크 오류, 시간 초과, 혼잡은 무시하고 registered 유지 (다시 확인하지 않음)', async () => {
+    for (const error of ['network', 'timeout', 'busy'] as const) {
+      const { client, sent } = await reloadedRegistered({ deleted: true, fail: (req) => (req.action === 'results' ? error : null) })
+      await client.verifySession(EVENT)
+      await client.verifySession(EVENT)
+      expect(actions(sent)).toEqual(['results'])
+      expect(client.getSession(EVENT)?.registration).toBe('registered')
+    }
+  })
+
+  it('세션 없음, 등록 중(pending), 실패(failed)면 확인하지 않는다', async () => {
+    const none = setup()
+    await none.client.verifySession(EVENT)
+    expect(none.sent).toHaveLength(0)
+
+    // 등록 중에 처음 열고, 이번 로드에서 등록이 끝나도 다시 확인하지 않는다 (방금 서버 응답으로 등록됨)
+    const pending = setup()
+    pending.hold()
+    pending.client.join(EVENT, PERSON)
+    await pending.client.verifySession(EVENT)
+    pending.release()
+    await pending.clock.advance(1_000)
+    expect(pending.client.getSession(EVENT)?.registration).toBe('registered')
+    await pending.client.verifySession(EVENT)
+    expect(actions(pending.sent)).toEqual(['join'])
+
+    const { client, token } = await reloadedRegistered({ deleted: false })
+    const s = client.getSession(EVENT)
+    if (!s) throw new Error('no session')
+    client.dispose()
+    const storage = createMemoryStorage({ [sessionKey(EVENT)]: JSON.stringify({ v: 2, ...s, registration: 'failed', joinError: 'invalid_input' }) })
+    const failed = setup({ storage })
+    await failed.client.verifySession(EVENT)
+    expect(failed.sent).toHaveLength(0)
+    expect(failed.client.getSession(EVENT)).toMatchObject({ token, registration: 'failed' })
+  })
+
+  it('응답 전에 다른 사람으로 입장하면 새 세션을 건드리지 않는다', async () => {
+    const { client, clock, token, holdResults, releaseResults } = await reloadedRegistered({ deleted: true })
+    holdResults()
+    const verifying = client.verifySession(EVENT)
+    client.clearSession(EVENT)
+    client.join(EVENT, { ...PERSON, name: '임꺽정' })
+    await clock.advance(1_000)
+    const other = client.getSession(EVENT)
+    expect(other?.token).not.toBe(token)
+    expect(other?.registration).toBe('registered')
+    releaseResults()
+    await verifying
+    expect(client.getSession(EVENT)).toMatchObject({ token: other?.token, registration: 'registered' })
+  })
+
+  it('응답 전에 실패 → 같은 토큰으로 다시 등록되면 옛 invalid_token 응답을 버린다', async () => {
+    const { client, clock, token, holdResults, releaseResults } = await reloadedRegistered({ deleted: true })
+    holdResults()
+    const verifying = client.verifySession(EVENT)
+    // 쓰기 거부로 먼저 failed가 되고, 다시 입장해 같은 토큰으로 서버에 등록된다
+    client.saveRating(EVENT, order[0] ?? '', { rating: 1 })
+    await clock.advance(RATING_COALESCE_MS + 1_000)
+    expect(client.getSession(EVENT)?.registration).toBe('failed')
+    client.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+    releaseResults()
+    await verifying
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'registered' })
+  })
+
+  it('오프라인이면 건너뛰고, 연결이 돌아오면 한 번 확인한다', async () => {
+    const { client, env, sent, token } = await reloadedRegistered({ deleted: true })
+    env.online = false
+    await client.verifySession(EVENT)
+    expect(sent).toHaveLength(0)
+    env.goOnline()
+    await flushPromises()
+    expect(actions(sent)).toEqual(['results'])
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'failed', joinError: 'invalid_token' })
+    env.goOnline()
+    await flushPromises()
+    expect(actions(sent)).toEqual(['results'])
   })
 })

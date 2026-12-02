@@ -2,13 +2,19 @@
 // 세션은 src/api가 localStorage와 함께 관리한다. 화면은 이 훅으로 읽고, 바뀌면 다시 그린다
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { getSession, subscribeSession, type Session } from '../api/index.ts'
+import { getSession, subscribeSession, verifySession, type Session } from '../api/index.ts'
 import { copy } from '../content/index.ts'
 import { registrationNotice } from '../lib/entry.ts'
 import { showToast } from './toast.ts'
 
-/** 회차 세션. 입장 전이면 null. 등록 상태(registration)가 바뀌면 다시 그린다 */
+/**
+ * 회차 세션. 입장 전이면 null. 등록 상태(registration)가 바뀌면 다시 그린다
+ * 처음 쓰는 화면에서 등록된 세션이 서버에 아직 있는지 한 번 확인한다 (지워졌으면 failed → 다시 입장 안내)
+ */
 export function useSession(eventId: string): Session | null {
+  useEffect(() => {
+    void verifySession(eventId)
+  }, [eventId])
   return useSyncExternalStore(
     (listener) => subscribeSession(eventId, listener),
     () => getSession(eventId),
