@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+    if (q.has('clean')) h.classList.add('is-clean');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/pairing/ → ../../../public/fonts/, 배포(dist/mockups/pairing/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(예시 메뉴, 메모)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>어울리는 음식 A, 코스 한 접시</title>
+<meta name="description" content="제품 상세 어울리는 음식 시안 A. 오늘 코스에서 이 병과 어울린 메뉴 하나와 코스 순서만 보인다.">
+<style>
+/* =========================================================
+   어울리는 음식 A: 코스 한 접시
+   확정 상세(DESIGN.md 5.13, src/pages/ProductDetail.tsx) 그대로에서 "어울리는 음식" 본문만 바꾼다
+   메뉴 이름(heading-sm 400, 행간 1.7, text) 한 줄 + 코스 순서(label muted) 한 줄. 소개서 추천은 보이지 않는다
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --lamp-from: brightness(.15);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --bar-h: 56px; --pager-h: 64px; --note-h: 32px;
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-lamp: 620ms;
+  --stage-mark-top: 4px; --head-top: 12px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --lamp-from: brightness(1.18) saturate(.3);
+  --stage-mark-top: 16px; --head-top: 32px;
+}
+.is-clean { --note-h: 0px; }
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+/* 스크립트 없이도 움직임 줄이기 (DESIGN.md 7.5). ?static은 위 .is-static */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 100px; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, p, dl, dd { margin: 0; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+.label-en {
+  font-family: var(--f-en); font-size: 12px; font-weight: 500; letter-spacing: .18em; line-height: 1.4;
+  text-transform: uppercase; color: var(--muted); font-variation-settings: "wdth" 90;
+}
+
+/* ---------- 시안 메모 띠: 제품 화면이 아니라 비교용 표시. ?clean이면 숨김 ---------- */
+.mock-note {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; height: var(--note-h); padding: 0 var(--g);
+  background: var(--bg-2); font-size: 13px; line-height: 1.5; color: var(--brown); white-space: nowrap; overflow: hidden;
+}
+.mock-note b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.is-clean .mock-note { display: none; }
+
+/* ---------- 상세 상단 바 (4.3, 5.2) ---------- */
+.head { position: sticky; top: 0; z-index: 15; background: var(--bg); }
+.d-top { display: flex; justify-content: space-between; align-items: center; height: var(--bar-h); padding: 0 var(--g); }
+.d-close { min-height: 44px; min-width: 44px; display: inline-flex; text-decoration: none; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); transition: color var(--t-fast) ease; }
+.d-close:hover { color: var(--ink); }
+.d-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.top-r { display: inline-flex; align-items: center; gap: 16px; }
+.d-pos { display: inline-flex; align-items: baseline; gap: 16px; font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* ---------- 무대 (5.5): 272px, 병 200px. 라이트는 화면 폭 띠 ---------- */
+.d-stage { position: relative; height: 272px; display: grid; place-items: end center; padding-bottom: 24px; margin: 0 var(--g); background: var(--stage); }
+:root[data-theme="light"] .d-stage { margin: 0; }
+.d-stage::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 300px; height: 52px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%); opacity: var(--lux, .5);
+}
+.d-stage::after {
+  content: ""; position: absolute; left: 50%; bottom: 20px; width: 120px; height: 12px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1;
+}
+.d-stage .mark {
+  position: absolute; left: 0; top: var(--stage-mark-top); z-index: 1; font-family: var(--f-mark); font-weight: 200; font-size: 92px;
+  line-height: 1; letter-spacing: -.04em; color: var(--ink); font-feature-settings: "tnum";
+}
+:root[data-theme="light"] .d-stage .mark { left: var(--g); }
+.d-stage .bottle { position: relative; z-index: 2; height: 200px; width: auto; animation: lamp var(--t-lamp) var(--ease-light) 80ms both; }
+@keyframes lamp { from { filter: var(--lamp-from); opacity: .4; } to { filter: none; opacity: 1; } }
+
+/* ---------- 상세 본문 (5.13) ---------- */
+.d-body { padding: var(--head-top) var(--g) calc(120px + env(safe-area-inset-bottom)); }
+.d-body h1 { font-size: 30px; line-height: 1.3; font-weight: 400; letter-spacing: -.03em; color: var(--ink); }
+.d-en { margin-top: 8px; font-family: var(--f-en); font-size: 15px; line-height: 1.45; font-weight: 300; letter-spacing: .02em; color: var(--muted); font-variation-settings: "wdth" 90; }
+.d-origin { display: flex; gap: 12px; align-items: baseline; margin-top: 16px; font-size: 15px; line-height: 1.5; color: var(--brown); }
+.d-origin i { flex: none; width: 24px; height: 1px; background: var(--line-2); align-self: center; }
+.d-lead { margin-top: 32px; font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.d-sec { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 20px; }
+.d-sec > h2 { margin-bottom: 16px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.d-story { font-size: 16px; line-height: 1.8; color: var(--text); }
+.d-prod { margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.metrics > div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.metrics > div:first-child { padding-top: 4px; }
+.metrics dt { padding-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.metrics dd { min-width: 0; font-family: var(--f-en); font-size: 21px; line-height: 1.35; font-weight: 400; letter-spacing: -.015em; color: var(--ink); font-variation-settings: "wdth" 90; }
+.metrics dd small { display: block; margin-top: 4px; font-family: var(--f-ko); font-size: 13px; line-height: 1.5; letter-spacing: 0; color: var(--muted); }
+
+/* ---------- 어울리는 음식: A 코스 한 접시 ---------- */
+.pair-dish { font-size: 17px; line-height: 1.7; font-weight: 400; letter-spacing: -.01em; color: var(--text); }
+.pair-when { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pair-later { font-size: 16px; line-height: 1.65; color: var(--muted); }
+
+/* ---------- 내 기록 (5.13) ---------- */
+.rec { display: grid; gap: 12px; }
+.rec-pref { display: flex; align-items: center; gap: 12px; font-size: 19px; line-height: 1.4; letter-spacing: -.01em; color: var(--ink); }
+.rec-pref i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.rec-tags { font-size: 15px; line-height: 1.5; color: var(--text); }
+.rec-memo { padding-left: 16px; border-left: 1px solid var(--line-2); font-size: 16px; color: var(--text); }
+.rec-empty { font-size: 15px; line-height: 1.5; color: var(--muted); }
+.rec-go { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--text); text-decoration: none; }
+.rec-go span { border-bottom: 1px solid var(--line-2); transition: border-color var(--t-fast) ease; }
+.rec-go:hover span { border-bottom-color: var(--ink); }
+
+/* ---------- 구매 (5.11) ---------- */
+.d-shop { margin-top: 32px; }
+.btn-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 0 20px;
+  border: 1px solid var(--line-2); color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.005em; text-decoration: none;
+  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, transform var(--t-press) ease;
+}
+.btn-line .arr { transition: transform var(--t-fast) var(--ease-out); }
+.btn-line:hover { border-color: var(--text); background: var(--wash-1); }
+.btn-line:hover .arr { transform: translateX(3px); }
+.btn-line:active { transform: scale(.985); background: var(--wash-2); }
+.shop-extra { display: flex; gap: 24px; margin-top: 4px; }
+.t-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / calc(100% - 22px) 1px no-repeat; transition: background-image var(--t-fast) ease; }
+.t-link:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+
+/* ---------- 이전/다음 (5.13) ---------- */
+.d-nav { bottom: 0; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.d-nav button { min-width: 0; min-height: var(--pager-h); display: flex; align-items: center; gap: 8px; padding: 0 var(--g); font-size: 15px; color: var(--text); transition: background-color var(--t-fast) ease, color var(--t-fast) ease; }
+.d-nav button:hover { color: var(--ink); }
+.d-nav button:active { background: var(--bg-2); }
+.d-nav button + button { justify-content: flex-end; border-left: 1px solid var(--line); }
+.d-nav .m { font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1; color: var(--ink); }
+.d-nav .m.c { font-size: 25px; }
+.d-nav .arr { color: var(--muted); }
+.d-nav button[disabled] { color: var(--dim); cursor: default; }
+.d-nav button[disabled] .m, .d-nav button[disabled] .arr { color: var(--dim); }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--pager-h) + 12px + env(safe-area-inset-bottom)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- 시안 메모 (본문 아래, 제품 화면 아님) ---------- */
+.mock-notes { margin-top: 64px; padding: 20px var(--g) 24px; margin-left: calc(var(--g) * -1); margin-right: calc(var(--g) * -1); background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock-notes h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock-notes ul { margin: 8px 0 0; padding-left: 16px; }
+.mock-notes li + li { margin-top: 4px; }
+.mock-notes a { color: var(--text); }
+.is-clean .mock-notes { display: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="head">
+    <p class="mock-note" aria-hidden="true"><span><b>시안 A</b>코스 한 접시</span><span>코스 메뉴는 예시</span></p>
+    <div class="d-top">
+      <a class="d-close" href="index.html">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>
+        <span>시음 순서로</span>
+      </a>
+      <span class="top-r">
+        <span class="d-pos" id="d-pos"></span>
+        <button type="button" class="theme-btn" data-theme-toggle>
+          <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+          <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+        </button>
+      </span>
+    </div>
+  </header>
+  <main id="main"></main>
+  <nav class="d-nav fixed-w" aria-label="이전, 다음 제품">
+    <button type="button" id="d-prev"></button>
+    <button type="button" id="d-next"></button>
+  </nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+/* 제품: src/content/products/*.json 그대로. 코스(course, courseNo)만 예시 값 (운영팀 12/3 제공 예정, 실제 PICB 메뉴 아님) */
+const SHOP = "https://vanaplace.com/shop_view/?utm_source=tasting&utm_medium=qr&utm_campaign=20261208_picb&idx=";
+const PRODUCTS = {
+  trofico: {
+    symbol: "①", pos: 1, nameKo: "트로피코 4Drops", nameEn: "Trofico 4Drops Extra Virgin Olive Oil",
+    producer: "Trofico S.A. (탐포스 가문)", origin: "그리스 네 지역 블렌딩", tagline: "풀 내음 뒤로 번지는 은은한 과일 향",
+    story: "1952년 그리스 아그리니오에서 올리브 가공을 시작한 탐포스 가문이 3대째 만드는 오일입니다. 크레타, 펠로폰네소스, 그리스 북부와 중부, 네 지역에서 손으로 거둔 유기농 올리브를 블렌딩해 27도 이하에서 천천히 압착합니다. 네 지역의 서로 다른 떼루아가 한 병 안에서 균형을 이룹니다.",
+    metrics: [
+      { label: "산도", value: "0.5% 이하", note: "엑스트라 버진 기준 0.8% 이하" },
+      { label: "원료", value: "유기농 올리브 100%" },
+      { label: "압착", value: "27°C 이하 저온 압착" },
+      { label: "수상", value: "런던 IOOC 2024 플래티넘" }
+    ],
+    suggestedPairing: null,
+    course: "구운 채소와 리코타", courseNo: "첫 번째",
+    image: { src: "../assets/bottle-trofico.webp", w: 482, h: 1200 },
+    shop: { idx: 1, extra: [{ idx: 2, label: "100ml" }] },
+    record: null,
+    prev: null, next: "mg200"
+  },
+  mg200: {
+    symbol: "②", pos: 2, nameKo: "바실라키스 MG200", nameEn: "Vassilakis MG200 My Olive Oil",
+    producer: "Vassilakis Estate (바실라키스 가문)", origin: "크레타 미라벨로, 그리스", tagline: "부드럽고 둥근, 매일 곁에 두는 맛",
+    story: "1865년 크레타 북동부 미라벨로 계곡에 이 지역 최초의 석조 올리브 압착소를 세운 바실라키스 가문이 다섯 세대째 같은 땅을 지키고 있습니다. 석회암 토양과 해양성 기후에서 자란 코로네이키 품종을 손으로 수확합니다. MG200은 열매가 초록에서 보라로 물드는 시기에 거둬 쓴맛과 매운맛이 덜하고 질감이 부드럽습니다.",
+    metrics: [
+      { label: "산도", value: "0.29%", note: "엑스트라 버진 기준 0.8% 이하" },
+      { label: "폴리페놀", value: "844 mg/kg" },
+      { label: "과산화물가", value: "5.9", note: "엑스트라 버진 기준 20 이하" },
+      { label: "품종", value: "코로네이키" },
+      { label: "수확", value: "중기 수확 (Mid Harvest)" }
+    ],
+    suggestedPairing: "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜",
+    course: "부라타와 구운 토마토", courseNo: "두 번째",
+    image: { src: "../assets/bottle-vassilakis-mg200.webp", w: 232, h: 545 },
+    shop: { idx: 4, extra: [] },
+    record: { pref: "좋음", lux: .8, tags: ["부드러움", "고소함"], memo: "토마토와 먹으니 더 둥글게 느껴짐" },
+    prev: "trofico", next: null
+  }
+};
+const NEXT_OUT = { symbol: "③", nameKo: "바실라키스 EG200" };
+
+const $ = s => document.querySelector(s);
+const root = document.documentElement;
+const q = new URLSearchParams(location.search);
+const calm = () => root.classList.contains("is-static");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const circ = s => /[①-⑨]/.test(s) ? " c" : "";
+
+/* ===== 어울리는 음식: 시안 A =====
+   코스 메뉴 하나만. 코스 순서는 메뉴 아래 보조 한 줄로 "오늘" 맥락을 준다
+   코스 값이 없는 병은 지금 구현(pickPairing)처럼 소개서 추천, 그것도 없으면 안내 문구(copy.detail.noPairing) */
+function renderPairing(p) {
+  if (!p.course && p.suggestedPairing) return `<p class="pair-dish">${esc(p.suggestedPairing)}</p>`;
+  if (!p.course) return `<p class="pair-later">오늘 코스와의 페어링은 행사 당일 테이블에서 안내합니다.</p>`;
+  return `
+        <p class="pair-dish">${esc(p.course)}</p>
+        <p class="pair-when">오늘 코스 중 ${esc(p.courseNo)} 접시</p>`;
+}
+const MOCK_NOTES = `
+      <li>오늘 코스에서 이 병과 어울린 메뉴 하나만 보입니다. 소개서 추천(바실라키스 MG200의 "샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜")은 화면에서 빠집니다.</li>
+      <li>메뉴 이름 아래 한 줄 "오늘 코스 중 두 번째 접시"로 테이블에 나온 접시와 바로 맞춰 볼 수 있게 했습니다. 순서 값이 없으면 이 줄은 그리지 않습니다.</li>
+      <li>① 트로피코와 ② 바실라키스 MG200이 같은 모양입니다. 소개서 추천이 있든 없든 화면이 같습니다.</li>`;
+
+function renderRecord(r) {
+  if (!r) return `
+      <div class="rec">
+        <p class="rec-empty">아직 기록 전이에요</p>
+        <a class="rec-go" href="#"><span>이 병 기록하기</span></a>
+      </div>`;
+  return `
+      <div class="rec">
+        <p class="rec-pref"><i aria-hidden="true"></i>${esc(r.pref)}</p>
+        ${r.tags.length ? `<p class="rec-tags">${r.tags.map(esc).join(", ")}</p>` : ""}
+        ${r.memo ? `<p class="rec-memo">${esc(r.memo)}</p>` : ""}
+        <a class="rec-go" href="#"><span>기록 고치기</span></a>
+      </div>`;
+}
+
+function render(id, keepScroll) {
+  const p = PRODUCTS[id];
+  $("#d-pos").innerHTML = `<span class="label-en">Olive oil</span><span><span class="sr-only">6병 중 ${p.pos}번째</span><span aria-hidden="true">${p.pos} / 6</span></span>`;
+  $("#main").innerHTML = `
+    <div class="d-stage" style="--lux:${p.record ? p.record.lux : .5}">
+      <span class="mark" aria-hidden="true">${p.symbol}</span>
+      <img class="bottle" src="${p.image.src}" width="${p.image.w}" height="${p.image.h}" alt="${esc(p.nameKo)} 병">
+    </div>
+    <article class="d-body">
+      <h1><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</h1>
+      <p class="d-en" lang="en">${esc(p.nameEn)}</p>
+      <p class="d-origin"><i aria-hidden="true"></i>${esc(p.origin)}</p>
+      <p class="d-lead">${esc(p.tagline)}</p>
+
+      <section class="d-sec" aria-labelledby="s-story">
+        <h2 id="s-story">생산자와 산지</h2>
+        <p class="d-story">${esc(p.story)}</p>
+        <p class="d-prod">${esc(p.producer)}</p>
+      </section>
+
+      <section class="d-sec" aria-labelledby="s-metrics">
+        <h2 id="s-metrics">핵심 수치</h2>
+        <dl class="metrics">
+          ${p.metrics.map(m => `<div><dt>${esc(m.label)}</dt><dd>${esc(m.value)}${m.note ? `<small>${esc(m.note)}</small>` : ""}</dd></div>`).join("")}
+        </dl>
+      </section>
+
+      <section class="d-sec" id="pairing" aria-labelledby="s-pair">
+        <h2 id="s-pair">어울리는 음식</h2>
+        ${renderPairing(p)}
+      </section>
+
+      <section class="d-sec" aria-labelledby="s-rec">
+        <h2 id="s-rec">내 기록</h2>
+        ${renderRecord(p.record)}
+      </section>
+
+      <div class="d-shop">
+        <a class="btn-line" href="${SHOP}${p.shop.idx}" target="_blank" rel="noopener"><span>바나플레이스에서 구매하기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>
+        ${p.shop.extra.length ? `<div class="shop-extra">${p.shop.extra.map(x => `<a class="t-link" href="${SHOP}${x.idx}" target="_blank" rel="noopener">${esc(x.label)} 구매하기 <span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></a>`).join("")}</div>` : ""}
+      </div>
+
+      <aside class="mock-notes" aria-label="시안 메모">
+        <h2>시안 메모</h2>
+        <ul>${MOCK_NOTES}
+          <li>코스 메뉴 "${esc(PRODUCTS.trofico.course)}", "${esc(PRODUCTS.mg200.course)}"과 코스 순서는 예시입니다. 실제 PICB 메뉴가 아니며 운영팀 자료(12/3)로 바꿉니다.</li>
+          <li>아래 이전, 다음 바로 ①과 ② 사이를 오갈 수 있습니다. <a href="index.html">두 안 비교로 돌아가기</a></li>
+        </ul>
+      </aside>
+    </article>`;
+
+  const prev = p.prev && PRODUCTS[p.prev];
+  const next = p.next ? PRODUCTS[p.next] : NEXT_OUT;
+  const pb = $("#d-prev"), nb = $("#d-next");
+  pb.disabled = !prev;
+  pb.innerHTML = prev ? `<span class="arr" aria-hidden="true">&#x2190;&#xFE0E;</span><span class="m${circ(prev.symbol)}">${prev.symbol}</span><span>이전</span>` : `<span class="arr" aria-hidden="true">&#x2190;&#xFE0E;</span><span>처음 병</span>`;
+  pb.setAttribute("aria-label", prev ? `이전 제품 ${prev.symbol} ${prev.nameKo}` : "이전 제품 없음");
+  nb.innerHTML = `<span>다음</span><span class="m${circ(next.symbol)}">${next.symbol}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span>`;
+  nb.setAttribute("aria-label", `다음 제품 ${next.symbol} ${next.nameKo}`);
+  pb.onclick = () => { if (prev) go(p.prev); };
+  nb.onclick = () => { if (p.next) go(p.next); else toast("시안에는 ①, ②만 있어요"); };
+  if (!keepScroll) toPairing();
+}
+
+/* 첫 화면을 핵심 수치 끝부분, 어울리는 음식, 내 기록 시작이 함께 보이는 위치로 (?top이면 맨 위) */
+function toPairing() {
+  if (q.has("top")) { scrollTo(0, 0); return; }
+  const sec = $("#pairing"), head = $(".head");
+  const y = sec.getBoundingClientRect().top + scrollY - head.offsetHeight - 176;
+  scrollTo({ top: Math.max(0, y), behavior: "instant" });
+}
+function go(id) {
+  history.replaceState(null, "", `?${new URLSearchParams({ ...Object.fromEntries(q), p: id })}`);
+  q.set("p", id);
+  render(id);
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+document.addEventListener("click", e => { if (e.target.closest('.rec-go')) { e.preventDefault(); toast("시안에서는 시음 순서로 가지 않아요"); } });
+
+render(PRODUCTS[q.get("p")] ? q.get("p") : "mg200");
+addEventListener("load", () => toPairing());
+</script>
+</body>
+</html>

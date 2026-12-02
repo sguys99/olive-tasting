@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<title>어울리는 음식 2안 비교</title>
+<meta name="description" content="VANAPLACE 시음 노트 제품 상세의 어울리는 음식 섹션. 운영팀 코스 페어링이 오면 무엇을 보여 줄지 2안 비교">
+<script>
+  /* 서체: 저장소에서는 ../../../public/fonts/, 배포(dist/mockups/pairing/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<style>
+/* 비교 페이지: 캔들라이트 라이트 토큰(DESIGN.md 2.2)으로 조용하게. 시안 자체가 주인공 */
+:root {
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42; --brown: #6d5e5c;
+  --line: #dcd1bf; --line-2: #797d58; --gold: #a87700; --sel: #cccfab;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", sans-serif;
+  --g: 24px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--f-ko); font-size: 16px; line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--sel); color: var(--ink); }
+h1, h2, h3, p, ul, figure { margin: 0; }
+ul { padding-left: 20px; }
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 48px var(--g) 64px; }
+
+.head { max-width: 640px; }
+.when { font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 15px; letter-spacing: .02em; color: var(--brown); }
+h1 { margin-top: 16px; font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
+h1 b { font-weight: 500; }
+.lead { margin-top: 20px; color: var(--muted); max-width: 36em; text-wrap: pretty; }
+
+.pick { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 720px; }
+.pick h2 { display: flex; align-items: center; gap: 12px; font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.pick h2 i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.pick ul { margin-top: 12px; }
+.pick li + li { margin-top: 4px; }
+
+.opts { display: grid; gap: 64px; margin-top: 64px; }
+@media (min-width: 960px) { .opts { grid-template-columns: repeat(2, 1fr); gap: 48px; } }
+.opt { border-top: 1px solid var(--line); padding-top: 20px; }
+.opt-h { display: flex; align-items: baseline; gap: 16px; }
+.opt-h .k { font-size: 30px; line-height: 1; font-weight: 300; color: var(--ink); }
+.opt-h h2 { font-size: 21px; line-height: 1.4; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.opt-one { margin-top: 12px; color: var(--text); }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+.shots img { display: block; width: 100%; height: auto; aspect-ratio: 390 / 844; border: 1px solid var(--line); background: var(--bg-2); }
+.shots figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: 15px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat; }
+.open:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.open .arr { font-weight: 300; }
+.opt h3 { margin-top: 24px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.opt ul { margin-top: 8px; font-size: 15px; line-height: 1.6; }
+.opt li + li { margin-top: 4px; }
+
+.review { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 820px; }
+.review h2 { font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.review h3 { margin-top: 32px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.review > p { margin-top: 8px; font-size: 15px; color: var(--muted); max-width: 40em; }
+.rv { display: grid; gap: 16px; margin-top: 12px; }
+.rv div { padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.6; }
+.rv b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.tbl { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.tbl th, .tbl td { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tbl thead th { font-weight: 500; color: var(--muted); }
+.tbl tbody th { font-weight: 400; color: var(--muted); }
+.tbl .n { font-family: var(--f-en); font-variation-settings: "wdth" 90; font-feature-settings: "tnum"; color: var(--ink); }
+.tbl small { display: block; font-size: 13px; color: var(--muted); }
+.tw { overflow-x: auto; }
+.kb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 640px; }
+.kb img { display: block; width: 100%; height: auto; aspect-ratio: 390 / 500; border: 1px solid var(--line); background: var(--bg-2); }
+.kb figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.how { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); max-width: 720px; font-size: 15px; color: var(--muted); }
+.how h2 { font-size: 15px; font-weight: 500; color: var(--muted); }
+.how ul { margin-top: 8px; }
+code { font-family: var(--f-en); font-size: 14px; color: var(--text); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <p class="when">12.8 TUE PICB &nbsp;/&nbsp; 제품 상세</p>
+    <h1>어울리는 음식, <b>무엇을 보여 줄까</b></h1>
+    <p class="lead">운영팀이 회차 코스 페어링(12/3 예정)을 보내면 상세의 "어울리는 음식"에 무엇을 둘지 비교합니다. 상세 화면의 토큰, 서체, 괘선은 그대로이고 이 섹션의 구조만 다릅니다. 두 시안 모두 ② 바실라키스 MG200(소개서 추천 있음)에서 시작하고, 아래 "← ① 이전"으로 ① 트로피코(추천 없음)를 볼 수 있습니다. 코스 메뉴와 코스 순서는 예시이며 실제 PICB 메뉴가 아닙니다.</p>
+  </header>
+
+  <section class="pick" aria-labelledby="pick-h">
+    <h2 id="pick-h"><i aria-hidden="true"></i>추천: B 코스와 집에서</h2>
+    <ul>
+      <li>상세는 식사 중에도 보지만 귀가 후 내 기록에서 구매로 넘어갈 때도 봅니다. 그때 "부라타와 구운 토마토"보다 "샐러드, 파스타와 리조또"가 집에서 쓰는 데 더 도움이 됩니다.</li>
+      <li>12/2에 원본 자료와 대조해 검수한 소개서 추천 5종을 버리지 않습니다. 추천이 없는 트로피코는 코스 한 줄만 남아 빈칸이 생기지 않습니다.</li>
+      <li>새 데이터 필드가 필요 없습니다. pickPairing이 코스와 추천을 함께 돌려주도록 바꾸고 라벨 2개("오늘 코스", "집에서")만 더합니다.</li>
+      <li>남는 비용: 어두운 식당에서 읽을 글이 한 줄 늘고, 핵심 수치와 같은 2열이라 수치 표가 이어지는 듯 보일 수 있습니다(괘선과 소제목으로 구분).</li>
+    </ul>
+  </section>
+
+  <div class="opts">
+    <section class="opt" aria-labelledby="a-h">
+      <div class="opt-h"><span class="k" aria-hidden="true">A</span><h2 id="a-h">코스 한 접시</h2></div>
+      <p class="opt-one">오늘 코스에서 이 병과 어울린 메뉴 하나만. 메뉴 아래 "오늘 코스 중 두 번째 접시" 한 줄로 테이블의 접시와 맞춰 봅니다.</p>
+      <div class="shots">
+        <figure><img src="shots/a-1-mg200.webp" width="390" height="844" alt="A 시안 바실라키스 MG200. 핵심 수치 끝, 어울리는 음식에 부라타와 구운 토마토와 오늘 코스 중 두 번째 접시, 내 기록 좋음"><figcaption>② MG200</figcaption></figure>
+        <figure><img src="shots/a-2-light.webp" width="390" height="844" alt="A 시안 밝게 모드" loading="lazy"><figcaption>밝게</figcaption></figure>
+        <figure><img src="shots/a-3-trofico.webp" width="390" height="844" alt="A 시안 트로피코. 어울리는 음식에 구운 채소와 리코타와 첫 번째 접시, 내 기록 전" loading="lazy"><figcaption>① 트로피코</figcaption></figure>
+      </div>
+      <a class="open" href="a.html">A 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      <h3>장점</h3>
+      <ul><li>답이 하나라 가장 짧고, 지금 먹는 접시와 바로 이어집니다.</li><li>6병 모두 같은 모양이라 추천 유무에 따라 화면이 달라지지 않습니다.</li></ul>
+      <h3>단점</h3>
+      <ul><li>소개서 추천 5종이 화면에서 빠집니다. 행사가 끝나면 코스 메뉴는 집에서 쓸 정보가 아닙니다.</li><li>코스 순서 줄을 쓰려면 운영팀 자료에 순서가 있어야 합니다.</li></ul>
+      <h3>문서와 다른 점</h3>
+      <ul><li>5.13 어울리는 음식에 코스 순서 줄(label muted, 위 4px) 추가. 회차 JSON pairing에 courseNo(예: "두 번째") 필드, 없으면 줄을 그리지 않음.</li></ul>
+    </section>
+
+    <section class="opt" aria-labelledby="b-h">
+      <div class="opt-h"><span class="k" aria-hidden="true">B</span><h2 id="b-h">코스와 집에서</h2></div>
+      <p class="opt-one">핵심 수치와 같은 2열. "오늘 코스" 메뉴를 먼저, 괘선 아래 "집에서" 소개서 추천을 15px 보조 글자색으로 낮춥니다.</p>
+      <div class="shots">
+        <figure><img src="shots/b-1-mg200.webp" width="390" height="844" alt="B 시안 바실라키스 MG200. 어울리는 음식에 오늘 코스 부라타와 구운 토마토, 괘선 아래 집에서 샐러드, 파스타와 리조또, 구이 요리, 수프와 스튜"><figcaption>② MG200</figcaption></figure>
+        <figure><img src="shots/b-2-light.webp" width="390" height="844" alt="B 시안 밝게 모드" loading="lazy"><figcaption>밝게</figcaption></figure>
+        <figure><img src="shots/b-3-trofico.webp" width="390" height="844" alt="B 시안 트로피코. 추천이 없어 오늘 코스 구운 채소와 리코타 한 줄만" loading="lazy"><figcaption>① 트로피코</figcaption></figure>
+      </div>
+      <a class="open" href="b.html">B 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      <h3>장점</h3>
+      <ul><li>오늘의 맥락과 집에서 쓸 정보를 함께 주고, 위계가 분명합니다.</li><li>검수한 소개서 추천을 그대로 살리고 새 데이터 필드가 없습니다.</li></ul>
+      <h3>단점</h3>
+      <ul><li>MG200처럼 추천이 있는 병은 섹션이 56px 길어집니다(390px 기준, A 113px, B 169px).</li><li>트로피코처럼 한 줄만 있을 때 라벨 열이 조금 비어 보입니다.</li></ul>
+      <h3>문서와 다른 점</h3>
+      <ul><li>5.13 어울리는 음식을 2열 정의 목록(라벨 92px, 간격 12px)으로. 1행 heading-sm 400 행간 1.7 text, 2행 body-sm muted 행간 1.6, 행 사이 위 16px + 1px line + 16px.</li><li>코스 순서는 쓰지 않음("오늘 코스" 라벨이 맥락을 맡음).</li></ul>
+    </section>
+  </div>
+
+  <section class="review" aria-labelledby="rv-h">
+    <h2 id="rv-h">검수 결과 (12/2)</h2>
+    <p><code>/impeccable</code>로 만들고 <code>/hallmark audit</code>로 교차 검수, 390x844 headless 확인. 두 안 모두 콘솔 오류 없음, 360, 390px에서 가로 스크롤 없음.</p>
+    <div class="rv">
+      <div><b>반영</b>움직임 줄이기를 스크립트 클래스에만 걸어 둔 것(27): CSS <code>prefers-reduced-motion</code> 블록 추가. 바닥 빛 타원 가운데 맞춤의 척도 밖 음수 여백(24b): <code>translateX(-50%)</code>로. 닫기 링크 밑줄 제거.</div>
+      <div><b>수용</b>영문 대문자 그룹명 "Olive oil"(67): DESIGN.md 3.2 label-en, 화면당 1곳 예외. 구매 버튼 56px(39b): DESIGN.md 4.4 주요 행동 56px. Hallmark 도장(20): Hallmark 빌드가 아니라 확정 시스템 위 컴포넌트 시안이라 해당 없음. impeccable 자동 검출 훅은 지적 없음.</div>
+      <div><b>판단</b>B의 라벨 "오늘 코스", "집에서"는 정의 목록의 dt라 eyebrow(54)가 아닙니다. A의 "오늘 코스 중 두 번째 접시"는 메뉴 뒤에 오는 사실 정보라 같은 이유로 통과.</div>
+    </div>
+
+    <h3>새로 필요한 문구</h3>
+    <div class="tw">
+    <table class="tbl">
+      <thead><tr><th scope="col">안</th><th scope="col">문구</th><th scope="col">자리</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A</th><td>오늘 코스 중 {n} 접시</td><td>메뉴 아래 한 줄. {n}은 "첫 번째", "두 번째" 등 운영팀 자료</td></tr>
+        <tr><th scope="row">B</th><td>오늘 코스</td><td>1행 라벨</td></tr>
+        <tr><th scope="row">B</th><td>집에서</td><td>2행 라벨. "소개서", "생산자 추천" 대신: 발레리 다크 추천은 자사 상세페이지 출처라 "생산자"가 맞지 않음</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>고르기 전에 정할 것</h3>
+    <ul>
+      <li>운영팀 코스 자료에 병마다 메뉴 하나가 오는지, 코스 순서가 같이 오는지(A의 순서 줄 여부).</li>
+      <li>코스 메뉴가 빠진 병이 있을 때: A는 지금처럼 소개서 추천 또는 안내 문구로 대체, B는 "집에서" 한 줄만.</li>
+    </ul>
+  </section>
+
+  <section class="how" aria-labelledby="how-h">
+    <h2 id="how-h">보는 방법</h2>
+    <ul>
+      <li>휴대폰 밝기를 30% 이하로 낮추고 어두운 곳에서 두 시안을 열어 봐 주세요. 열면 핵심 수치 끝, 어울리는 음식, 내 기록이 한 화면에 오도록 스크롤되어 있습니다.</li>
+      <li>위의 띠 "시안 A, 시안 B"와 본문 아래 "시안 메모"는 비교용 표시이고 실제 화면에는 없습니다.</li>
+      <li>주소 뒤 <code>?p=trofico</code>는 ① 트로피코부터, <code>?theme=light</code>는 밝게, <code>?static</code>은 모션 없이, <code>?top</code>은 맨 위부터, <code>?clean</code>은 시안 표시 없이.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
