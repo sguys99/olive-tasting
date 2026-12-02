@@ -37,7 +37,7 @@ export function useRegistrationNotice(session: Session | null): void {
   }, [session])
 }
 
-/** 이동하며 넘긴 한 번짜리 알림 (예: 메인에서 재방문 자동 이동 → "지난 기록을 이어서 열었어요") */
+/** 이동하며 넘긴 한 번짜리 알림 (예: 메인에서 재방문 자동 이동 → "지난 기록을 이어서 열었습니다") */
 export interface EntryNoticeState {
   notice?: 'resumed' | null
 }

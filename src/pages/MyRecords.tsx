@@ -110,7 +110,10 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
         </p>
         <h1 className="text-display text-ink">{t.title}</h1>
         <p className="mt-3 text-body text-muted">
-          {fillCopy(t.summary, { total: String(summary.total), done: String(summary.done) })}
+          {fillCopy(summary.done === summary.total ? t.summaryDone : t.summary, {
+            total: String(summary.total),
+            done: String(summary.done),
+          })}
         </p>
       </header>
 

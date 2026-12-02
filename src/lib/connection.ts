@@ -8,11 +8,11 @@ export interface SaveStatusLike {
 }
 
 export type ConnectionNotice =
-  /** 연결 끊김: "기록은 이 휴대폰에 남아요" */
+  /** 연결 끊김: "기록은 이 휴대폰에 남습니다" */
   | 'offline'
   /** 끊겼다가 다시 연결됨 */
   | 'online'
-  /** 연결은 있는데 전송이 끊기거나 시간 초과: "자동으로 다시 보낼게요" */
+  /** 연결은 있는데 전송이 끊기거나 시간 초과: "연결이 불안정해 자동으로 다시 보냅니다" */
   | 'unstable'
 
 /** 브라우저 online, offline 이벤트로 바뀐 연결 상태 → 알림 */

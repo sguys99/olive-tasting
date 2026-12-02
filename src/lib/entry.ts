@@ -23,7 +23,7 @@ export type EntryDecision =
  * 재방문 판정 (4.1)
  * - 세션이 없으면 입장 폼
  * - 등록 실패(failed)면 입장 폼. 다시 입장하면 같은 토큰과 기록으로 등록을 다시 시도한다
- * - 등록 중(pending), 등록 완료면 시음 순서로. 기록한 병이 있으면 "이어서 열었어요"를 알린다
+ * - 등록 중(pending), 등록 완료면 시음 순서로. 기록한 병이 있으면 "이어서 열었습니다"를 알린다
  */
 export function decideEntry(session: EntrySessionLike | null): EntryDecision {
   if (!session || session.registration === 'failed') return { kind: 'form' }

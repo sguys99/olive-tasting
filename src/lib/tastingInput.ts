@@ -15,7 +15,7 @@ export function pickRating(current: Rating | undefined, next: Rating): Rating | 
 
 export type TagToggle =
   | { ok: true; tags: FlavorTag[] }
-  /** tags_max: 이미 3개를 골라 더 고를 수 없음. 선택은 그대로 (토스트 "향미는 3개까지 고를 수 있어요") */
+  /** tags_max: 이미 3개를 골라 더 고를 수 없음. 선택은 그대로 (토스트 "향미는 3개까지 고를 수 있습니다") */
   | { ok: false; reason: 'tags_max' }
 
 /** 향미 태그 토글. 고른 태그는 빼고, 새 태그는 끝에 붙인다. 가득 차면 거부 */

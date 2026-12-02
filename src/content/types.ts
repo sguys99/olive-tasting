@@ -436,6 +436,8 @@ export interface RecordsCopy {
   owner: string
   /** {done}, {total} */
   summary: string
+  /** 모두 기록했을 때 {total}. "6병 중 6병"의 숫자 반복을 피한다 */
+  summaryDone: string
   empty: string
   emptyAction: string
   favorites: string

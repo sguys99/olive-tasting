@@ -20,7 +20,7 @@ export function LoadingState({ label = copy.ui.loading, className = '' }: { labe
 
 /**
  * 빈 상태: 한 줄 평서문(body-sm muted) + 행동 링크 하나(보통 RecordLink)
- * 예: "아직 기록 전이에요" + "이 병 기록하기"
+ * 예: "아직 기록 전입니다" + "이 병 기록하기"
  */
 export function EmptyState({
   message,

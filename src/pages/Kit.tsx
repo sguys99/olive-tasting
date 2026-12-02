@@ -53,7 +53,7 @@ export function Kit() {
       bottom={
         withActionBar ? (
           <ActionBar>
-            <PrimaryButton onClick={() => showToast('입력하지 않은 항목이 있어요')}>시음 노트 시작하기</PrimaryButton>
+            <PrimaryButton onClick={() => showToast('입력하지 않은 항목이 있습니다')}>시음 노트 시작하기</PrimaryButton>
           </ActionBar>
         ) : (
           <BottomTab eventId={EVENT_ID} current="tasting" resultsUnlocked={{ oil: false, balsamic: false }} />
@@ -108,7 +108,7 @@ export function Kit() {
         </div>
         <div className="mt-4 flex items-center justify-between">
           <TextLink to={eventPath(EVENT_ID, 'tasting')}>제품 보기</TextLink>
-          <RecordLink onClick={() => showToast('기록 고치기를 눌렀어요')}>기록 고치기</RecordLink>
+          <RecordLink onClick={() => showToast('기록 고치기를 눌렀습니다')}>기록 고치기</RecordLink>
         </div>
       </Section>
 
@@ -150,15 +150,15 @@ export function Kit() {
             checked={false}
             onCheckedChange={() => undefined}
             helper="기록 저장과 복원에 씁니다"
-            error="시작하려면 동의가 필요해요"
+            error="시작하려면 동의가 필요합니다"
           />
         </div>
       </Section>
 
       <Section title="토스트">
-        <ToastMessage message="향미는 3개까지 고를 수 있어요" />
+        <ToastMessage message="향미는 3개까지 고를 수 있습니다" />
         <div className="mt-2">
-          <TextLink onClick={() => showToast('향미는 3개까지 고를 수 있어요')}>토스트 띄우기</TextLink>
+          <TextLink onClick={() => showToast('향미는 3개까지 고를 수 있습니다')}>토스트 띄우기</TextLink>
         </div>
         <Note>아래 하단 탭의 결과(잠김)를 눌러도 뜹니다.</Note>
         <div className="mt-2">
@@ -172,10 +172,10 @@ export function Kit() {
         <div className="grid gap-6">
           <LoadingState />
           <EmptyState
-            message="아직 기록 전이에요"
+            message="아직 기록 전입니다"
             action={<RecordLink to={eventPath(EVENT_ID, 'tasting')}>이 병 기록하기</RecordLink>}
           />
-          <EmptyState message="향미와 메모는 아직 없어요" />
+          <EmptyState message="향미와 메모는 아직 없습니다" />
           <InlineError>번호 11자리를 확인해 주세요</InlineError>
         </div>
       </Section>

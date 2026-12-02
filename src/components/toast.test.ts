@@ -49,8 +49,8 @@ describe('showToast', () => {
   })
 
   it('문구만 있는 토스트는 2.2초 뒤 사라지기 시작하고 t-fast 뒤 없어진다', () => {
-    showToast('저장됐어요')
-    expect(currentToast()).toMatchObject({ message: '저장됐어요', leaving: false })
+    showToast('저장되었습니다')
+    expect(currentToast()).toMatchObject({ message: '저장되었습니다', leaving: false })
     expect(currentToast()?.action).toBeUndefined()
     vi.advanceTimersByTime(2200)
     expect(currentToast()?.leaving).toBe(true)
@@ -59,7 +59,7 @@ describe('showToast', () => {
   })
 
   it('행동이 있는 토스트는 5초 보인다', () => {
-    showToast('오일 결과가 열렸어요', results)
+    showToast('오일 결과가 열렸습니다', results)
     expect(currentToast()?.action).toBe(results)
     vi.advanceTimersByTime(4999)
     expect(currentToast()?.leaving).toBe(false)
@@ -68,15 +68,15 @@ describe('showToast', () => {
   })
 
   it('새 토스트가 오면 이전 행동은 남지 않는다', () => {
-    showToast('오일 결과가 열렸어요', results)
-    showToast('향미는 3개까지 고를 수 있어요')
+    showToast('오일 결과가 열렸습니다', results)
+    showToast('향미는 3개까지 고를 수 있습니다')
     expect(currentToast()?.action).toBeUndefined()
     vi.advanceTimersByTime(2200)
     expect(currentToast()?.leaving).toBe(true)
   })
 
   it('손가락이나 포커스가 올라가 있는 동안은 사라지지 않고, 떠나면 2.2초 더 보인다', () => {
-    showToast('오일 결과가 열렸어요', results)
+    showToast('오일 결과가 열렸습니다', results)
     const id = currentToast()!.id
     vi.advanceTimersByTime(4000)
     pauseToast(id)
@@ -90,7 +90,7 @@ describe('showToast', () => {
   })
 
   it('사라지는 중에 멈추면 다시 보인다', () => {
-    showToast('오일 결과가 열렸어요', results)
+    showToast('오일 결과가 열렸습니다', results)
     const id = currentToast()!.id
     vi.advanceTimersByTime(5000)
     expect(currentToast()?.leaving).toBe(true)
@@ -100,18 +100,18 @@ describe('showToast', () => {
   })
 
   it('지난 토스트 id로는 지금 토스트를 멈추거나 닫지 않는다', () => {
-    showToast('오일 결과가 열렸어요', results)
+    showToast('오일 결과가 열렸습니다', results)
     const old = currentToast()!.id
-    showToast('다시 연결됐어요')
+    showToast('다시 연결되었습니다')
     pauseToast(old)
     dismissToast(old)
-    expect(currentToast()?.message).toBe('다시 연결됐어요')
+    expect(currentToast()?.message).toBe('다시 연결되었습니다')
     vi.advanceTimersByTime(2200)
     expect(currentToast()?.leaving).toBe(true)
   })
 
   it('행동을 누르면 바로 닫는다', () => {
-    showToast('오일 결과가 열렸어요', results)
+    showToast('오일 결과가 열렸습니다', results)
     dismissToast(currentToast()!.id)
     expect(currentToast()).toBeNull()
   })

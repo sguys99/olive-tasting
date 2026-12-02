@@ -19,9 +19,9 @@ export function pickStartIndex(order: readonly ProductId[], checked: ReadonlySet
 }
 
 export type CompletionNotice =
-  /** 묶음 결과가 새로 열림 ("오일 결과가 열렸어요") */
+  /** 묶음 결과가 새로 열림 ("오일 결과가 열렸습니다") */
   | { kind: 'unlocked'; group: ProductGroup }
-  /** 모든 병을 기록함 ("6병을 모두 기록했어요") */
+  /** 모든 병을 기록함 ("6병을 모두 기록했습니다") */
   | { kind: 'allDone' }
 
 /**

@@ -38,7 +38,7 @@ describe('재방문 판정', () => {
     expect(decideEntry(session({ registration: 'failed', joinError: 'invalid_input' }))).toEqual({ kind: 'form' })
   })
 
-  it('기록한 병이 있을 때만 "이어서 열었어요" 알림', () => {
+  it('기록한 병이 있을 때만 "이어서 열었습니다" 알림', () => {
     expect(decideEntry(session({ registration: 'registered', records: oneRated }))).toEqual({
       kind: 'resume',
       notice: 'resumed',

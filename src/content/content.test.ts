@@ -12,6 +12,7 @@ import {
   getProduct,
   getProducts,
   listEventIds,
+  tasting,
 } from './index.ts'
 
 // API 계약과 apps-script/Code.gs CONFIG가 복제하는 값. 바꾸면 세 곳을 함께 수정한다
@@ -109,7 +110,7 @@ describe('모든 회차', () => {
     const text = JSON.stringify({ event: getEvent(eventId), products: getProducts(eventId) }, (key, value: unknown) =>
       key === 'meta' ? undefined : value,
     )
-    expect(text).not.toMatch(/[—·・]/)
+    expect(text).not.toMatch(/[—–·・]/)
   })
 
   it.each(listEventIds())('%s: 제목 줄을 이으면 제목과 같다', (eventId) => {
@@ -167,8 +168,9 @@ describe('buildNextEventUrl', () => {
 })
 
 describe('화면 문구 (copy.json)', () => {
-  it('Em dash, 중간점, 느낌표가 없다', () => {
-    expect(JSON.stringify(copy)).not.toMatch(/[—·・!]/)
+  it('Em dash, En dash, 중간점, 느낌표가 없다 (시음 공통 문구 포함)', () => {
+    expect(JSON.stringify(copy)).not.toMatch(/[—–·・!]/)
+    expect(JSON.stringify(tasting)).not.toMatch(/[—–·・!]/)
   })
 
   it('회차 날짜는 한국 시간 기준, 문구 자리 채우기', () => {
