@@ -35,6 +35,7 @@ import type {
   SaveRatingRequest,
   SendOptions,
   Transport,
+  UpdateProfileRequest,
 } from './types.ts'
 import { createClientToken } from './uuid.ts'
 
@@ -172,6 +173,13 @@ export interface ApiClientOptions {
   createToken?: () => string
 }
 
+function withoutConsentError(session: Session): Session {
+  if (session.consentError === undefined) return session
+  const next = { ...session }
+  delete next.consentError
+  return next
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const { transport, mode, storage, clock = systemClock, env = browserEnv, random = Math.random } = options
   const createToken = options.createToken ?? (() => createClientToken())
@@ -255,6 +263,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         onJoined(req, data as JoinData)
         return
       }
+      if (req.action === 'updateProfile') {
+        onProfileSaved(req)
+        return
+      }
       if (req.action !== 'saveRating') return
       // 다른 참석자로 바뀌었거나 기록이 없으면 건드리지 않는다
       const record = getSession(req.eventId)?.records[req.productId]
@@ -266,6 +278,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (req.action === 'saveRating') {
         ratingRejects += 1
         lastRatingReject = error
+      }
+      if (req.action === 'updateProfile' && error !== 'invalid_token') {
+        onProfileRejected(req, error)
+        return
       }
       if (req.action !== 'join') {
         // 기록은 세션에 그대로 남고(거부된 저장 내용도 이미 세션에 반영돼 있다), 남은 요청은 isHeld로 보류된다
@@ -281,6 +297,24 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
   })
   queueReady = true
+
+  /** 수신 동의가 서버에 반영됨: 확인된 값을 갱신하고 지난 거부 사유를 지운다 */
+  function onProfileSaved(req: UpdateProfileRequest): void {
+    const s = peekSession(req.eventId)
+    if (!s || s.token !== req.token) return
+    if (s.consentSmsSynced === req.consentSms && s.consentError === undefined) return
+    updateSession(req.eventId, (cur) => withoutConsentError({ ...cur, consentSmsSynced: req.consentSms }))
+  }
+
+  /**
+   * 수신 동의 변경이 재시도 불가 오류(서버 시계 기준 write_locked 등)로 거부됨: 화면 값을 서버에 있는 값으로 되돌리고 사유를 남긴다
+   * 그 사이 다시 바꿔 큐에 새 값이 있으면 그 결과를 기다린다. 서버 값을 모르면(옛 세션) 화면 값을 그대로 둔다
+   */
+  function onProfileRejected(req: UpdateProfileRequest, error: ApiFailure): void {
+    const s = peekSession(req.eventId)
+    if (!s || s.token !== req.token || queue.hasPending(profileKey(req.eventId, req.token))) return
+    updateSession(req.eventId, (cur) => ({ ...cur, consentSms: cur.consentSmsSynced ?? cur.consentSms, consentError: error }))
+  }
 
   /** 큐에 남은 (아직 서버에 반영되지 않은) 제품별 saveRating */
   function pendingRatings(eventId: string, token: string): Partial<Record<ProductId, SaveRatingRequest>> {
@@ -311,7 +345,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const records = mergeJoinRecords(fromServer, s.records, pending)
     // 수신 동의는 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값)
     const consentSms = queue.hasPending(profileKey(eventId, token)) ? s.consentSms : data.consentSms
-    const next: Session = { eventId, token, registration: 'registered', consentSms, records, savedAt: new Date(clock.now()).toISOString() }
+    const next: Session = {
+      eventId,
+      token,
+      registration: 'registered',
+      consentSms,
+      consentSmsSynced: data.consentSms,
+      records,
+      savedAt: new Date(clock.now()).toISOString(),
+    }
     joinedCount.set(eventId, (joinedCount.get(eventId) ?? 0) + 1)
     setSession(eventId, next)
     resendLocalRecords(eventId, token, records, fromServer, pending)
@@ -375,6 +417,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       consentSms: input.consentSms,
       clientToken: session.token,
     })
+    // 등록 실패 전에 바꾼 수신 동의가 보류돼 있으면 방금 입장 폼에서 고른 값으로 덮는다
+    // (그대로 두면 등록 뒤 옛 값이 서버에 가고, 화면은 폼 값을 보여 어긋난다)
+    if (reuse && queue.hasPending(profileKey(eventId, reuse.token))) {
+      queue.enqueue({ action: 'updateProfile', token: reuse.token, eventId, consentSms: input.consentSms })
+    }
     setSession(eventId, session)
     return { ok: true, session, pending: true }
   }
@@ -432,7 +479,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
     if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
-    updateSession(eventId, (s) => ({ ...s, consentSms }))
+    const key = profileKey(eventId, session.token)
+    const waiting = queue.hasPending(key)
+    // 이미 그 값이고 보낼 것도 없으면 아무것도 하지 않는다
+    if (consentSms === session.consentSms && !waiting && session.consentError === undefined) return { ok: true }
+    updateSession(eventId, (s) => {
+      const next: Session = withoutConsentError({ ...s, consentSms })
+      // 서버 값을 모르는 옛 세션: 등록됐고 보낼 것이 없으면 바꾸기 전 값이 서버 값이다 (거부되면 되돌릴 기준)
+      if (next.consentSmsSynced === undefined && s.registration === 'registered' && !waiting) next.consentSmsSynced = s.consentSms
+      return next
+    })
     queue.enqueue({ action: 'updateProfile', token: session.token, eventId, consentSms })
     return { ok: true }
   }

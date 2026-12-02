@@ -123,8 +123,8 @@ export function PhoneField(props: Omit<TextFieldProps, 'type' | 'inputMode' | 'a
 
 export interface ConsentCheckProps {
   label: ReactNode
-  /** true면 라벨 뒤에 "(필수)", false면 "(선택)" */
-  required: boolean
+  /** true면 라벨 뒤에 "(필수)", false면 "(선택)". 없으면 표시하지 않는다 (내 기록의 수신 동의처럼 이미 동의를 받은 뒤) */
+  required?: boolean
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   /** 보조 문구 (caption muted) */
@@ -133,6 +133,10 @@ export interface ConsentCheckProps {
   error?: string
   /** 동의 상세 줄 (수집 항목, 이용 목적, 보유 기간). 있으면 행 오른쪽에 "내용 보기"를 두고 행 아래에 펼친다 */
   details?: readonly string[]
+  /** 행 아래 한 줄 (caption, 동의 글자와 같은 시작선). 입력에 aria-describedby로 연결. 색은 넘기는 쪽이 정한다 */
+  note?: ReactNode
+  /** 바꿀 수 없음 (쓰기 잠금): 값은 보이고 상자와 글자를 흐리게 */
+  disabled?: boolean
   name?: string
   id?: string
   ref?: Ref<HTMLInputElement>
@@ -154,6 +158,8 @@ export function ConsentCheck({
   helper,
   error,
   details,
+  note,
+  disabled = false,
   name,
   id,
   ref,
@@ -163,15 +169,21 @@ export function ConsentCheck({
   const helperId = `${inputId}-help`
   const errorId = `${inputId}-error`
   const detailsId = `${inputId}-details`
-  const describedBy = [helper ? helperId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
-  const mark = required ? copy.ui.consent.required : copy.ui.consent.optional
+  const noteId = `${inputId}-note`
+  const hasNote = note !== undefined && note !== null && note !== ''
+  const describedBy =
+    [helper ? helperId : '', error ? errorId : '', hasNote ? noteId : ''].filter(Boolean).join(' ') || undefined
+  const mark = required === undefined ? null : required ? copy.ui.consent.required : copy.ui.consent.optional
   const [open, setOpen] = useState(false)
   const hasDetails = details !== undefined && details.length > 0
 
   return (
     <div className="border-b border-line">
       <div className="flex items-start gap-3">
-        <label htmlFor={inputId} className="flex min-h-touch-lg flex-1 cursor-pointer items-start gap-4 py-4">
+        <label
+          htmlFor={inputId}
+          className={`flex min-h-touch-lg flex-1 items-start gap-4 py-4 ${disabled ? 'cursor-default' : 'cursor-pointer'} ${hasNote ? 'pb-2' : ''}`}
+        >
           <span className="relative flex-none">
             <input
               ref={ref}
@@ -180,6 +192,7 @@ export function ConsentCheck({
               type="checkbox"
               checked={checked}
               onChange={(e) => onCheckedChange(e.target.checked)}
+              disabled={disabled}
               aria-required={required || undefined}
               aria-invalid={error ? true : undefined}
               aria-describedby={describedBy}
@@ -194,8 +207,9 @@ export function ConsentCheck({
               <path d="M2.5 7.5l3 3 6-7" />
             </svg>
           </span>
-          <span className="min-w-0 text-body-sm text-text">
-            {label} {mark}
+          <span className={`min-w-0 text-body-sm ${disabled ? 'text-muted' : 'text-text'}`}>
+            {label}
+            {mark ? <> {mark}</> : null}
             {helper ? (
               <span id={helperId} className="block text-caption text-muted">
                 {helper}
@@ -220,6 +234,11 @@ export function ConsentCheck({
           </button>
         ) : null}
       </div>
+      {hasNote ? (
+        <p id={noteId} className="m-0 pb-4 pl-consent-indent text-caption">
+          {note}
+        </p>
+      ) : null}
       {hasDetails ? (
         <div id={detailsId} className="fx-open" data-open={open}>
           <div inert={!open}>

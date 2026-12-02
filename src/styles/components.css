@@ -75,6 +75,19 @@
   &[aria-invalid="true"]:not(:checked) {
     border-color: var(--warn);
   }
+
+  /*
+   * 바꿀 수 없음(쓰기 잠금): 값은 보이게 두고 켜짐 면만 ink에서 muted로 한 단계 낮춘다(그래픽 대비 3:1 이상, 8장)
+   * 꺼짐 상자는 line-2 그대로 (dim은 다크에서 line-2보다 밝아 오히려 도드라진다. line은 장식 전용)
+   */
+  &:disabled {
+    cursor: default;
+  }
+
+  &:disabled:checked {
+    border-color: var(--muted);
+    background-color: var(--muted);
+  }
 }
 
 /* 토스트 위치 (5.11): 페이지 틀의 아래 고정 영역을 따른다 */

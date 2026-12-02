@@ -267,6 +267,27 @@ describe('낙관적 입장', () => {
     expect(second.client.getSaveStatus()).toMatchObject({ state: 'saved', pending: 0 })
   })
 
+  it('등록 실패 전에 바꾼 수신 동의는 다시 입장할 때 폼에서 고른 값으로 덮는다', async () => {
+    const { client, clock, sent, serverStorage } = setup()
+    serverStorage.setItem(MOCK_KEYS.writeLocked, '1')
+    client.join(EVENT, PERSON)
+    const token = client.getSession(EVENT)?.token
+    // 등록 중에 켬 → 큐에서 등록 뒤로 보류
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
+    await clock.advance(60_000)
+    expect(client.getSession(EVENT)).toMatchObject({ registration: 'failed', consentSms: true })
+    expect(actions(sent)).toEqual(['join'])
+
+    // 다시 입장하며 수신 동의를 고르지 않음 → 보류된 "켬"이 아니라 폼 값이 서버와 화면에 남는다
+    serverStorage.removeItem(MOCK_KEYS.writeLocked)
+    client.join(EVENT, { ...PERSON, consentSms: false })
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ token, registration: 'registered', consentSms: false, consentSmsSynced: false })
+    expect(sent.filter((r) => r.action === 'updateProfile')).toEqual([{ action: 'updateProfile', token, eventId: EVENT, consentSms: false }])
+    const db = JSON.parse(serverStorage.getItem(MOCK_KEYS.db) ?? '{}') as { participants: { id: string; consentSms: boolean }[] }
+    expect(db.participants.find((p) => p.id === token)?.consentSms).toBe(false)
+  })
+
   it('등록 요청이 사라진 pending 세션은 실패로 바꿔 다시 입장을 안내한다', () => {
     const storage = createMemoryStorage({
       [sessionKey(EVENT)]: JSON.stringify({

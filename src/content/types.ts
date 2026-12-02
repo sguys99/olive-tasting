@@ -439,6 +439,10 @@ export interface RecordsCopy {
     cancel: string
     busy: string
   }
-  /** 문자 수신 동의 변경 (P1). on, off는 바꾼 뒤 토스트 */
-  sms: { label: string; helper: string; on: string; off: string }
+  /**
+   * 문자 수신 동의 변경 (P1, decisions.md 2026-12-02). 체크 행 아래 한 줄
+   * note: 바꿀 수 있는 마지막 날({month}, {day}: 쓰기 잠금 일시의 한국 시간), locked: 쓰기 잠금 이후,
+   * rejected: 서버가 거부해 되돌아감(쓰기 잠금 외)
+   */
+  sms: { label: string; helper: string; note: string; locked: string; rejected: string }
 }

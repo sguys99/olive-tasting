@@ -29,7 +29,15 @@ export interface Session {
   registration: Registration
   /** failed일 때 서버 오류 코드 */
   joinError?: ApiFailure
+  /** 문자 수신 동의. 화면에 보이는 값 (바꾸면 서버 반영 전에 바로 바뀐다) */
   consentSms: boolean
+  /**
+   * 서버에 있다고 확인된 수신 동의 (join 응답, updateProfile 성공). 서버가 변경을 거부하면 이 값으로 되돌린다
+   * 이 필드가 생기기 전 세션은 없을 수 있다 (등록 뒤 처음 바꿀 때 바꾸기 전 값으로 채운다)
+   */
+  consentSmsSynced?: boolean
+  /** 수신 동의 변경이 서버에서 거부된 사유 (write_locked 등). 다시 바꾸거나 반영되면 지운다 */
+  consentError?: ApiFailure
   records: TastingRecords
   /** 마지막으로 세션을 쓴 시각 (ISO 8601) */
   savedAt: string
@@ -85,10 +93,14 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '',
   }
   const joinError = raw.joinError
-  if (registration === 'failed' && (isApiErrorCode(joinError) || joinError === 'network' || joinError === 'timeout')) {
-    session.joinError = joinError
-  }
+  if (registration === 'failed' && isFailure(joinError)) session.joinError = joinError
+  if (typeof raw.consentSmsSynced === 'boolean') session.consentSmsSynced = raw.consentSmsSynced
+  if (isFailure(raw.consentError)) session.consentError = raw.consentError
   return session
+}
+
+function isFailure(value: unknown): value is ApiFailure {
+  return isApiErrorCode(value) || value === 'network' || value === 'timeout'
 }
 
 function time(iso: string | undefined): number {

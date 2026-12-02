@@ -190,6 +190,68 @@ describe('API 클라이언트', () => {
     expect(locked.getSession(EVENT)?.consentSms).toBe(false)
   })
 
+  it('수신 동의: 기기에 바로 반영하고, 서버 반영 뒤 확인된 값을 남긴다. 같은 값이면 보내지 않는다', async () => {
+    const { client, clock, sent } = setup()
+    client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ registration: 'registered', consentSms: false, consentSmsSynced: false })
+    sent.length = 0
+
+    expect(client.updateConsentSms(EVENT, false)).toEqual({ ok: true })
+    expect(sent).toHaveLength(0)
+
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: true, consentSmsSynced: false })
+    expect(client.getSaveStatus().state).toBe('saving')
+    await clock.advance(0)
+    expect(sent).toEqual([{ action: 'updateProfile', token: client.getSession(EVENT)?.token, eventId: EVENT, consentSms: true }])
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: true, consentSmsSynced: true })
+    expect(client.getSaveStatus().state).toBe('saved')
+  })
+
+  it('수신 동의: 서버가 쓰기 잠금으로 거부하면 기기 값을 서버 값으로 되돌리고 사유를 남긴다', async () => {
+    const { client, clock, storage } = setup()
+    client.join(EVENT, PERSON)
+    await clock.advance(0)
+    // 기기 시계로는 아직 기록 기간, 서버 시계로는 잠김
+    storage.setItem(MOCK_KEYS.writeLocked, '1')
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
+    expect(client.getSession(EVENT)?.consentSms).toBe(true)
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: false, consentError: 'write_locked' })
+    // 새로고침해도 남는다
+    const reloaded = createApiClient({ transport: (() => new Promise(() => {})) as Transport, mode: 'mock', storage, clock, env: createFakeEnv() })
+    expect(reloaded.getSession(EVENT)).toMatchObject({ consentSms: false, consentSmsSynced: false, consentError: 'write_locked' })
+    reloaded.dispose()
+
+    // 거부 사유는 다시 바꾸면 지우고, 반영되면 확인된 값이 바뀐다
+    storage.removeItem(MOCK_KEYS.writeLocked)
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
+    expect(client.getSession(EVENT)?.consentError).toBeUndefined()
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: true, consentSmsSynced: true })
+  })
+
+  it('수신 동의: 서버 값을 모르는 옛 세션은 처음 바꿀 때 바꾸기 전 값을 기준으로 삼아 거부되면 되돌린다', async () => {
+    const storage = createMemoryStorage({
+      [sessionKey(EVENT)]: JSON.stringify({
+        v: 2,
+        eventId: EVENT,
+        token: '00000000-0000-4000-8000-000000000001',
+        registration: 'registered',
+        consentSms: true,
+        records: {},
+        savedAt: '',
+      }),
+    })
+    const { client, clock } = setup(storage)
+    storage.setItem(MOCK_KEYS.writeLocked, '1')
+    expect(client.updateConsentSms(EVENT, false)).toEqual({ ok: true })
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: false, consentSmsSynced: true })
+    await clock.advance(0)
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: true, consentError: 'write_locked' })
+  })
+
   it('끊긴 동안 쌓인 기록은 연결되면 보내고, 같은 사람이 다시 입장해도 보낼 기록을 지킨다', async () => {
     const { client, clock, env, storage } = setup()
     await client.join(EVENT, PERSON)
