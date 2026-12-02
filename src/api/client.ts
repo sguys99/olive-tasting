@@ -124,6 +124,7 @@ export interface ApiClient {
   /**
    * 결과 조회. 기본으로 모아 보내기 창에서 기다리는 저장을 바로 보내고, 끝나길 잠깐 기다린 뒤 조회한다
    * (3종째 선호 직후 결과를 열어도 서버 잠금이 풀린 상태로 조회되게)
+   * invalid_token(서버가 참석자를 모름)이면 세션을 등록 실패로 바꾼다 (쓰기 거부와 같은 규칙)
    */
   fetchResults(eventId: string, options?: { waitForSync?: boolean }): Promise<ResultsOutcome>
   /** 결과 화면용 20초 폴링 (화면이 보일 때만) */
@@ -501,7 +502,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session', ms: 0 }
     if (session.registration !== 'registered') return { ok: false, error: 'not_registered', ms: 0 }
-    return transport({ action: 'results', token: session.token, eventId })
+    const { token } = session
+    const joined = joinedCount.get(eventId) ?? 0
+    const out = await transport({ action: 'results', token, eventId })
+    // 서버가 참석자를 모름: 쓰기 거부, verifySession과 같이 등록 실패로 바꾼다 (응답 대기 중 다시 입장했으면 그대로)
+    if (!out.ok && out.error === 'invalid_token' && (joinedCount.get(eventId) ?? 0) === joined) markTokenRejected(eventId, token)
+    return out
   }
 
   /** 회차별 확인 여부 (이번 로드에서 한 번만) */

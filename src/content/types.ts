@@ -240,8 +240,6 @@ export interface UiCopy {
   writeLocked: string
   /** 회차 안의 없는 화면 경로 */
   pageNotFound: { title: string; link: string }
-  /** TODO(확정 필요): 시음 순서, 결과, 내 기록 화면을 구현하기 전 임시 자리 안내 */
-  viewPending: string
 }
 
 /** 동의 행 하나. details는 펼침 상세 초안, {retention}은 보유 기간 */
@@ -375,6 +373,8 @@ export interface ResultsCopy {
   /** {time}은 집계 시각 (예: 19:42) */
   updatedAt: string
   refreshing: string
+  /** 이 기기에서는 묶음을 다 기록했지만 서버 반영 전 (잠금 문구 대신) */
+  syncing: string
   error: string
   favorite: { title: string; note: string; locked: string; none: string }
   distribution: string

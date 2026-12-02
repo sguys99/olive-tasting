@@ -1,0 +1,273 @@
+// 오늘의 결과 화면 상태 (basic-plan 4.4, DESIGN.md 5.10, 5.14, 7.4)
+// 서버 응답(results)과 이 기기의 기록으로 화면에 그릴 값을 만든다. 시각화(선택 3)와 무관한 데이터와 상태만 둔다
+// - 응답 상태: reduceResults (실패해도 이전 값 유지, 서버 반영 대기면 잠시 뒤 다시 불러오기 예약)
+// - 화면 값: buildResultsView (묶음별 잠금, 열린 제품 결과와 내 선택, 오늘의 최애, 참여 인원, 집계 시각)
+// - 결과 공개 연출은 묶음마다 이 기기에서 처음 열람할 때 한 번 (takeFreshReveals)
+
+import type { ProductGroup, ProductId, Rating, TastingEvent } from '../content/index.ts'
+import { getUnlockedGroups } from './lock.ts'
+import { PRODUCT_GROUPS, getCheckedIds, getGroupProductIds, type RecordsInput, type TastingRecords } from './record.ts'
+import { listResultProducts, pickFavorite, type ProductResult, type ResultsData } from './results.ts'
+
+/** 결과 조회 한 번의 결과 (src/api ResultsOutcome과 호환되는 최소 형태) */
+export type ResultsLoad = { ok: true; data: ResultsData } | { ok: false; error: string }
+
+/** 서버 반영 대기를 확인했을 때 다시 불러오기까지 (ms) */
+export const SYNC_RETRY_MS = 3_000
+/** 서버 반영 대기로 연달아 다시 불러오는 상한. 넘기면 20초 정기 갱신에 맡긴다 */
+export const SYNC_RETRY_MAX = 5
+
+/**
+ * 화면에 오류로 알리지 않는 실패
+ * - no_session: 화면이 입장으로 보낸다
+ * - not_registered: 등록 중이면 대기, 실패면 화면이 다시 입장을 안내한다
+ * - invalid_token: 클라이언트가 세션을 등록 실패로 바꾸고 화면이 다시 입장을 안내한다
+ * - result_locked: 서버 기준 잠김 (묶음 잠금과 같게 본다)
+ */
+const QUIET_FAILURES: readonly string[] = ['no_session', 'not_registered', 'invalid_token', 'result_locked']
+
+export interface ResultsState {
+  /** 마지막으로 받은 성공 응답. 실패해도 지우지 않는다 */
+  data: ResultsData | null
+  /** 응답을 한 번이라도 받았는지 (성공, 실패 무관) */
+  settled: boolean
+  /** 마지막 조회의 실패 사유. 성공하면 null */
+  error: string | null
+  /** 서버 반영 대기를 연달아 확인한 횟수 */
+  syncChecks: number
+  /** 다시 불러오기 예약 (ms). null이면 정기 갱신(20초)만 */
+  retryInMs: number | null
+  /** 이번 화면 열람에서 처음 공개된 묶음 (연출 대상). 20초 갱신 때는 늘지 않는다 */
+  revealed: readonly ProductGroup[]
+  /** 응답을 받을 때마다 1씩 (예약 효과의 기준) */
+  seq: number
+}
+
+export const INITIAL_RESULTS_STATE: ResultsState = {
+  data: null,
+  settled: false,
+  error: null,
+  syncChecks: 0,
+  retryInMs: null,
+  revealed: [],
+  seq: 0,
+}
+
+export interface ResultsAction {
+  outcome: ResultsLoad
+  /** 응답을 받은 때의 이 기기 기준 잠금 (getUnlockedGroups) */
+  deviceUnlocked: Readonly<Record<ProductGroup, boolean>>
+  /** 이번 응답으로 처음 공개되는 묶음 (takeFreshReveals) */
+  fresh?: readonly ProductGroup[]
+}
+
+function isServerUnlocked(data: ResultsData | null, group: ProductGroup): boolean {
+  return data?.groups[group]?.unlocked === true
+}
+
+/** 이 기기에서는 열렸는데 서버는 아직 잠긴 묶음이 있는지 (저장이 서버에 닿기 전) */
+function isWaitingSync(data: ResultsData | null, deviceUnlocked: Readonly<Record<ProductGroup, boolean>>): boolean {
+  return PRODUCT_GROUPS.some((g) => deviceUnlocked[g] && !isServerUnlocked(data, g))
+}
+
+/**
+ * 조회 결과 반영
+ * - 성공: 값을 바꾸고 오류를 지운다
+ * - 실패: 이전 값을 그대로 두고 사유만 남긴다
+ * - 서버 반영 대기(기기는 열림, 서버는 잠김)를 확인하면 SYNC_RETRY_MS 뒤 다시 불러오기 예약 (SYNC_RETRY_MAX번까지)
+ *   연결 오류는 예약하지 않는다 (연결이 돌아오면 폴러가 바로 다시 부른다)
+ */
+export function reduceResults(state: ResultsState, action: ResultsAction): ResultsState {
+  const { outcome, deviceUnlocked } = action
+  const data = outcome.ok ? outcome.data : state.data
+  const serverAnswered = outcome.ok || outcome.error === 'result_locked'
+  const waiting = serverAnswered && isWaitingSync(outcome.ok ? data : null, deviceUnlocked)
+  const syncChecks = waiting ? state.syncChecks + 1 : 0
+  const fresh = (action.fresh ?? []).filter((g) => !state.revealed.includes(g))
+  return {
+    data,
+    settled: true,
+    error: outcome.ok ? null : outcome.error,
+    syncChecks,
+    retryInMs: waiting && syncChecks <= SYNC_RETRY_MAX ? SYNC_RETRY_MS : null,
+    revealed: fresh.length > 0 ? [...state.revealed, ...fresh] : state.revealed,
+    seq: state.seq + 1,
+  }
+}
+
+/**
+ * 묶음 상태
+ * - locked: 이 기기 기준 아직 다 기록하지 않음 (열리는 조건을 부제로)
+ * - loading: 기기 기준 열렸고 첫 응답을 기다리는 중
+ * - waiting: 기기 기준 열렸지만 서버 반영 전 (잠금이 아니라 "저장 중"으로 보여 준다)
+ * - open: 서버가 결과를 보냄
+ */
+export type GroupPhase = 'locked' | 'loading' | 'waiting' | 'open'
+
+export interface ProductResultView extends ProductResult {
+  /** 이 기기의 내 선호. 없으면 null */
+  mine: Rating | null
+}
+
+export interface GroupResultView {
+  group: ProductGroup
+  phase: GroupPhase
+  /** 이 기기 기록 기준 열림 */
+  deviceUnlocked: boolean
+  /** 서버 응답 기준 열림 */
+  serverUnlocked: boolean
+  /** 열리기까지 남은 병 수 (이 기기 기준). 열렸으면 0 */
+  remaining: number
+  /** "이어서 기록하기"로 열 병 (기록 전 첫 병). 없으면 null */
+  nextProductId: ProductId | null
+  /** open일 때 묶음 순서대로 */
+  products: ProductResultView[]
+  /** 이번 열람에서 처음 공개됨. 공개 연출은 이 묶음이 처음 그려질 때 한 번 */
+  reveal: boolean
+}
+
+export type FavoriteView =
+  /** 6종을 다 기록하지 않음 */
+  | { kind: 'locked' }
+  /** 6종 기록, 첫 응답 대기 */
+  | { kind: 'loading' }
+  /** 6종 기록, 서버 반영 전 */
+  | { kind: 'waiting' }
+  /** 매우 좋음을 받은 병이 없음 */
+  | { kind: 'none' }
+  | { kind: 'ready'; productId: ProductId; count: number }
+
+export interface ResultsViewModel {
+  /** 첫 응답 전 */
+  loading: boolean
+  /** 마지막 조회가 실패함 (조용한 실패 제외). 이전 값은 그대로 보인다 */
+  error: boolean
+  groups: GroupResultView[]
+  favorite: FavoriteView
+  /** 이 기기에서 6종을 모두 기록함 */
+  allDone: boolean
+  /** 참여 인원. 응답 전이면 null */
+  participants: number | null
+  /** 집계 시각 "HH:MM" (KST). 응답 전이거나 형식 오류면 null */
+  updatedAtLabel: string | null
+}
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+
+/** ISO 시각 → KST "HH:MM". 형식 오류면 null */
+export function formatKstTime(iso: string): string | null {
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return null
+  const d = new Date(t + KST_OFFSET_MS)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
+type ViewEvent = Pick<TastingEvent, 'groups' | 'order' | 'resultUnlock'>
+
+/** 이 기기 기준 묶음 잠금 (하단 탭과 같은 기준) */
+export function getDeviceUnlocked(event: ViewEvent, records: RecordsInput): Record<ProductGroup, boolean> {
+  return getUnlockedGroups(event, records)
+}
+
+export function buildResultsView(event: ViewEvent, records: TastingRecords, state: ResultsState): ResultsViewModel {
+  const checked = getCheckedIds(records)
+  const deviceUnlocked = getDeviceUnlocked(event, records)
+  const { data } = state
+  const loading = !state.settled
+  const firstUnchecked = (ids: readonly ProductId[]) => ids.find((id) => !checked.has(id)) ?? null
+
+  const groups = PRODUCT_GROUPS.filter((g) => getGroupProductIds(event, g).length > 0).map((group): GroupResultView => {
+    const ids = getGroupProductIds(event, group)
+    // 전체 모드(resultUnlock: all)면 회차 전체를 다 기록해야 열린다
+    const scope = event.resultUnlock === 'all' ? event.order : ids
+    const serverUnlocked = isServerUnlocked(data, group)
+    const device = deviceUnlocked[group]
+    const phase: GroupPhase = serverUnlocked ? 'open' : !device ? 'locked' : data === null && loading ? 'loading' : 'waiting'
+    const products =
+      phase === 'open'
+        ? (data?.groups[group]?.products ?? []).map((p) => ({ ...p, mine: records[p.productId]?.rating ?? null }))
+        : []
+    return {
+      group,
+      phase,
+      deviceUnlocked: device,
+      serverUnlocked,
+      remaining: device ? 0 : scope.filter((id) => !checked.has(id)).length,
+      nextProductId: firstUnchecked(ids) ?? firstUnchecked(event.order),
+      products,
+      reveal: phase === 'open' && state.revealed.includes(group),
+    }
+  })
+
+  const allDone = event.order.length > 0 && event.order.every((id) => checked.has(id))
+  const serverAll = groups.every((g) => g.serverUnlocked)
+  let favorite: FavoriteView
+  if (!allDone) favorite = { kind: 'locked' }
+  else if (!serverAll || !data) favorite = { kind: data === null && loading ? 'loading' : 'waiting' }
+  else {
+    const all = listResultProducts(data.groups)
+    const productId = pickFavorite(event, all)
+    const count = all.find((p) => p.productId === productId)?.counts['3'] ?? 0
+    favorite = productId ? { kind: 'ready', productId, count } : { kind: 'none' }
+  }
+
+  return {
+    loading: loading && data === null,
+    error: state.error !== null && !QUIET_FAILURES.includes(state.error),
+    groups,
+    favorite,
+    allDone,
+    participants: data ? data.participants : null,
+    updatedAtLabel: data ? formatKstTime(data.updatedAt) : null,
+  }
+}
+
+/** 응답에서 결과가 열린 묶음 (제품이 있는 묶음만) */
+export function getOpenGroups(data: ResultsData): ProductGroup[] {
+  return PRODUCT_GROUPS.filter((g) => data.groups[g]?.unlocked === true && data.groups[g].products.length > 0)
+}
+
+/** 결과 공개를 본 묶음 기록 (localStorage `vp-results-seen:<회차>`, 묶음 이름 배열) */
+export const RESULTS_SEEN_PREFIX = 'vp-results-seen:'
+
+export function resultsSeenKey(eventId: string): string {
+  return `${RESULTS_SEEN_PREFIX}${eventId}`
+}
+
+/** localStorage와 같은 최소 형태 (테스트는 메모리 저장소) */
+export interface SeenStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+function readSeen(storage: SeenStorage, eventId: string): ProductGroup[] {
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(resultsSeenKey(eventId)) ?? '[]')
+    return Array.isArray(raw) ? PRODUCT_GROUPS.filter((g) => raw.includes(g)) : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 이번에 처음 공개되는 묶음을 돌려주고 본 것으로 기록한다 (회차별)
+ * 저장소를 못 쓰면(null, 접근 실패) 기록 없이 열린 묶음을 모두 처음으로 본다. 연출이 한 번 더 도는 것보다 화면이 비지 않는 쪽
+ */
+export function takeFreshReveals(
+  storage: SeenStorage | null,
+  eventId: string,
+  open: readonly ProductGroup[],
+): ProductGroup[] {
+  if (!storage) return [...open]
+  const seen = readSeen(storage, eventId)
+  const fresh = open.filter((g) => !seen.includes(g))
+  if (fresh.length > 0) {
+    try {
+      storage.setItem(resultsSeenKey(eventId), JSON.stringify(PRODUCT_GROUPS.filter((g) => seen.includes(g) || fresh.includes(g))))
+    } catch {
+      // 저장이 막혀도 이번 열람은 그대로 (다음 열람에서 한 번 더 연출)
+    }
+  }
+  return fresh
+}

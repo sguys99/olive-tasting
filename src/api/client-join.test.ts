@@ -342,6 +342,18 @@ describe('참석자 행이 지워진 세션 (invalid_token)', () => {
     expect(client.getSaveStatus()).toMatchObject({ state: 'error', pending: 1 })
   })
 
+  it('결과 조회가 invalid_token이면 세션을 failed로 바꾸고 기록은 지킨다', async () => {
+    const { client, serverStorage, token } = await registeredWithSix()
+    deleteParticipant(serverStorage, token, true)
+    const res = await client.fetchResults(EVENT)
+    expect(res).toMatchObject({ ok: false, error: 'invalid_token' })
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ token, registration: 'failed', joinError: 'invalid_token' })
+    expect(Object.keys(session?.records ?? {})).toHaveLength(6)
+    // 실패 뒤에는 조회하지 않고 not_registered (화면이 다시 입장을 안내)
+    expect(await client.fetchResults(EVENT)).toEqual({ ok: false, error: 'not_registered', ms: 0 })
+  })
+
   it('새로고침해도 실패 상태가 남고, 큐가 비어 있어도(idle) 저장됨으로 보이지 않는다', async () => {
     const storage = createMemoryStorage()
     const first = await registeredWithSix(storage)
