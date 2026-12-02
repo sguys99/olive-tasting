@@ -62,6 +62,24 @@ describe('pickPairing', () => {
     })
   })
 
+  it('집에서 해볼 요리는 값이 있을 때만 돌려준다 (null, 빈 문자열, 공백이면 null이고 섹션을 숨긴다)', () => {
+    for (const recipe of [null, '', '   ']) {
+      expect(pickPairing({ 'castelli-white': { course: '닭다리살 콩피', recipe } }, product).recipe).toBeNull()
+    }
+    expect(pickPairing({ 'castelli-white': { course: '닭다리살 콩피', recipe: '  배 샐러드 ' } }, product).recipe).toBe(
+      '배 샐러드',
+    )
+  })
+
+  it('코스 없이 요리만 있어도 요리를 돌려준다 (코스 페어링이 없는 병에 요리만 들어온 경우)', () => {
+    const darkProduct = { id: 'valeri-dark', suggestedPairing: '숙성 치즈' }
+    expect(pickPairing({ 'valeri-dark': { course: null, recipe: '딸기 발사믹 절임' } }, darkProduct)).toEqual({
+      course: null,
+      home: '숙성 치즈',
+      recipe: '딸기 발사믹 절임',
+    })
+  })
+
   it('둘 다 없으면 모두 null (화면은 noPairing 문구)', () => {
     expect(pickPairing(null, noSuggested)).toEqual({ course: null, home: null, recipe: null })
     expect(pickPairing({ 'trofico-4drops': { course: null, recipe: null } }, noSuggested)).toEqual({
