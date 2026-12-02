@@ -456,7 +456,7 @@ function SwitchPerson({
       <p id={questionId} ref={questionRef} tabIndex={-1} className="text-heading-sm text-ink outline-none">
         {t.question}
       </p>
-      {/* 문장마다 한 줄 (문구의 \n). 균형 줄바꿈은 "같은 / 이름과"처럼 문장 중간에서 끊겨 쓰지 않는다 */}
+      {/* 구절마다 한 줄 (문구의 \n). 균형 줄바꿈은 "같은 / 이름과"처럼 문장 중간에서 끊겨 쓰지 않는다 */}
       <p className="mt-2 whitespace-pre-line text-label text-muted">{t.note}</p>
       {noticeText !== null && notice !== 'none' ? (
         <p className={`mt-2 text-label ${NOTICE_TONE[notice]}`}>{noticeText}</p>
