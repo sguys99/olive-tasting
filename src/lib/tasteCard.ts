@@ -2,7 +2,7 @@
 // 태그 문장, 카드 배치 값, 공유와 인앱 판정, 파일 이름, 현상 기록. 그리기(Canvas)와 화면은 src/components/card/
 // 화면 문구는 호출하는 쪽이 넘긴다
 
-import type { ProductId, Rating } from '../content/index.ts'
+import type { EventGroup, ProductId, Rating } from '../content/index.ts'
 import type { TastingRecords } from './record.ts'
 
 /* ---------- 태그 문장 ---------- */
@@ -23,13 +23,19 @@ export const MAX_SENTENCE_TAGS = 4
 export type TagGroups = readonly (readonly string[])[]
 
 /**
- * 카드 문장 후보 태그: 고른 병의 태그를 먼저, 이어서 선호가 높은 병(같으면 시음 순서)의 태그
+ * 카드 문장 후보 태그: 고른 병의 태그를 먼저, 이어서 같은 종류(오일은 오일, 발사믹은 발사믹) 병 중 선호가 높은 병(같으면 시음 순서)의 태그
+ * 다른 종류의 향미가 고른 병을 묘사하는 문장으로 읽히지 않게 종류 밖 병은 넣지 않는다 (12/3)
  * 병마다 앞 2개, 앞 병에 나온 태그는 빼고, 태그가 남지 않은 병은 묶음을 만들지 않는다
- * 선호가 없는 병은 뒤로 (6종 기록 뒤에만 카드를 만들어 보통 없다)
+ * 선호가 없는 병은 뒤로 (6종 기록 뒤에만 카드를 만들어 보통 없다). 고른 병이 어느 묶음에도 없으면 고른 병의 태그만
  */
-export function getCardTagPool(order: readonly ProductId[], records: TastingRecords, pick: ProductId): string[][] {
+export function getCardTagPool(
+  groups: readonly Pick<EventGroup, 'productIds'>[],
+  records: TastingRecords,
+  pick: ProductId,
+): string[][] {
   const rank = (id: ProductId) => records[id]?.rating ?? 0
-  const rest = order
+  const sameKind = groups.find((g) => g.productIds.includes(pick))?.productIds ?? []
+  const rest = sameKind
     .filter((id) => id !== pick)
     .map((id, i) => ({ id, i }))
     .sort((a, b) => rank(b.id) - rank(a.id) || a.i - b.i)

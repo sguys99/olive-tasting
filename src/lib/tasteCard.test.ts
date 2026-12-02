@@ -32,7 +32,11 @@ import {
   markCardDeveloped,
 } from './tasteCard.ts'
 
-const ORDER = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
+const GROUPS = [
+  { productIds: ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200'] },
+  { productIds: ['valeri-dark', 'castelli-white', 'castelli-dark'] },
+]
+const ORDER = GROUPS.flatMap((g) => g.productIds)
 
 function rec(rating: Rating | undefined, tags: string[]): { rating?: Rating; tags: FlavorTag[]; memo: string } {
   const t = tags as FlavorTag[]
@@ -68,19 +72,28 @@ describe('josaWaGwa', () => {
 })
 
 describe('getCardTagPool', () => {
-  it('고른 병 먼저, 이어서 선호가 높은 병(같으면 시음 순서), 병마다 2개씩 묶음, 앞 병과 겹치는 태그는 뺀다', () => {
-    expect(getCardTagPool(ORDER, ALL, 'valeri-dark')).toEqual([
-      ['단맛', '숙성향'],
-      ['풀향', '매운맛'],
-      ['과일향', '부드러움'],
-      ['고소함'],
-      ['산미'],
-      ['산뜻함'],
-    ])
+  it('고른 병 먼저, 이어서 같은 종류 병을 선호가 높은 순(같으면 시음 순서)으로, 병마다 2개씩 묶음, 앞 병과 겹치는 태그는 뺀다', () => {
+    expect(getCardTagPool(GROUPS, ALL, 'valeri-dark')).toEqual([['단맛', '숙성향'], ['산미'], ['산뜻함']])
+    expect(getCardTagPool(GROUPS, ALL, 'trofico-4drops')).toEqual([['과일향', '부드러움'], ['풀향', '매운맛'], ['고소함']])
   })
-  it('고른 병에 태그가 없으면 다음 병부터', () => {
+  it('다른 종류 병의 태그로는 채우지 않는다 (발사믹을 골랐는데 오일 향미가 문장에 오지 않게)', () => {
+    const r = records({
+      'trofico-4drops': rec(3, ['풀향', '과일향']),
+      'vassilakis-mg200': rec(2, ['고소함']),
+      'vassilakis-eg200': rec(2, ['매운맛']),
+      'valeri-dark': rec(3, []),
+      'castelli-white': rec(1, []),
+      'castelli-dark': rec(2, []),
+    })
+    expect(getCardTagPool(GROUPS, r, 'valeri-dark')).toEqual([])
+  })
+  it('고른 병에 태그가 없으면 같은 종류의 다음 병부터', () => {
     const r = records({ ...Object.fromEntries(ORDER.map((id) => [id, rec(2, [])])), 'castelli-dark': rec(1, ['산미']) })
-    expect(getCardTagPool(ORDER, r, 'trofico-4drops')).toEqual([['산미']])
+    expect(getCardTagPool(GROUPS, r, 'castelli-white')).toEqual([['산미']])
+    expect(getCardTagPool(GROUPS, r, 'trofico-4drops')).toEqual([])
+  })
+  it('고른 병이 어느 묶음에도 없으면 고른 병의 태그만', () => {
+    expect(getCardTagPool([], ALL, 'valeri-dark')).toEqual([['단맛', '숙성향']])
   })
 })
 
@@ -93,13 +106,13 @@ describe('joinTagSentence, fitTagSentence', () => {
     expect(joinTagSentence([])).toBe('')
   })
   it('4개까지, 넘치면 뒤에서부터 줄인다', () => {
-    const pool = getCardTagPool(ORDER, ALL, 'valeri-dark')
+    const pool = getCardTagPool(GROUPS, ALL, 'trofico-4drops')
     const wide = fitTagSentence(pool, 1000, (s) => s.length * 10)
-    expect(wide.sentence).toBe('단맛과 숙성향, 풀향과 매운맛')
-    const narrow = fitTagSentence(pool, 130, (s) => s.length * 10)
-    expect(narrow.tags).toEqual(['단맛', '숙성향', '풀향'])
-    expect(narrow.sentence).toBe('단맛과 숙성향, 풀향')
-    expect(fitTagSentence(pool, 1, (s) => s.length).tags).toEqual(['단맛'])
+    expect(wide.sentence).toBe('과일향과 부드러움, 풀향과 매운맛')
+    const narrow = fitTagSentence(pool, 150, (s) => s.length * 10)
+    expect(narrow.tags).toEqual(['과일향', '부드러움', '풀향'])
+    expect(narrow.sentence).toBe('과일향과 부드러움, 풀향')
+    expect(fitTagSentence(pool, 1, (s) => s.length).tags).toEqual(['과일향'])
     expect(fitTagSentence([], 100, () => 0)).toEqual({ tags: [], sentence: '' })
   })
   it('고른 병의 태그가 하나면 다음 병 태그와 짝짓지 않는다', () => {
