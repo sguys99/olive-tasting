@@ -10,6 +10,8 @@ export interface EntrySessionLike {
   token: string
   registration: 'pending' | 'registered' | 'failed'
   joinError?: string
+  /** 서버가 쓰기를 write_locked로 거부함 (src/api Session.serverLocked) */
+  serverLocked?: boolean
   records: TastingRecords
 }
 
@@ -71,13 +73,16 @@ export function entryErrorMessages(errors: JoinErrors, text: EntryErrorCopy): Pa
  * - restored: 등록 중 → 완료로 바뀌며 토큰이 서버 값으로 바뀜 (같은 이름과 번호로 다른 기기에서 입장, 기록 복원)
  * - closed: 쓰기 잠금 이후라 신규 등록이 거절됨
  * - failed: 그 밖의 이유로 등록 실패 (다시 입장 안내)
+ * - locked: 등록된 세션의 쓰기가 서버 시계 기준 쓰기 잠금으로 거부됨 (기기 시계로는 아직 열림). 잠금 화면으로 바뀌며 한 번 알린다
  * 처음 보는 세션(prev 없음)이나 같은 상태면 null
  */
 export function registrationNotice(
   prev: EntrySessionLike | null,
   next: EntrySessionLike | null,
-): 'restored' | 'failed' | 'closed' | null {
-  if (!prev || !next || prev.registration === next.registration) return null
+): 'restored' | 'failed' | 'closed' | 'locked' | null {
+  if (!prev || !next) return null
+  if (next.serverLocked && !prev.serverLocked && prev.token === next.token) return 'locked'
+  if (prev.registration === next.registration) return null
   if (next.registration === 'failed') return next.joinError === 'write_locked' ? 'closed' : 'failed'
   if (prev.registration === 'pending' && next.registration === 'registered' && prev.token !== next.token) {
     return 'restored'

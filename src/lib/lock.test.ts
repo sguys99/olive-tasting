@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getEvent } from '../content/index.ts'
 import type { Rating, TastingEvent } from '../content/index.ts'
-import { getNewlyUnlocked, getResultsTabState, getUnlockedGroups, isGroupUnlocked, isWriteLocked } from './lock.ts'
+import { getNewlyUnlocked, getResultsTabState, getUnlockedGroups, isGroupUnlocked, isSessionWriteLocked, isWriteLocked } from './lock.ts'
 
 const event = getEvent('20261208-picb') as TastingEvent
 const allMode: TastingEvent = { ...event, resultUnlock: 'all' }
@@ -60,6 +60,13 @@ describe('쓰기 잠금', () => {
 
   it('행사 당일은 허용', () => {
     expect(isWriteLocked(event, new Date('2026-12-08T19:00:00+09:00'))).toBe(false)
+  })
+
+  it('세션 기준: 기기 시계로 잠겼거나 서버가 거부한 적이 있으면(serverLocked) 잠금', () => {
+    expect(isSessionWriteLocked(event, null, lockAt - 1)).toBe(false)
+    expect(isSessionWriteLocked(event, {}, lockAt - 1)).toBe(false)
+    expect(isSessionWriteLocked(event, { serverLocked: true }, lockAt - 1)).toBe(true)
+    expect(isSessionWriteLocked(event, {}, lockAt + 1)).toBe(true)
   })
 })
 

@@ -16,7 +16,7 @@ import {
   type Session,
 } from '../api/index.ts'
 import { copy, getEvent, type ProductGroup, type ProductId, type TastingEvent } from '../content/index.ts'
-import { getUnlockedGroups, isWriteLocked } from '../lib/lock.ts'
+import { getUnlockedGroups, isSessionWriteLocked } from '../lib/lock.ts'
 import { createEmptyRecord, getCheckedIds, getProgress, type Progress, type TastingRecord } from '../lib/record.ts'
 import { createRecordActions, type RecordActions, type RecordChange } from '../lib/recordActions.ts'
 import { useSession } from './session.ts'
@@ -59,7 +59,7 @@ export interface TastingRecordsState extends RecordActions {
   /** 묶음별 결과 열람 가능 (src/lib/lock.ts) */
   unlocked: Record<ProductGroup, boolean>
   saveStatus: SaveStatus
-  /** 기록 기간(D+7)이 끝나 읽기만 가능. 입력 컨트롤을 막는다 */
+  /** 기록 기간(D+7)이 끝나 읽기만 가능(기기 시계 또는 서버 거부). 입력 컨트롤을 막는다 */
   writeLocked: boolean
   /** 모아 보내기 창에서 기다리는 저장을 지금 보낸다 (상세나 결과로 이동하기 직전) */
   flush(): void
@@ -114,7 +114,8 @@ export function useTastingRecords(eventId: string): TastingRecordsState {
     ...derived,
     saveStatus,
     // 렌더 시점 기준. 잠금 시각(12/15 23:59)을 화면을 연 채 넘기면 저장 시 api가 write_locked로 거부한다
-    writeLocked: event ? isWriteLocked(event) : false,
+    // 서버 시계로만 잠긴 경계(기기 시계가 늦음)는 서버 거부 뒤 세션의 serverLocked로 잠긴다
+    writeLocked: event ? isSessionWriteLocked(event, session) : false,
     flush: flushPending,
     pendingProductIds,
     ...sending,

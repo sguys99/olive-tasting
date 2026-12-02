@@ -88,6 +88,8 @@ type SaveStateLike = 'idle' | 'saving' | 'saved' | 'offline' | 'error'
 /** 저장됨 판단에 필요한 세션 모양 (src/api Session의 일부) */
 export interface SavedSessionLike {
   registration: 'pending' | 'registered' | 'failed'
+  /** 서버가 쓰기를 write_locked로 거부함 (src/api Session.serverLocked) */
+  serverLocked?: boolean
   records: Partial<Record<string, { rating?: unknown; updatedAt?: string }>>
 }
 
@@ -98,9 +100,12 @@ export interface SavedSessionLike {
  *   서버에 없는 기록일 수 있으므로 idle 그대로 둔다 (아무것도 보이지 않음)
  * - 등록 실패(failed)면 큐 상태와 상관없이 숨긴다. 남은 요청은 다시 입장할 때까지 보류라 "다시 보내는 중"이 아니고,
  *   다시 입장 안내는 화면의 안내 줄이 맡는다
+ * - 서버 쓰기 잠금으로 거부됨(serverLocked)이면 그 거부(error)는 "저장 실패"로 보이지 않고 기기 시계 잠금 화면과 같게 본다
+ *   (잠금 안내는 토스트와 잠긴 입력이 맡는다. 서버 확인을 받은 기록만 있으면 "저장됨", 아니면 숨김)
  */
 export function visibleSaveState(state: SaveStateLike, session: SavedSessionLike): SaveStateLike {
   if (session.registration === 'failed') return 'idle'
+  if (state === 'error' && session.serverLocked) return visibleSaveState('idle', session)
   if (state !== 'idle') return state
   const list = Object.values(session.records)
   if (list.length === 0 || session.registration !== 'registered') return 'idle'

@@ -193,6 +193,41 @@ describe('낙관적 입장', () => {
     expect(c.client.getSession(EVENT)?.records['trofico-4drops']?.rating).toBe(1)
   })
 
+  it('복원 + 입장 폼에서 수신 동의를 켬: 서버 값이 꺼져 있으면 켠 값으로 바꾸고 서버에도 보낸다', async () => {
+    const serverStorage = createMemoryStorage()
+    const clock = createFakeClock()
+    const a = setup({ serverStorage, clock })
+    a.client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(a.client.getSession(EVENT)).toMatchObject({ registration: 'registered', consentSms: false })
+
+    const b = setup({ serverStorage, clock })
+    b.client.join(EVENT, { ...PERSON, consentSms: true })
+    await clock.advance(0)
+    expect(b.client.getSession(EVENT)).toMatchObject({ token: a.client.getSession(EVENT)?.token, consentSms: true, consentSmsSynced: true })
+    expect(b.sent.filter((r) => r.action === 'updateProfile')).toEqual([expect.objectContaining({ consentSms: true })])
+
+    // 서버에도 켜졌다 (다른 기기에서 다시 들어오면 보인다)
+    const c = setup({ serverStorage, clock })
+    c.client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(c.client.getSession(EVENT)?.consentSms).toBe(true)
+  })
+
+  it('복원 + 입장 폼에서 수신 동의를 켜지 않음: 철회로 보지 않고 서버 값(켬)을 그대로 둔다', async () => {
+    const serverStorage = createMemoryStorage()
+    const clock = createFakeClock()
+    const a = setup({ serverStorage, clock })
+    a.client.join(EVENT, { ...PERSON, consentSms: true })
+    await clock.advance(0)
+
+    const b = setup({ serverStorage, clock })
+    b.client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(b.client.getSession(EVENT)).toMatchObject({ consentSms: true, consentSmsSynced: true })
+    expect(actions(b.sent)).not.toContain('updateProfile')
+  })
+
   it('재전송 멱등: 서버는 처리했는데 응답만 timeout이면 다시 보내 같은 토큰으로 복원 응답', async () => {
     let joins = 0
     const { client, clock, sent, serverStorage } = setup({

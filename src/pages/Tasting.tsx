@@ -219,8 +219,16 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     el.addEventListener('animationend', () => el.classList.remove('fx-flare'), { once: true })
   }
 
-  /** 첫 선호 뒤 메모 아래 안내까지 보이게 (5.6). 향미, 메모 칸이 다 열린 뒤(t-open) 잰다. 토스트가 떠 있으면 토스트 위 16px까지 */
+  // 예약된 자동 스크롤 취소 (화면을 떠날 때)
+  const revealCancel = useRef<(() => void) | null>(null)
+  useEffect(() => () => revealCancel.current?.(), [])
+
+  /**
+   * 첫 선호 뒤 메모 아래 안내까지 보이게 (5.6). 향미, 메모 칸이 다 열린 뒤(t-open) 잰다. 토스트가 떠 있으면 토스트 위 16px까지
+   * 기다리는 동안 화면을 만지면(다음 병으로 넘기기, 스크롤, 태그 등) 사용자의 손을 따르고 예약을 취소한다
+   */
   const reveal = (index: number) => {
+    revealCancel.current?.()
     const run = () => {
       const note = slideRefs.current[index]?.querySelector('[data-memo-note]')
       if (!note) return
@@ -233,8 +241,23 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
       const delta = revealScrollDelta(note.getBoundingClientRect().bottom, limit, REVEAL_GAP)
       if (delta > 0) window.scrollBy({ top: delta, behavior: scrollBehavior() })
     }
-    if (isMotionReduced()) requestAnimationFrame(run)
-    else setTimeout(run, readTimeToken('--t-open', 320) + 20)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let frame = 0
+    const cancel = () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+      window.removeEventListener('pointerdown', cancel, true)
+      if (revealCancel.current === cancel) revealCancel.current = null
+    }
+    const fire = () => {
+      cancel()
+      run()
+    }
+    // 선호를 고른 탭의 pointerdown은 이미 지났다 (click에서 부름). 이후의 터치만 잡는다
+    window.addEventListener('pointerdown', cancel, true)
+    revealCancel.current = cancel
+    if (isMotionReduced()) frame = requestAnimationFrame(fire)
+    else timer = setTimeout(fire, readTimeToken('--t-open', 320) + 20)
   }
 
   /** 결과로 가기 (12/2 결정): 남은 기록을 모두 보내고(flushAll, 기다리지 않음) 결과 화면으로. 묶음 결과 링크와 결과 열림 토스트가 같이 쓴다 */

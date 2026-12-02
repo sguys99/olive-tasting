@@ -28,7 +28,7 @@ import {
 import { getConsentRowState, getKstMonthDay, type ConsentRowState } from '../lib/consent.ts'
 import { DETAIL_FROM_RECORDS, getShopLinks, takeRecordsReturn } from '../lib/detail.ts'
 import { consentDetailLines } from '../lib/entry.ts'
-import { getUnlockedGroups, isWriteLocked } from '../lib/lock.ts'
+import { getUnlockedGroups, isSessionWriteLocked } from '../lib/lock.ts'
 import {
   getFavoriteIds,
   getRecordEntries,
@@ -80,7 +80,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
   const entries = getRecordEntries(event, session.records)
   const unlocked = getUnlockedGroups(event, session.records)
   const failed = session.registration === 'failed'
-  const consent = getConsentRowState(session, isWriteLocked(event))
+  const consent = getConsentRowState(session, isSessionWriteLocked(event, session))
 
   // 상세에서 닫기나 뒤로 가기로 돌아오면 보던 병의 기록 제목에 포커스
   // 실측(12/2): 뒤로 가기에서는 브라우저가 떠나기 전 스크롤 위치를 다시 되살려 아래 scrollIntoView가 덮인다.
@@ -98,7 +98,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
     <PageFrame
       bottomSpace="tab"
       bottom={<BottomTab eventId={eventId} current="records" resultsUnlocked={unlocked} />}
-      topBar={<PageTopBar />}
+      topBar={<PageTopBar session={session} />}
     >
       <header className="pt-12">
         <p className="mb-4 flex items-baseline gap-4 font-en text-meta-en text-brown wdth-en">

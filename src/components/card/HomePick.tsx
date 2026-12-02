@@ -12,7 +12,7 @@ import {
 } from '../../content/index.ts'
 import { getShopLinks } from '../../lib/detail.ts'
 import { getActiveHomePick, getHomePickState, isAllRated } from '../../lib/homePick.ts'
-import { isWriteLocked } from '../../lib/lock.ts'
+import { isSessionWriteLocked } from '../../lib/lock.ts'
 import { isCircledSymbol } from '../../lib/symbol.ts'
 import { getFirstUnratedId, getPickHintId, getShelfArrowTarget, getShelfFocusId } from '../../lib/tasteCard.ts'
 import { tastingPath } from '../../lib/paths.ts'
@@ -43,7 +43,7 @@ export function HomePick({
 }) {
   const t = copy.records.pick
   const order = event.order
-  const state = getHomePickState(order, session, isWriteLocked(event))
+  const state = getHomePickState(order, session, isSessionWriteLocked(event, session))
   const shelfRef = useRef<HTMLDivElement>(null)
   // 고른 순간 (카드가 처음 현상될 때 빛이 오르는 시간을 맞추고, 처음 고를 때만 카드 쪽으로 내린다)
   const moment = useRef<PickMoment | null>(null)

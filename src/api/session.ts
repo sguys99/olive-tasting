@@ -52,6 +52,11 @@ export interface Session {
   homePickSynced?: ProductId | null
   /** 한 병 변경이 서버에서 거부된 사유. 다시 고르거나 반영되면 지운다 */
   homePickError?: ApiFailure
+  /**
+   * 서버가 쓰기(기록, 수신 동의, 한 병)를 write_locked로 거부함. 기기 시계로는 아직 잠기기 전이어도 쓰기 잠금으로 본다
+   * (src/lib/lock.ts isSessionWriteLocked). 잠금은 풀리지 않으므로 한 번 켜면 지우지 않는다
+   */
+  serverLocked?: true
   records: TastingRecords
   /** 마지막으로 세션을 쓴 시각 (ISO 8601) */
   savedAt: string
@@ -115,6 +120,7 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
   if (isHomePickCandidate(order, raw.homePick)) session.homePick = raw.homePick
   if (raw.homePickSynced === null || isHomePickCandidate(order, raw.homePickSynced)) session.homePickSynced = raw.homePickSynced
   if (isFailure(raw.homePickError)) session.homePickError = raw.homePickError
+  if (raw.serverLocked === true) session.serverLocked = true
   return session
 }
 

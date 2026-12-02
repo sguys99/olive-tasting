@@ -54,7 +54,9 @@ export function ProductDetail() {
   const products = getProducts(eventId)
   const product = products?.find((p) => p.id === productId)
 
-  if (!event || !products || !product) return <EventNotFound />
+  if (!event || !products) return <EventNotFound />
+  // 회차는 맞고 제품만 없는 주소(오타, 회차 교체 전 링크): 시음 순서로 (입장 전이면 시음 순서가 메인으로 보낸다)
+  if (!product) return <Navigate to={tastingPath(eventId)} replace />
   // 입장 전이면 메인(입장)으로
   if (!session) return <Navigate to={eventPath(eventId)} replace />
 

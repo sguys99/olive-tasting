@@ -5,7 +5,7 @@
 import { getEvent } from '../content/index.ts'
 import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
 import { isAllRated, resolveHomePick } from '../lib/homePick.ts'
-import { isWriteLocked } from '../lib/lock.ts'
+import { isSessionWriteLocked, isWriteLocked } from '../lib/lock.ts'
 import { createEmptyRecord, getProductGroup, type TastingRecord, type TastingRecords } from '../lib/record.ts'
 import type { ResultsData } from '../lib/results.ts'
 import {
@@ -22,7 +22,7 @@ import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
 import { createMockTransport } from './mock.ts'
 import { createPoller, type Poller } from './poller.ts'
 import { createSyncQueue, joinKey, profileKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
-import { loadSession, mergeJoinRecords, removeSession, saveSession, type Session } from './session.ts'
+import { loadSession, mergeJoinRecords, removeSession, saveSession, SESSION_PREFIX, type Session } from './session.ts'
 import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
 import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
 import type {
@@ -112,6 +112,11 @@ export interface ApiClient {
   /** 입장 전이면 null. 바뀌기 전까지 같은 객체를 돌려준다 */
   getSession(eventId: string): Session | null
   subscribeSession(eventId: string, listener: (session: Session | null) => void): () => void
+  /**
+   * 저장소의 세션을 다시 읽고 구독자에게 알린다 (다른 탭이 같은 세션을 썼을 때, storage 이벤트)
+   * 메모리에 둔 옛 세션으로 다음 변경을 쓰면 다른 탭이 쓴 기록(태그 등)을 지우게 된다
+   */
+  reloadSession(eventId: string): void
   /** 이 기기에서 나가기 (다른 사람으로 입장). 보내지 못한 기록은 큐에 남아 계속 전송된다 */
   clearSession(eventId: string): void
   /**
@@ -237,6 +242,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     sessions.set(eventId, session)
     if (session) saveSession(storage, session)
     else removeSession(storage, eventId)
+    notifySession(eventId, session)
+  }
+
+  function notifySession(eventId: string, session: Session | null): void {
     for (const listener of [...(sessionListeners.get(eventId) ?? [])]) {
       try {
         listener(session)
@@ -262,6 +271,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const s = peekSession(eventId)
     if (!s || s.token !== token || s.registration !== 'registered') return
     updateSession(eventId, (cur) => ({ ...cur, registration: 'failed', joinError: 'invalid_token' }))
+  }
+
+  /**
+   * 서버가 쓰기를 write_locked로 거부함(기기 시계로는 아직 잠기기 전, 서버 시계로만 잠긴 경계): 세션을 잠금으로 표시해
+   * 화면이 쓰기 잠금 화면으로 바뀌게 한다. 그 사이 다른 사람으로 입장했거나(토큰이 바뀜) 이미 표시했으면 그대로
+   */
+  function markServerLocked(eventId: string, token: string): void {
+    const s = peekSession(eventId)
+    if (!s || s.token !== token || s.serverLocked) return
+    updateSession(eventId, (cur) => ({ ...cur, serverLocked: true }))
   }
 
   /** 이번 로드에서 등록이 끝난 횟수 (회차별). 확인 응답이 오기 전에 다시 입장해 같은 토큰으로 등록되면 옛 응답을 버린다 */
@@ -309,6 +328,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }
       if (req.action === 'updateProfile' && error !== 'invalid_token') {
         onProfileRejected(req, error)
+        if (error === 'write_locked') markServerLocked(req.eventId, req.token)
+        return
+      }
+      if (req.action !== 'join' && error === 'write_locked') {
+        markServerLocked(req.eventId, req.token)
         return
       }
       if (req.action !== 'join') {
@@ -397,7 +421,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const records = mergeJoinRecords(fromServer, s.records, pending)
     // 수신 동의와 한 병은 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값. 필드 단위)
     const profile = pendingProfile(eventId, token)
-    const consentSms = profile?.consentSms !== undefined ? s.consentSms : data.consentSms
+    // 복원인데 입장 폼에서 수신 동의를 켰고 서버 값은 꺼짐: 이번에 켠 값을 따른다 (서버 join은 복원이면 폼 값을 쓰지 않는다)
+    // 폼에서 켜지 않은 것은 철회로 보지 않는다(서버 값 유지). 등록 전에 바꾼 값이 큐에 있으면 그 값이 곧 반영되므로 건드리지 않는다
+    const optIn = data.restored && req.consentSms && !data.consentSms && profile?.consentSms === undefined
+    const consentSms = profile?.consentSms !== undefined ? s.consentSms : optIn || data.consentSms
     const next: Session = {
       eventId,
       token,
@@ -415,6 +442,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (serverPick !== undefined) next.homePickSynced = serverPick
     joinedCount.set(eventId, (joinedCount.get(eventId) ?? 0) + 1)
     setSession(eventId, next)
+    if (optIn) queue.enqueue({ action: 'updateProfile', token, eventId, consentSms: true })
     resendLocalRecords(eventId, token, records, fromServer, pending)
   }
 
@@ -492,7 +520,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!event) return { ok: false, error: 'unknown_event' }
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
-    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    if (isSessionWriteLocked(event, session, clock.now())) return { ok: false, error: 'write_locked' }
     const group = getProductGroup(event, productId)
     if (!group) return { ok: false, error: 'invalid_input', reason: 'product_unknown' }
     if (patch.rating !== undefined && !isRating(patch.rating)) {
@@ -539,7 +567,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!event) return { ok: false, error: 'unknown_event' }
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
-    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    if (isSessionWriteLocked(event, session, clock.now())) return { ok: false, error: 'write_locked' }
     // 큐에 보낼 수신 동의가 있는지 (한 병만 기다리는 요청은 수신 동의의 서버 값을 바꾸지 않는다)
     const waiting = pendingProfile(eventId, session.token)?.consentSms !== undefined
     // 이미 그 값이고 보낼 것도 없으면 아무것도 하지 않는다
@@ -559,7 +587,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!event) return { ok: false, error: 'unknown_event' }
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
-    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    if (isSessionWriteLocked(event, session, clock.now())) return { ok: false, error: 'write_locked' }
     if (productId !== null && (!event.order.includes(productId) || !isAllRated(event.order, session.records))) {
       return { ok: false, error: 'invalid_input' }
     }
@@ -707,6 +735,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         set.delete(listener)
       }
     },
+    reloadSession(eventId) {
+      sessions.delete(eventId)
+      notifySession(eventId, peekSession(eventId))
+    },
     clearSession: (eventId) => setSession(eventId, null),
     saveRating,
     updateConsentSms,
@@ -751,5 +783,13 @@ export function createDefaultApiClient(): ApiClient {
     console.warn('[api] VITE_API_URL이 비어 있어 목 API로 동작합니다. 기록은 이 기기에만 남습니다')
   }
   const transport = mode === 'http' ? createHttpTransport({ url }) : createMockTransport({ storage })
-  return createApiClient({ transport, mode, storage })
+  const client = createApiClient({ transport, mode, storage })
+  // 같은 기기의 다른 탭이 세션을 바꾸면 다시 읽는다 (storage 이벤트는 바꾼 탭이 아닌 다른 탭에서만 온다)
+  // 재전송 큐(vp-queue)는 탭마다 메모리에 두고 다시 읽지 않는다. 다른 탭의 남은 요청은 그 탭이 보낸다
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+      if (e.key?.startsWith(SESSION_PREFIX)) client.reloadSession(e.key.slice(SESSION_PREFIX.length))
+    })
+  }
+  return client
 }

@@ -5,11 +5,16 @@ import { createDefaultApiClient, type ApiClient } from './client.ts'
 import { createMockControls, type MockControls } from './mock.ts'
 import { getBrowserStorage } from './storage.ts'
 
-let client: ApiClient | undefined
+// 개발 서버 HMR로 이 모듈이 다시 실행되면 만들어 둔 클라이언트를 이어 쓴다
+// (새로 만들면 큐와 세션 캐시를 가진 인스턴스가 둘이 되어 서로의 기록을 덮는다. 배포 빌드에서는 import.meta.hot이 없다)
+let client = import.meta.hot?.data.client as ApiClient | undefined
 
 /** 앱 전체가 함께 쓰는 클라이언트 */
 export function getApiClient(): ApiClient {
-  client ??= createDefaultApiClient()
+  if (!client) {
+    client = createDefaultApiClient()
+    if (import.meta.hot) import.meta.hot.data.client = client
+  }
   return client
 }
 

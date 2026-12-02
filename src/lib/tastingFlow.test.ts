@@ -106,6 +106,14 @@ describe('visibleSaveState', () => {
     expect(visibleSaveState('saving', { ...confirmed, registration: 'failed' })).toBe('idle')
   })
 
+  it('서버 쓰기 잠금 거부(serverLocked)면 "저장 실패" 대신 기기 시계 잠금과 같게: 확인된 기록만 있으면 저장됨, 아니면 숨김', () => {
+    expect(visibleSaveState('error', { ...confirmed, serverLocked: true })).toBe('saved')
+    const unconfirmed = { ...confirmed, serverLocked: true, records: { ...confirmed.records, c: { rating: 2 } } }
+    expect(visibleSaveState('error', unconfirmed)).toBe('idle')
+    // 잠금 뒤에도 보낼 수 있는 클릭 기록 등은 평소대로
+    expect(visibleSaveState('saving', { ...confirmed, serverLocked: true })).toBe('saving')
+  })
+
   it('그 밖의 상태는 그대로', () => {
     expect(visibleSaveState('saving', confirmed)).toBe('saving')
     expect(visibleSaveState('offline', confirmed)).toBe('offline')

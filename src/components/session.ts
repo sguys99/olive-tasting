@@ -24,7 +24,7 @@ export function useSession(eventId: string): Session | null {
 
 /**
  * 백그라운드 등록 결과를 토스트로 알린다 (입장 뒤 화면에서)
- * 복원(다른 기기 기록을 불러옴), 쓰기 잠금으로 거절, 그 밖의 실패
+ * 복원(다른 기기 기록을 불러옴), 쓰기 잠금으로 거절, 그 밖의 실패, 등록 뒤 서버 시계로만 잠긴 경계에서 저장 거부
  */
 export function useRegistrationNotice(session: Session | null): void {
   const prev = useRef(session)
@@ -34,6 +34,7 @@ export function useRegistrationNotice(session: Session | null): void {
     if (notice === 'restored') showToast(copy.entry.restored)
     else if (notice === 'closed') showToast(copy.entry.closed)
     else if (notice === 'failed') showToast(copy.ui.session.expired)
+    else if (notice === 'locked') showToast(copy.tasting.finish.closed)
   }, [session])
 }
 

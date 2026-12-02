@@ -236,11 +236,17 @@ describe('API 클라이언트: 한 병 고르기', () => {
     client.updateHomePick(EVENT, 'castelli-dark')
     expect(client.getSession(EVENT)?.homePick).toBe('castelli-dark')
     await clock.advance(0)
-    expect(client.getSession(EVENT)).toMatchObject({ homePick: 'valeri-dark', homePickSynced: 'valeri-dark', homePickError: 'write_locked' })
-    expect(loadSession(storage, EVENT)).toMatchObject({ homePick: 'valeri-dark', homePickError: 'write_locked' })
+    expect(client.getSession(EVENT)).toMatchObject({ homePick: 'valeri-dark', homePickSynced: 'valeri-dark', homePickError: 'write_locked', serverLocked: true })
+    expect(loadSession(storage, EVENT)).toMatchObject({ homePick: 'valeri-dark', homePickError: 'write_locked', serverLocked: true })
+    // 서버 잠금은 세션에 남아 다시 고르면 기기에서 바로 거부한다
+    expect(client.updateHomePick(EVENT, 'castelli-dark')).toEqual({ ok: false, error: 'write_locked' })
 
-    // 다시 고르면 사유를 지우고, 반영되면 확인된 값이 바뀐다
+    // (서버 잠금 표시가 없다면) 다시 고르면 사유를 지우고, 반영되면 확인된 값이 바뀐다
     storage.removeItem(MOCK_KEYS.writeLocked)
+    const raw = JSON.parse(storage.getItem(sessionKey(EVENT)) ?? '{}') as Record<string, unknown>
+    delete raw.serverLocked
+    storage.setItem(sessionKey(EVENT), JSON.stringify(raw))
+    client.reloadSession(EVENT)
     client.updateHomePick(EVENT, 'castelli-dark')
     expect(client.getSession(EVENT)?.homePickError).toBeUndefined()
     await clock.advance(0)

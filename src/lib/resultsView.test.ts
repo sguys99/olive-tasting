@@ -122,6 +122,29 @@ describe('결과 응답 반영 (reduceResults)', () => {
     }
   })
 
+  it('받은 값 없이 조회가 실패하면 서버 반영 대기("저장 중")로 단정하지 않는다: 오류 줄만 (묶음, 최애는 불러오는 중 자리)', () => {
+    for (const recs of [oilDone, allDone]) {
+      const state = apply(INITIAL_RESULTS_STATE, fail('network'), recs)
+      const view = buildResultsView(event, recs, state)
+      expect(view.error).toBe(true)
+      expect(view.loading).toBe(false)
+      expect(view.groups.some((g) => g.phase === 'waiting')).toBe(false)
+      expect(view.favorite.kind).not.toBe('waiting')
+    }
+    // 6종 기록: 묶음 둘 다, 최애도 불러오는 중 자리 (화면은 아무것도 그리지 않음)
+    const view = buildResultsView(event, allDone, apply(INITIAL_RESULTS_STATE, fail('server_error'), allDone))
+    expect(view.groups.map((g) => g.phase)).toEqual(['loading', 'loading'])
+    expect(view.favorite).toEqual({ kind: 'loading' })
+  })
+
+  it('이전 값이 있으면 실패해도 이전 값 기준 (서버 잠김이면 대기 그대로)', () => {
+    let state = apply(INITIAL_RESULTS_STATE, ok(serverData(oilRowsMine.slice(0, 2))), oilDone)
+    state = apply(state, fail('network'), oilDone)
+    const view = buildResultsView(event, oilDone, state)
+    expect(view.error).toBe(true)
+    expect(view.groups[0]?.phase).toBe('waiting')
+  })
+
   it('처음 공개된 묶음은 이번 열람 동안 남고, 같은 묶음을 다시 넣지 않는다', () => {
     const data = serverData(oilRowsMine)
     let state = apply(INITIAL_RESULTS_STATE, ok(data), oilDone, ['oil'])

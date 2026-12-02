@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createApiClient, MEMO_DEBOUNCE_MS, RATING_COALESCE_MS, RATING_MAX_WAIT_MS, type FlushOutcome, type ResultsOutcome } from './client.ts'
 import { createMockTransport, MOCK_KEYS } from './mock.ts'
-import { sessionKey } from './session.ts'
-import { createMemoryStorage } from './storage.ts'
-import { createFakeClock, createFakeEnv } from './test-helpers.ts'
+import { visibleSaveState } from '../lib/tastingFlow.ts'
+import { QUEUE_STORAGE_KEY } from './queue.ts'
+import { SESSION_PREFIX, sessionKey } from './session.ts'
+import { createMemoryStorage, type KeyValueStorage } from './storage.ts'
+import { createFakeClock, createFakeEnv, type FakeClock } from './test-helpers.ts'
 import type { ApiFailure, ApiRequest, ApiResult, SendOptions, Transport } from './types.ts'
 
 const EVENT = '20261208-picb'
@@ -218,14 +220,20 @@ describe('API 클라이언트', () => {
     expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
     expect(client.getSession(EVENT)?.consentSms).toBe(true)
     await clock.advance(0)
-    expect(client.getSession(EVENT)).toMatchObject({ consentSms: false, consentError: 'write_locked' })
+    expect(client.getSession(EVENT)).toMatchObject({ consentSms: false, consentError: 'write_locked', serverLocked: true })
     // 새로고침해도 남는다
     const reloaded = createApiClient({ transport: (() => new Promise(() => {})) as Transport, mode: 'mock', storage, clock, env: createFakeEnv() })
-    expect(reloaded.getSession(EVENT)).toMatchObject({ consentSms: false, consentSmsSynced: false, consentError: 'write_locked' })
+    expect(reloaded.getSession(EVENT)).toMatchObject({ consentSms: false, consentSmsSynced: false, consentError: 'write_locked', serverLocked: true })
     reloaded.dispose()
+    // 서버 잠금은 세션에 남아 다시 바꾸면 기기에서 바로 거부한다
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: false, error: 'write_locked' })
 
-    // 거부 사유는 다시 바꾸면 지우고, 반영되면 확인된 값이 바뀐다
+    // (서버 잠금 표시가 없다면) 거부 사유는 다시 바꾸면 지우고, 반영되면 확인된 값이 바뀐다
     storage.removeItem(MOCK_KEYS.writeLocked)
+    const raw = JSON.parse(storage.getItem(sessionKey(EVENT)) ?? '{}') as Record<string, unknown>
+    delete raw.serverLocked
+    storage.setItem(sessionKey(EVENT), JSON.stringify(raw))
+    client.reloadSession(EVENT)
     expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: true })
     expect(client.getSession(EVENT)?.consentError).toBeUndefined()
     await clock.advance(0)
@@ -501,5 +509,136 @@ describe('API 클라이언트 저장 경로 (묶어 보내기, 병 이동, keepa
     await clock.advance(0)
     expect(client.getSession(EVENT)?.registration).toBe('failed')
     expect(out).toEqual({ ok: false, error: 'not_registered', pending: 1 })
+  })
+})
+
+describe('서버 시계로만 잠긴 경계 (write_locked 거부)', () => {
+  it('저장이 write_locked로 거부되면 세션을 잠금으로 표시하고, 이후 쓰기는 기기에서 바로 거부한다', async () => {
+    const { client, clock, storage } = setup()
+    client.join(EVENT, PERSON)
+    await clock.advance(0)
+    client.saveRating(EVENT, OIL[0] ?? '', { rating: 3 })
+    await clock.advance(RATING_COALESCE_MS)
+    // 기기 시계로는 아직 기록 기간, 서버 시계로는 잠김
+    storage.setItem(MOCK_KEYS.writeLocked, '1')
+    expect(client.saveRating(EVENT, OIL[1] ?? '', { rating: 2 })).toMatchObject({ ok: true, queued: true })
+    await clock.advance(RATING_COALESCE_MS)
+    const session = client.getSession(EVENT)
+    expect(session).toMatchObject({ registration: 'registered', serverLocked: true })
+    // 큐는 재시도 불가 오류(error)지만 화면은 기기 시계 잠금과 같게: "저장 실패" 대신 숨김 (거부된 기록은 서버 확인이 없다)
+    expect(client.getSaveStatus()).toMatchObject({ state: 'error', error: 'write_locked' })
+    expect(session && visibleSaveState(client.getSaveStatus().state, session)).toBe('idle')
+    expect(client.saveRating(EVENT, OIL[2] ?? '', { rating: 1 })).toEqual({ ok: false, error: 'write_locked' })
+    expect(client.updateConsentSms(EVENT, true)).toEqual({ ok: false, error: 'write_locked' })
+    // 새로고침해도 남는다
+    const reloaded = createApiClient({ transport: (() => new Promise(() => {})) as Transport, mode: 'mock', storage, clock, env: createFakeEnv() })
+    expect(reloaded.getSession(EVENT)?.serverLocked).toBe(true)
+    reloaded.dispose()
+  })
+
+  it('그 밖의 재시도 불가 오류는 잠금으로 보지 않고 저장 실패로 보인다', async () => {
+    const storage = createMemoryStorage()
+    const clock = createFakeClock()
+    const fail = (req: ApiRequest): ApiFailure | null => (req.action === 'saveRating' || req.action === 'saveRatings' ? 'unknown_event' : null)
+    const transport = createMockTransport({ storage, clock, delayMs: [0, 0], seed: false, log: () => {}, fail })
+    const client = createApiClient({ transport, mode: 'mock', storage, clock, env: createFakeEnv(), random: () => 0.5 })
+    client.join(EVENT, PERSON)
+    await clock.advance(0)
+    client.saveRating(EVENT, OIL[0] ?? '', { rating: 2 })
+    await clock.advance(RATING_COALESCE_MS)
+    const session = client.getSession(EVENT)
+    expect(session?.serverLocked).toBeUndefined()
+    expect(session && visibleSaveState(client.getSaveStatus().state, session)).toBe('error')
+  })
+})
+
+describe('같은 기기의 두 탭 (같은 저장소, 세션 다시 읽기)', () => {
+  /** 탭마다 클라이언트. 세션 키를 쓰면 다른 탭에 storage 이벤트처럼 비동기로 reloadSession을 부른다 */
+  function tabs(clock: FakeClock) {
+    const base = createMemoryStorage()
+    const clients: ReturnType<typeof createApiClient>[] = []
+    const open = (delay: number) => {
+      const index = clients.length
+      const notify = (key: string) => {
+        if (!key.startsWith(SESSION_PREFIX)) return
+        for (const [i, other] of clients.entries()) {
+          if (i !== index) void Promise.resolve().then(() => other.reloadSession(key.slice(SESSION_PREFIX.length)))
+        }
+      }
+      const storage: KeyValueStorage = {
+        getItem: (key) => base.getItem(key),
+        setItem: (key, value) => {
+          base.setItem(key, value)
+          notify(key)
+        },
+        removeItem: (key) => {
+          base.removeItem(key)
+          notify(key)
+        },
+      }
+      const transport = createMockTransport({ storage: base, clock, delayMs: [delay, delay], seed: false, log: () => {} })
+      const client = createApiClient({ transport, mode: 'mock', storage, clock, env: createFakeEnv(), random: () => 0.5 })
+      clients.push(client)
+      return client
+    }
+    return { base, open }
+  }
+
+  it('다른 탭이 쓴 태그를 옛 캐시로 지우지 않는다 (탭 B의 늦은 응답이 세션을 다시 써도)', async () => {
+    const clock = createFakeClock()
+    const { base, open } = tabs(clock)
+    const a = open(300)
+    a.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    // 탭 B: 같은 세션을 읽어 둔 상태에서 다른 병 선호를 고름 (응답이 늦다)
+    const b = open(1_500)
+    b.getSession(EVENT)
+    b.saveRating(EVENT, OIL[2] ?? '', { rating: 3 })
+    // 다른 탭의 storage 이벤트가 닿은 뒤 (사람이 두 탭을 같은 순간에 누를 수는 없다)
+    await clock.advance(0)
+    // 탭 A: 발사믹 A 선호 + 태그
+    a.saveRating(EVENT, 'valeri-dark', { rating: 2 })
+    a.saveRating(EVENT, 'valeri-dark', { tags: ['단맛'] })
+    await clock.advance(20_000)
+    const stored = JSON.parse(base.getItem(sessionKey(EVENT)) ?? '{}') as { records?: Record<string, { tags: string[]; rating?: number }> }
+    expect(stored.records?.['valeri-dark']).toMatchObject({ rating: 2, tags: ['단맛'] })
+    expect(stored.records?.[OIL[2] ?? '']).toMatchObject({ rating: 3 })
+    // 두 탭 화면도 같은 기록
+    expect(a.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
+    expect(b.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
+    expect(serverTags(base, 'valeri-dark')).toEqual(['단맛'])
+  })
+})
+
+function serverTags(storage: KeyValueStorage, productId: string): string[] | undefined {
+  const db = JSON.parse(storage.getItem(MOCK_KEYS.db) ?? '{}') as { ratings?: { productId: string; tags: string[] }[] }
+  return db.ratings?.find((r) => r.productId === productId)?.tags
+}
+
+describe('선호 뒤 태그 경합 (응답 지연별, 0~2500ms 뒤 태그)', () => {
+  it('세션 태그와 서버 태그가 마지막 입력과 같고 큐가 빈다', async () => {
+    const failures: string[] = []
+    for (const delay of [0, 900, 2_500]) {
+      for (let tagAt = 0; tagAt <= 2_500; tagAt += 250) {
+        const storage = createMemoryStorage()
+        const clock = createFakeClock()
+        const transport = createMockTransport({ storage, clock, delayMs: [delay, delay], seed: false, log: () => {} })
+        const client = createApiClient({ transport, mode: 'mock', storage, clock, env: createFakeEnv(), random: () => 0.5 })
+        client.join(EVENT, PERSON)
+        await clock.advance(delay + 50)
+        client.saveRating(EVENT, 'valeri-dark', { rating: 2 })
+        await clock.advance(tagAt)
+        client.saveRating(EVENT, 'valeri-dark', { tags: ['단맛'] })
+        await clock.advance(20_000)
+        const local = client.getSession(EVENT)?.records['valeri-dark']?.tags
+        const server = serverTags(storage, 'valeri-dark')
+        const queue = storage.getItem(QUEUE_STORAGE_KEY)
+        if (JSON.stringify(local) !== '["단맛"]' || JSON.stringify(server) !== '["단맛"]' || !queue?.includes('"entries":[]')) {
+          failures.push(`delay=${delay} tagAt=${tagAt} local=${JSON.stringify(local)} server=${JSON.stringify(server)} queue=${queue}`)
+        }
+        client.dispose()
+      }
+    }
+    expect(failures).toEqual([])
   })
 })

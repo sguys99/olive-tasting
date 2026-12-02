@@ -108,6 +108,13 @@ describe('등록 상태 변화 알림', () => {
     expect(registrationNotice(session(), session({ registration: 'failed', joinError: 'invalid_input' }))).toBe('failed')
   })
 
+  it('등록된 세션이 서버 쓰기 잠금으로 거부되면 한 번 locked (이미 잠긴 세션, 다른 사람 세션은 알리지 않음)', () => {
+    const registered = session({ registration: 'registered' })
+    expect(registrationNotice(registered, { ...registered, serverLocked: true })).toBe('locked')
+    expect(registrationNotice({ ...registered, serverLocked: true }, { ...registered, serverLocked: true })).toBeNull()
+    expect(registrationNotice(registered, { ...registered, token: TOKEN_B, serverLocked: true })).toBeNull()
+  })
+
   it('처음 보는 세션, 같은 상태, 세션 없음은 null', () => {
     expect(registrationNotice(null, session({ registration: 'failed' }))).toBeNull()
     expect(registrationNotice(session(), session())).toBeNull()

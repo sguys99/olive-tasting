@@ -98,7 +98,7 @@ export function reduceResults(state: ResultsState, action: ResultsAction): Resul
 /**
  * 묶음 상태
  * - locked: 이 기기 기준 아직 다 기록하지 않음 (열리는 조건을 부제로)
- * - loading: 기기 기준 열렸고 첫 응답을 기다리는 중
+ * - loading: 기기 기준 열렸고 첫 응답을 기다리는 중이거나, 받은 값 없이 조회가 실패함 (서버 잠금 여부를 모름)
  * - waiting: 기기 기준 열렸지만 서버 반영 전 (잠금이 아니라 "저장 중"으로 보여 준다)
  * - open: 서버가 결과를 보냄
  */
@@ -131,7 +131,7 @@ export interface GroupResultView {
 export type FavoriteView =
   /** 6종을 다 기록하지 않음 */
   | { kind: 'locked' }
-  /** 6종 기록, 첫 응답 대기 */
+  /** 6종 기록, 첫 응답 대기 (또는 받은 값 없이 조회 실패) */
   | { kind: 'loading' }
   /** 6종 기록, 서버 반영 전 */
   | { kind: 'waiting' }
@@ -178,6 +178,10 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
   const deviceUnlocked = getDeviceUnlocked(event, records)
   const { data } = state
   const loading = !state.settled
+  const error = state.error !== null && !QUIET_FAILURES.includes(state.error)
+  // 받은 값이 없는데 첫 응답 대기이거나 조회가 실패함: 서버 잠금 여부를 모르므로 "저장 중"(waiting)으로 단정하지 않는다
+  // (오류 줄 "불러오기 실패"와 "기록을 저장하는 중입니다"가 함께 나오지 않게. 조용한 실패는 서버 답으로 본다)
+  const unknown = data === null && (loading || error)
   const firstUnchecked = (ids: readonly ProductId[]) => ids.find((id) => !checked.has(id)) ?? null
 
   const groups = PRODUCT_GROUPS.filter((g) => getGroupProductIds(event, g).length > 0).map((group): GroupResultView => {
@@ -186,7 +190,7 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
     const scope = event.resultUnlock === 'all' ? event.order : ids
     const serverUnlocked = isServerUnlocked(data, group)
     const device = deviceUnlocked[group]
-    const phase: GroupPhase = serverUnlocked ? 'open' : !device ? 'locked' : data === null && loading ? 'loading' : 'waiting'
+    const phase: GroupPhase = serverUnlocked ? 'open' : !device ? 'locked' : unknown ? 'loading' : 'waiting'
     const products =
       phase === 'open'
         ? (data?.groups[group]?.products ?? []).map((p) => ({ ...p, mine: records[p.productId]?.rating ?? null }))
@@ -208,7 +212,7 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
   const serverAll = groups.every((g) => g.serverUnlocked)
   let favorite: FavoriteView
   if (!allDone) favorite = { kind: 'locked' }
-  else if (!serverAll || !data) favorite = { kind: data === null && loading ? 'loading' : 'waiting' }
+  else if (!serverAll || !data) favorite = { kind: unknown ? 'loading' : 'waiting' }
   else {
     const all = listResultProducts(data.groups)
     const productId = pickFavorite(event, all)
@@ -220,7 +224,7 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
 
   return {
     loading: loading && data === null,
-    error: state.error !== null && !QUIET_FAILURES.includes(state.error),
+    error,
     groups,
     favorite,
     allDone,

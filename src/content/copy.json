@@ -44,7 +44,7 @@
       "saved": "저장됨",
       "saving": "저장 중",
       "offline": "오프라인, 연결되면 저장",
-      "error": "저장 실패, 다시 보내는 중",
+      "error": "저장 실패",
       "offlineShort": "오프라인",
       "errorShort": "저장 실패"
     },

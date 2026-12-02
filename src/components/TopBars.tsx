@@ -1,8 +1,9 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { Session } from '../api/index.ts'
 import { copy, fillCopy } from '../content/index.ts'
 import { BrandLogo } from './BrandLogo.tsx'
-import { SaveStatus } from './SaveStatus.tsx'
+import { SaveStatus, SessionSaveStatus } from './SaveStatus.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
 /*
@@ -117,13 +118,14 @@ export function DetailTopBar({ closeTo, onClose, closeLabel, groupLabel, index, 
 /**
  * 탭 화면(결과, 내 기록) 상단: 왼쪽 로고, 오른쪽 저장 상태와 모드 버튼(간격 16px). 고정하지 않는다
  * 메인과 같은 로고 자리(위 chrome-top), 모드 버튼은 모든 화면 오른쪽 위 같은 자리 (5.3)
+ * 저장 상태는 시음 순서와 같은 규칙으로 거른다 (등록 실패 세션에는 "저장 실패"를 보이지 않음)
  */
-export function PageTopBar() {
+export function PageTopBar({ session }: { session: Session }) {
   return (
     <header className="flex items-center justify-between gap-4 px-gutter pt-(--chrome-top)">
       <BrandLogo className="w-(--logo-w)" />
       <div className="flex items-center gap-4">
-        <SaveStatus />
+        <SessionSaveStatus session={session} />
         <ThemeToggle />
       </div>
     </header>

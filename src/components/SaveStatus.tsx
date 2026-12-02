@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getSaveStatus, subscribeSaveStatus, type SaveState } from '../api/index.ts'
 import { copy } from '../content/index.ts'
+import { visibleSaveState, type SavedSessionLike } from '../lib/tastingFlow.ts'
 
 /*
  * 저장 상태 (DESIGN.md 5.9): 시음 순서 상단 바 오른쪽, 모드 버튼 왼쪽
@@ -47,12 +48,23 @@ export function SaveStatusView({ state }: { state: SaveState }) {
   )
 }
 
-/** 재전송 큐의 상태를 따라가는 저장 상태 (src/api subscribeSaveStatus) */
-export function SaveStatus() {
-  const state = useSyncExternalStore(
+function useQueueSaveState(): SaveState {
+  return useSyncExternalStore(
     subscribeSaveStatus,
     () => getSaveStatus().state,
     (): SaveState => 'idle',
   )
-  return <SaveStatusView state={state} />
+}
+
+/** 재전송 큐의 상태를 따라가는 저장 상태 (src/api subscribeSaveStatus) */
+export function SaveStatus() {
+  return <SaveStatusView state={useQueueSaveState()} />
+}
+
+/**
+ * 세션 기준으로 거른 저장 상태. 시음 순서와 같은 규칙 (lib/tastingFlow.ts visibleSaveState)
+ * 등록 실패면 숨기고, 서버 쓰기 잠금 거부는 "저장 실패"로 보이지 않는다
+ */
+export function SessionSaveStatus({ session }: { session: SavedSessionLike }) {
+  return <SaveStatusView state={visibleSaveState(useQueueSaveState(), session)} />
 }

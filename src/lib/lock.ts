@@ -40,6 +40,18 @@ export function isWriteLocked(event: Pick<TastingEvent, 'writeLockAt'>, now: num
 }
 
 /**
+ * 이 세션의 쓰기 잠금: 기기 시계로 잠겼거나(isWriteLocked), 서버가 쓰기를 write_locked로 거부한 적이 있다(serverLocked)
+ * 기기 시계가 늦은 휴대폰은 서버 시계로만 잠긴 경계에 있을 수 있다. 화면은 두 경우를 같은 잠금 화면으로 보여 준다
+ */
+export function isSessionWriteLocked(
+  event: Pick<TastingEvent, 'writeLockAt'>,
+  session: { serverLocked?: boolean } | null | undefined,
+  now: number | Date = Date.now(),
+): boolean {
+  return isWriteLocked(event, now) || session?.serverLocked === true
+}
+
+/**
  * 이번 변경으로 새로 열린 묶음 (시음 순서에서 "오일 결과가 열렸습니다" 알림용)
  * 열려 있던 묶음, 계속 잠긴 묶음은 넣지 않는다. 순서는 PRODUCT_GROUPS
  */
