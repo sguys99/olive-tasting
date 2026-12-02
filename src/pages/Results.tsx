@@ -7,6 +7,7 @@ import { ResultsView } from '../components/ResultsView.tsx'
 import { useEntryNotice, useRegistrationNotice, useSession } from '../components/session.ts'
 import { EmptyState } from '../components/States.tsx'
 import { useResults } from '../components/useResults.ts'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import { copy, getEvent, getProducts, type Product, type TastingEvent } from '../content/index.ts'
 import { getUnlockedGroups } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
@@ -40,6 +41,7 @@ interface ResultsScreenProps {
 }
 
 function ResultsScreen({ eventId, event, products, session }: ResultsScreenProps) {
+  useDocumentTitle(copy.results.title)
   const { view, onRevealed } = useResults(eventId, event, session)
   const unlocked = getUnlockedGroups(event, session.records)
   const failed = session.registration === 'failed'

@@ -17,6 +17,7 @@ import { useConnectionNotice } from '../components/useConnectionNotice.ts'
 import { useImeText } from '../components/useImeText.ts'
 import { useKeyboardInset } from '../components/useKeyboardInset.ts'
 import { recordChangeMessage, useTastingRecords, type TastingRecordsState } from '../components/useTastingRecords.ts'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import type { Session } from '../api/index.ts'
 import {
   copy,
@@ -98,6 +99,7 @@ interface TastingScreenProps {
 }
 
 function TastingScreen({ eventId, event, products, session, records: r }: TastingScreenProps) {
+  useDocumentTitle(copy.tasting.listLabel)
   useConnectionNotice()
   // 키보드가 열리면 <html data-keyboard="open">: 하단 탭을 숨기고 토스트를 키보드 위로 (components.css)
   const keyboard = useKeyboardInset()

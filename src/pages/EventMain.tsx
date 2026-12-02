@@ -10,6 +10,7 @@ import { InlineError } from '../components/States.tsx'
 import { useTheme } from '../components/theme.ts'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { showToast } from '../components/toast.ts'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import { assetUrl, copy, fillCopy, getEvent, type TastingEvent } from '../content/index.ts'
 import {
   consentDetailLines,
@@ -55,6 +56,7 @@ export function EventMain() {
 }
 
 function EntryScreen({ event, failedNote }: { event: TastingEvent; failedNote: string | undefined }) {
+  useDocumentTitle()
   const theme = useTheme()
   const t = copy.entry
   const scene = copy.brand.scene[theme]

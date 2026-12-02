@@ -1,6 +1,7 @@
 {
   "site": {
     "title": "VANAPLACE 시음 노트",
+    "titleFormat": "{page}, {site}",
     "brandUrl": "https://vanaplace.com/"
   },
   "brand": {

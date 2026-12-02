@@ -9,6 +9,7 @@ import { RecordSummary } from '../components/RecordSummary.tsx'
 import { Section } from '../components/Section.tsx'
 import { useRegistrationNotice, useSession } from '../components/session.ts'
 import { DetailTopBar } from '../components/TopBars.tsx'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import {
   copy,
   fillCopy,
@@ -69,6 +70,7 @@ interface DetailScreenProps {
 }
 
 function DetailScreen({ eventId, event, products, product, session }: DetailScreenProps) {
+  useDocumentTitle(product.nameKo)
   const location = useLocation()
   const navigate = useNavigate()
   const origin = getDetailOrigin(location.state)

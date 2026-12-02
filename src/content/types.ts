@@ -165,8 +165,10 @@ export interface ImageAsset {
 /** 회차와 무관한 화면 문구와 브랜드 자산 (copy.json) */
 export interface SiteCopy {
   site: {
-    /** 브라우저 탭 제목 */
+    /** 브라우저 탭 제목. 메인(입장)과 index.html 정적 제목, og:title */
     title: string
+    /** 메인 밖 화면의 탭 제목. {page} 화면 이름, {site} title (예: "내 기록, VANAPLACE 시음 노트") */
+    titleFormat: string
     /** 브랜드 사이트 주소 (UTM 없음) */
     brandUrl: string
   }

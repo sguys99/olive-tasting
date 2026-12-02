@@ -12,6 +12,7 @@ import { EmptyState } from '../components/States.tsx'
 import { showToast } from '../components/toast.ts'
 import { PageTopBar } from '../components/TopBars.tsx'
 import { usePendingProductIds, useSaveStatus } from '../components/useTastingRecords.ts'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import {
   assetUrl,
   copy,
@@ -70,6 +71,7 @@ interface RecordsScreenProps {
 }
 
 function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps) {
+  useDocumentTitle(copy.records.title)
   const t = copy.records
   const byId = new Map(products.map((p) => [p.id, p]))
   const summary = summarizeRatings(event, session.records)

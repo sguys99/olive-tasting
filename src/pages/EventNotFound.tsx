@@ -1,9 +1,11 @@
 import { BrandLogo } from '../components/BrandLogo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
+import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import { copy } from '../content/index.ts'
 
 /** 없는 회차 코드, 없는 경로. 조용한 안내와 브랜드 사이트 링크 하나 (DESIGN.md 5.14) */
 export function EventNotFound() {
+  useDocumentTitle(copy.notFound.title)
   const t = copy.notFound
   return (
     <div className="mx-auto min-h-svh max-w-page">
