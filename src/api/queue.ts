@@ -46,15 +46,40 @@ export interface BackoffOptions {
   maxMs: number
   /** 0.2면 ±20% 흔들기 (여러 기기가 동시에 몰리지 않게) */
   jitter: number
+  /** busy(서버 잠금 대기 초과) 재시도 간격의 하한과 상한. 이 사이에서 무작위 */
+  busyMinMs: number
+  busyMaxMs: number
 }
 
-export const DEFAULT_BACKOFF: BackoffOptions = { baseMs: 2_000, factor: 2, maxMs: 30_000, jitter: 0.2 }
+export const DEFAULT_BACKOFF: BackoffOptions = {
+  baseMs: 2_000,
+  factor: 2,
+  maxMs: 30_000,
+  jitter: 0.2,
+  busyMinMs: 1_500,
+  busyMaxMs: 3_000,
+}
 
 /** attempts번째 실패 뒤 대기 시간. random은 0 이상 1 미만 */
 export function backoffDelay(attempts: number, options: BackoffOptions, random: () => number): number {
   const raw = Math.min(options.maxMs, options.baseMs * options.factor ** Math.max(0, attempts - 1))
   const spread = 1 - options.jitter + 2 * options.jitter * random()
   return Math.round(Math.min(options.maxMs, raw * spread))
+}
+
+/**
+ * 실패 종류별 재시도 대기 시간
+ * - busy: 서버가 다른 기기의 쓰기를 처리 중일 뿐이라 늘리지 않고 busyMinMs~busyMaxMs 사이 무작위로 다시 보낸다
+ *   (지수 백오프로 16초까지 기다리면 잠금이 비어도 기록이 늦게 저장된다. 무작위 간격으로 기기끼리 다시 몰리지 않게)
+ * - network, timeout, server_error: 지수 백오프
+ * - 어느 쪽이든 maxMs를 넘지 않는다
+ */
+export function retryDelay(error: ApiFailure, attempts: number, options: BackoffOptions, random: () => number): number {
+  if (error === 'busy') {
+    const delay = options.busyMinMs + (options.busyMaxMs - options.busyMinMs) * random()
+    return Math.round(Math.min(options.maxMs, delay))
+  }
+  return backoffDelay(attempts, options, random)
 }
 
 /** saveRating 합치기 키 */
@@ -442,7 +467,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
       lastRetryable = result.error
       if (current) {
         current.attempts += 1
-        current.retryAt = now + backoffDelay(current.attempts, backoff, random)
+        current.retryAt = now + retryDelay(result.error, current.attempts, backoff, random)
       }
     } else {
       lastRejected = result.error

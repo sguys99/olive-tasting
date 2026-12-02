@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backoffDelay, createSyncQueue, DEFAULT_BACKOFF, QUEUE_STORAGE_KEY, type SaveStatus } from './queue.ts'
+import { backoffDelay, createSyncQueue, DEFAULT_BACKOFF, QUEUE_STORAGE_KEY, retryDelay, type SaveStatus } from './queue.ts'
 import { createMemoryStorage } from './storage.ts'
 import { createFakeClock, createFakeEnv, deferred, flushPromises, type Deferred } from './test-helpers.ts'
 import type { ApiFailure, ApiResult, QueuedRequest, SaveRatingRequest, SendOptions } from './types.ts'
@@ -65,7 +65,23 @@ describe('백오프 계산', () => {
     expect(backoffDelay(1, DEFAULT_BACKOFF, () => 0)).toBe(1_600)
     expect(backoffDelay(10, DEFAULT_BACKOFF, () => 0.999)).toBe(30_000)
   })
+
+  it('busy는 횟수와 무관하게 1.5~3초 사이 무작위, 그 외는 지수 백오프', () => {
+    expect(retryDelay('busy', 1, DEFAULT_BACKOFF, () => 0)).toBe(1_500)
+    expect(retryDelay('busy', 1, DEFAULT_BACKOFF, () => 0.5)).toBe(2_250)
+    expect(retryDelay('busy', 4, DEFAULT_BACKOFF, () => 0.5)).toBe(2_250)
+    expect(retryDelay('busy', 10, DEFAULT_BACKOFF, () => 0.999)).toBeLessThan(3_000)
+    // 상한(maxMs)은 busy에도 적용
+    expect(retryDelay('busy', 1, { ...DEFAULT_BACKOFF, maxMs: 1_000 }, () => 0.5)).toBe(1_000)
+    for (const error of ['network', 'timeout', 'server_error'] as const) {
+      expect(retryDelay(error, 1, DEFAULT_BACKOFF, () => 0.5)).toBe(2_000)
+      expect(retryDelay(error, 4, DEFAULT_BACKOFF, () => 0.5)).toBe(16_000)
+    }
+  })
 })
+
+/** random 0.5일 때 busy 재시도 간격 */
+const BUSY_DELAY = retryDelay('busy', 1, DEFAULT_BACKOFF, () => 0.5)
 
 describe('재전송 큐', () => {
   it('즉시 보내고 성공하면 saved', async () => {
@@ -122,7 +138,23 @@ describe('재전송 큐', () => {
     queue.enqueue(rating('trofico-4drops', 3))
     await clock.advance(0)
     expect(queue.getStatus()).toMatchObject({ state: 'saving', pending: 1, error: 'busy' })
-    await clock.advance(2_000)
+    await clock.advance(BUSY_DELAY - 1)
+    expect(queue.getStatus().state).toBe('saving')
+    await clock.advance(1)
+    expect(queue.getStatus().state).toBe('saved')
+  })
+
+  it('busy가 이어져도 간격을 늘리지 않고 짧게 다시 보낸다', async () => {
+    const { calls, send } = scriptedSend((_req, n) => (n <= 4 ? failWith('busy') : OK))
+    const { queue, clock } = setup(send)
+    queue.enqueue(rating('trofico-4drops', 3))
+    await clock.advance(0)
+    for (let i = 2; i <= 5; i++) {
+      await clock.advance(BUSY_DELAY - 1)
+      expect(calls).toHaveLength(i - 1)
+      await clock.advance(1)
+      expect(calls).toHaveLength(i)
+    }
     expect(queue.getStatus().state).toBe('saved')
   })
 
@@ -140,8 +172,8 @@ describe('재전송 큐', () => {
     ])
   })
 
-  it('재시도 가능 실패는 지수 백오프로 다시 보낸다', async () => {
-    const { calls, send } = scriptedSend((_req, n) => (n <= 3 ? failWith(n === 2 ? 'busy' : 'timeout') : OK))
+  it('busy 외 재시도 가능 실패는 지수 백오프로 다시 보낸다', async () => {
+    const { calls, send } = scriptedSend((_req, n) => (n <= 3 ? failWith(n === 2 ? 'server_error' : 'timeout') : OK))
     const { queue, clock } = setup(send)
     queue.enqueue(rating('trofico-4drops', 3))
     await clock.advance(0)
@@ -498,7 +530,7 @@ describe('재전송 큐 묶어 보내기와 keepalive', () => {
     expect(rejected).toEqual(['invalid_input'])
     expect(queue.list().map(productOf)).toEqual([IDS[1]])
     expect(queue.getStatus()).toMatchObject({ state: 'saving', pending: 1, error: 'busy' })
-    await clock.advance(DEFAULT_BACKOFF.baseMs)
+    await clock.advance(BUSY_DELAY)
     expect(singles.map((s) => productOf(s.req))).toEqual([IDS[1]])
   })
 
