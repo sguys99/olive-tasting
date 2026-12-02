@@ -1,12 +1,10 @@
 import { Navigate, useParams } from 'react-router'
 import { BottomTab, type TabKey } from '../components/BottomTab.tsx'
-import { BrandLogo } from '../components/BrandLogo.tsx'
 import { RecordLink } from '../components/Buttons.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
-import { SaveStatus } from '../components/SaveStatus.tsx'
 import { useEntryNotice, useRegistrationNotice, useSession } from '../components/session.ts'
 import { EmptyState } from '../components/States.tsx'
-import { ThemeToggle } from '../components/ThemeToggle.tsx'
+import { PageTopBar } from '../components/TopBars.tsx'
 import { copy, fillCopy, getEvent } from '../content/index.ts'
 import { getUnlockedGroups } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
@@ -14,8 +12,8 @@ import { getProgress } from '../lib/record.ts'
 import { EventNotFound } from './EventNotFound.tsx'
 
 /*
- * 결과, 내 기록의 임시 자리 (4단계)
- * TODO: 결과는 선택 3 뒤(6단계), 내 기록은 5단계에서 실제 화면으로 바꾼다
+ * 결과의 임시 자리 (4단계)
+ * TODO: 결과는 선택 3 뒤(6단계)에 실제 화면으로 바꾼다 (내 기록은 MyRecords)
  * 입장 흐름을 끝까지 확인할 수 있게 세션 확인, 등록 상태 알림, 기록 수, 하단 탭만 연결해 둔다
  */
 
@@ -49,15 +47,7 @@ export function ViewPending({ view }: { view: TabKey }) {
           resultsLocked={!unlocked.oil && !unlocked.balsamic}
         />
       }
-      topBar={
-        <header className="flex items-center justify-between gap-4 px-gutter pt-(--chrome-top)">
-          <BrandLogo className="w-(--logo-w)" />
-          <div className="flex items-center gap-4">
-            <SaveStatus />
-            <ThemeToggle />
-          </div>
-        </header>
-      }
+      topBar={<PageTopBar />}
     >
       <h1 className="pt-16 text-title text-ink">{TITLES[view]}</h1>
       <p className="mt-3 max-w-lede text-body text-muted">{copy.ui.viewPending}</p>

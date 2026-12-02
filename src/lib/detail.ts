@@ -1,5 +1,5 @@
 // 제품 상세의 순수 로직 (basic-plan 4.3, DESIGN.md 5.13)
-// 이전/다음 병, 어울리는 음식 고르기, 자사몰 링크, 상세에서 시음 순서로 돌아갈 병
+// 이전/다음 병, 어울리는 음식 고르기, 자사몰 링크, 상세에서 돌아갈 화면과 병
 
 import { buildShopUrl, type EventProductPairing, type Product, type ProductId, type ShopLink } from '../content/index.ts'
 
@@ -66,28 +66,48 @@ export function getShopLinks(
 }
 
 /**
- * 시음 순서의 "제품 보기"가 상세로 넘기는 이동 상태
- * 이전/다음(replace)도 이어 붙여, 상세 기록 바로 뒤가 시음 순서인지 알 수 있게 한다
+ * 상세로 들어올 때 넘기는 이동 상태 (어디서 왔는지)
+ * - tasting: 시음 순서의 "제품 보기"
+ * - records: 내 기록의 "제품 보기"
+ * 이전/다음(replace)도 이어 붙여, 상세 기록 바로 뒤가 어느 화면인지 알 수 있게 한다
  */
+export type DetailOrigin = 'tasting' | 'records'
+
 export interface DetailEntryState {
-  detailFrom: 'tasting'
+  detailFrom: DetailOrigin
 }
 
 export const DETAIL_FROM_TASTING: DetailEntryState = { detailFrom: 'tasting' }
+export const DETAIL_FROM_RECORDS: DetailEntryState = { detailFrom: 'records' }
+
+/** 이동 상태의 출처. 주소로 바로 들어왔으면(새로고침한 새 탭, 공유 링크 등) null */
+export function getDetailOrigin(state: unknown): DetailOrigin | null {
+  if (typeof state !== 'object' || state === null) return null
+  const from = (state as Partial<DetailEntryState>).detailFrom
+  return from === 'tasting' || from === 'records' ? from : null
+}
 
 export function isFromTasting(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && (state as Partial<DetailEntryState>).detailFrom === 'tasting'
+  return getDetailOrigin(state) === 'tasting'
 }
+
+export type DetailMove = { kind: 'back' } | { kind: 'navigate'; to: string; replace: true }
 
 /**
  * 상세를 닫을 때의 이동
- * - 시음 순서에서 왔으면 back: 기록 바로 뒤가 시음 순서라 뒤로 가기와 같은 결과가 되고, 기록이 쌓이지 않는다
- * - 주소로 바로 들어왔으면(새로고침한 새 탭, 공유 링크 등) 그 병의 시음 순서로 replace
+ * - 시음 순서나 내 기록에서 왔으면 back: 기록 바로 뒤가 그 화면이라 뒤로 가기와 같은 결과가 되고, 기록이 쌓이지 않는다
+ * - 주소로 바로 들어왔으면 그 병의 시음 순서(to)로 replace
  */
-export function closeDetailAction(
-  state: unknown,
-  to: string,
-): { kind: 'back' } | { kind: 'navigate'; to: string; replace: true } {
+export function closeDetailAction(state: unknown, to: string): DetailMove {
+  return getDetailOrigin(state) ? { kind: 'back' } : { kind: 'navigate', to, replace: true }
+}
+
+/**
+ * 상세의 "기록 고치기", "이 병 기록하기": 시음 순서의 그 병(to)으로
+ * - 시음 순서에서 왔으면 back (닫기와 같음)
+ * - 내 기록에서 왔거나 주소로 바로 왔으면 상세를 시음 순서로 replace. 내 기록에서 왔으면 시음 순서에서 뒤로 가기가 내 기록으로 간다
+ */
+export function recordLinkAction(state: unknown, to: string): DetailMove {
   return isFromTasting(state) ? { kind: 'back' } : { kind: 'navigate', to, replace: true }
 }
 
@@ -108,4 +128,21 @@ export function peekDetailReturn(eventId: string): ProductId | undefined {
 
 export function clearDetailReturn(eventId: string): void {
   detailReturn.delete(eventId)
+}
+
+/*
+ * 내 기록으로 돌아갈 병 (회차별 1개, 메모리)
+ * 내 기록에서 상세로 갔다가 닫거나 뒤로 가면 내 기록이 다시 그려지며 맨 위로 간다(PageFrame)
+ * 상세가 지금 병을 남기고, 내 기록이 처음 그릴 때 꺼내 그 병의 기록으로 스크롤한다 (꺼내면 지운다)
+ */
+const recordsReturn = new Map<string, ProductId>()
+
+export function rememberRecordsReturn(eventId: string, productId: ProductId): void {
+  recordsReturn.set(eventId, productId)
+}
+
+export function takeRecordsReturn(eventId: string): ProductId | undefined {
+  const id = recordsReturn.get(eventId)
+  recordsReturn.delete(eventId)
+  return id
 }

@@ -209,7 +209,8 @@ export interface UiCopy {
   /** 진행률. sr은 읽기 문구, label은 영역 이름, count는 보이는 "n/6". {done}, {total} */
   progress: { sr: string; label: string; count: string }
   /** 상세 상단 바. positionSr은 {index}, {total} */
-  detailBar: { close: string; positionSr: string }
+  /** close: 시음 순서에서 왔을 때, closeRecords: 내 기록에서 왔을 때 */
+  detailBar: { close: string; closeRecords: string; positionSr: string }
   /** 하단 탭 (5.10) */
   tabs: {
     label: string
@@ -396,6 +397,25 @@ export interface RecordsCopy {
   emptyAction: string
   favorites: string
   noFavorites: string
+  /** 시음 순서대로 6종 전체 */
+  all: string
+  /** 반복되는 링크("제품 보기", "기록 고치기", 구매)에 붙는 읽기용 꼬리. {symbol}, {name} */
+  itemSr: string
+  /**
+   * "다른 사람으로 입장" (decisions.md 2026-12-02): 확인 한 번 뒤 세션을 지우고 입장 화면으로
+   * sending, offline은 {pending}(아직 서버에 가지 않은 병 수), unsaved는 등록 실패 상태
+   */
+  switch: {
+    action: string
+    question: string
+    note: string
+    sending: string
+    offline: string
+    unsaved: string
+    confirm: string
+    cancel: string
+    busy: string
+  }
   /** 문자 수신 동의 변경 (P1). on, off는 바꾼 뒤 토스트 */
   sms: { label: string; helper: string; on: string; off: string }
 }

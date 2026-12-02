@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   clearDetailReturn,
   closeDetailAction,
+  DETAIL_FROM_RECORDS,
   DETAIL_FROM_TASTING,
   getDetailNeighbors,
+  getDetailOrigin,
   getShopLinks,
   isFromTasting,
   peekDetailReturn,
   pickPairing,
+  recordLinkAction,
   rememberDetailReturn,
+  rememberRecordsReturn,
+  takeRecordsReturn,
 } from './detail.ts'
 
 const ORDER = ['trofico-4drops', 'vassilakis-mg200', 'vassilakis-eg200', 'valeri-dark', 'castelli-white', 'castelli-dark']
@@ -86,11 +91,43 @@ describe('closeDetailAction', () => {
     expect(closeDetailAction(DETAIL_FROM_TASTING, '/e/x/tasting?p=a')).toEqual({ kind: 'back' })
   })
 
+  it('내 기록에서 왔으면 뒤로 간다 (내 기록으로 돌아감)', () => {
+    expect(getDetailOrigin(DETAIL_FROM_RECORDS)).toBe('records')
+    expect(isFromTasting(DETAIL_FROM_RECORDS)).toBe(false)
+    expect(closeDetailAction(DETAIL_FROM_RECORDS, '/e/x/tasting?p=a')).toEqual({ kind: 'back' })
+  })
+
   it('주소로 바로 들어왔으면 그 병의 시음 순서로 바꿔 간다', () => {
-    for (const state of [null, undefined, {}, 'tasting', { detailFrom: 'records' }]) {
+    for (const state of [null, undefined, {}, 'tasting', { detailFrom: 'results' }, { detailFrom: 1 }]) {
+      expect(getDetailOrigin(state)).toBeNull()
       expect(isFromTasting(state)).toBe(false)
       expect(closeDetailAction(state, '/e/x/tasting?p=a')).toEqual({ kind: 'navigate', to: '/e/x/tasting?p=a', replace: true })
     }
+  })
+})
+
+describe('recordLinkAction', () => {
+  const to = '/e/x/tasting?p=a'
+
+  it('시음 순서에서 왔으면 뒤로 간다 (닫기와 같음)', () => {
+    expect(recordLinkAction(DETAIL_FROM_TASTING, to)).toEqual({ kind: 'back' })
+  })
+
+  it('내 기록에서 왔거나 주소로 왔으면 시음 순서의 그 병으로 바꿔 간다', () => {
+    for (const state of [DETAIL_FROM_RECORDS, null, {}]) {
+      expect(recordLinkAction(state, to)).toEqual({ kind: 'navigate', to, replace: true })
+    }
+  })
+})
+
+describe('내 기록으로 돌아갈 병', () => {
+  it('회차별로 남기고, 꺼내면 지운다', () => {
+    rememberRecordsReturn('e1', 'valeri-dark')
+    rememberRecordsReturn('e2', 'castelli-dark')
+    rememberRecordsReturn('e1', 'castelli-white')
+    expect(takeRecordsReturn('e1')).toBe('castelli-white')
+    expect(takeRecordsReturn('e1')).toBeUndefined()
+    expect(takeRecordsReturn('e2')).toBe('castelli-dark')
   })
 })
 

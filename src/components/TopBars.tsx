@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { copy, fillCopy } from '../content/index.ts'
+import { BrandLogo } from './BrandLogo.tsx'
 import { SaveStatus } from './SaveStatus.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
@@ -59,6 +60,8 @@ export interface DetailTopBarProps {
   closeTo: string
   /** 닫기 동작. 주면 링크 이동 대신 이것을 부른다 (시음 순서에서 왔으면 뒤로 가기). 새 탭 열기(보조 키)는 막지 않는다 */
   onClose?: () => void
+  /** 닫기 글자. 기본 "시음 순서로", 내 기록에서 왔으면 "내 기록으로" */
+  closeLabel?: string
   /** 영문 그룹명 */
   groupLabel: string
   /** 1부터 */
@@ -67,7 +70,7 @@ export interface DetailTopBarProps {
 }
 
 /** 상세 상단 바 56px: 왼쪽 닫기("시음 순서로", X 16px), 오른쪽 그룹명 + "4 / 6" + 모드 버튼 */
-export function DetailTopBar({ closeTo, onClose, groupLabel, index, total }: DetailTopBarProps) {
+export function DetailTopBar({ closeTo, onClose, closeLabel, groupLabel, index, total }: DetailTopBarProps) {
   const t = copy.ui.detailBar
   const onClick = onClose
     ? (e: MouseEvent<HTMLAnchorElement>) => {
@@ -92,7 +95,7 @@ export function DetailTopBar({ closeTo, onClose, groupLabel, index, total }: Det
           >
             <path d="M2 2l12 12M14 2L2 14" />
           </svg>
-          {t.close}
+          {closeLabel ?? t.close}
         </Link>
         <div className="flex items-center gap-4">
           <p className="flex items-baseline gap-4 font-en text-meta-en whitespace-nowrap text-muted">
@@ -106,6 +109,22 @@ export function DetailTopBar({ closeTo, onClose, groupLabel, index, total }: Det
           </p>
           <ThemeToggle />
         </div>
+      </div>
+    </header>
+  )
+}
+
+/**
+ * 탭 화면(결과, 내 기록) 상단: 왼쪽 로고, 오른쪽 저장 상태와 모드 버튼(간격 16px). 고정하지 않는다
+ * 메인과 같은 로고 자리(위 chrome-top), 모드 버튼은 모든 화면 오른쪽 위 같은 자리 (5.3)
+ */
+export function PageTopBar() {
+  return (
+    <header className="flex items-center justify-between gap-4 px-gutter pt-(--chrome-top)">
+      <BrandLogo className="w-(--logo-w)" />
+      <div className="flex items-center gap-4">
+        <SaveStatus />
+        <ThemeToggle />
       </div>
     </header>
   )

@@ -3,11 +3,12 @@ import { EventNotFound } from './pages/EventNotFound.tsx'
 import { EventMain } from './pages/EventMain.tsx'
 import { RootRedirect } from './pages/RootRedirect.tsx'
 import { Tasting } from './pages/Tasting.tsx'
+import { MyRecords } from './pages/MyRecords.tsx'
 import { ProductDetail } from './pages/ProductDetail.tsx'
 import { ViewPending } from './pages/ViewPending.tsx'
 
 // 해시 라우터. 모든 화면 경로는 회차 코드 아래에 둔다 (#/e/:eventId/...)
-// TODO: 결과(선택 3 뒤), 내 기록(5단계)을 구현하면 ViewPending 자리를 실제 화면으로 바꾼다
+// TODO: 결과(선택 3 뒤)를 구현하면 ViewPending 자리를 실제 화면으로 바꾼다
 // 시음 순서의 지금 보는 병은 쿼리 ?p=<제품 ID> (lib/paths.ts tastingPath)
 
 // 공용 컴포넌트 확인 페이지 #/kit: 개발 서버에서만 (decisions.md 12/1). 배포 빌드에서는 조건이 false로 바뀌어 import째 빠진다
@@ -21,7 +22,7 @@ export const router = createHashRouter([
   { path: '/e/:eventId/tasting', Component: Tasting },
   { path: '/e/:eventId/tasting/:productId', Component: ProductDetail },
   { path: '/e/:eventId/results', element: <ViewPending view="results" /> },
-  { path: '/e/:eventId/records', element: <ViewPending view="records" /> },
+  { path: '/e/:eventId/records', Component: MyRecords },
   ...devRoutes,
   { path: '*', Component: EventNotFound },
 ])

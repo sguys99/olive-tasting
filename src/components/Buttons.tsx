@@ -116,3 +116,73 @@ export function RecordLink({ className = '', children, arrow = false, ...props }
     </LinkOrButton>
   )
 }
+
+/**
+ * 바깥 사이트 텍스트 링크 ("100ml 구매하기 ↗"): 텍스트 링크 크기(label text, 44px 영역), 새 탭, rel="noopener"
+ * 상세의 보조 구매 링크와 내 기록의 구매 링크. srSuffix는 반복되는 링크를 구분하는 읽기용 꼬리(예: ", ① 트로피코 4Drops")
+ * onClick은 이동을 막지 않는다 (클릭 기록용)
+ */
+export function ExternalTextLink({
+  href,
+  children,
+  srSuffix = '',
+  onClick,
+}: {
+  href: string
+  children: ReactNode
+  srSuffix?: string
+  onClick?: MouseEventHandler<HTMLAnchorElement>
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      onClick={onClick}
+      className="group inline-flex min-h-touch items-center gap-2 text-label text-text no-underline link-rule"
+    >
+      <span>
+        {children}
+        <span className="sr-only">
+          {srSuffix}
+          {copy.ui.newTabSr}
+        </span>
+      </span>
+      <Arrow kind="external" />
+    </a>
+  )
+}
+
+/**
+ * 선 버튼 모양의 같은 화면 동작 (예: "닫고 입장 화면으로"). LineButton과 같은 면과 선, 화살표 없음
+ * busy면 aria-busy + 5px 점 숨쉬기와 busyLabel (기록 마치기의 "보내는 중"과 같은 표현)
+ */
+export function LineActionButton({
+  children,
+  onClick,
+  busy = false,
+  busyLabel,
+}: {
+  children: ReactNode
+  onClick: MouseEventHandler<HTMLButtonElement>
+  busy?: boolean
+  busyLabel?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-busy={busy || undefined}
+      className="flex min-h-touch-lg w-full items-center gap-3 border border-line-2 px-5 text-left text-body font-medium tracking-button text-ink fx-press hover:border-text hover:bg-wash-1 active:bg-wash-2"
+    >
+      {busy ? (
+        <>
+          <span aria-hidden="true" className="size-dot-sm flex-none rounded-dot bg-text fx-breathe" />
+          {busyLabel ?? children}
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  )
+}

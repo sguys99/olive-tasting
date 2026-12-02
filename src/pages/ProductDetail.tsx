@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, type MouseEvent, type Ref } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { logClick, type Session } from '../api/index.ts'
 import { Arrow } from '../components/Arrow.tsx'
-import { LineButton, RecordLink } from '../components/Buttons.tsx'
+import { ExternalTextLink, LineButton } from '../components/Buttons.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { ProductStage } from '../components/ProductStage.tsx'
+import { RecordSummary } from '../components/RecordSummary.tsx'
+import { Section } from '../components/Section.tsx'
 import { useRegistrationNotice, useSession } from '../components/session.ts'
 import { DetailTopBar } from '../components/TopBars.tsx'
 import {
@@ -12,7 +14,6 @@ import {
   fillCopy,
   getEvent,
   getProducts,
-  RATING_OPTIONS,
   tasting,
   type Product,
   type ProductId,
@@ -21,14 +22,15 @@ import {
 import {
   closeDetailAction,
   getDetailNeighbors,
+  getDetailOrigin,
   getShopLinks,
-  isFromTasting,
   pickPairing,
+  recordLinkAction,
   rememberDetailReturn,
-  type ShopLinkUrl,
+  rememberRecordsReturn,
+  type DetailMove,
 } from '../lib/detail.ts'
 import { eventPath, productPath, tastingPath } from '../lib/paths.ts'
-import { isChecked } from '../lib/record.ts'
 import { isCircledSymbol } from '../lib/symbol.ts'
 import { EventNotFound } from './EventNotFound.tsx'
 
@@ -36,7 +38,8 @@ import { EventNotFound } from './EventNotFound.tsx'
  * 제품 상세 (basic-plan 4.3, DESIGN.md 5.2, 5.5, 5.11, 5.13, 7.4, 확정 시안 b.html #v-detail)
  * - 순서: 무대 → 제품명 → 영문명 → 산지 → 특징 한 줄 → 생산자와 산지, 핵심 수치, 어울리는 음식, 내 기록 → 구매 버튼
  * - 카드, 배지, 아이콘 없이 위쪽 1px 괘선과 여백으로만 구획한다
- * - 닫기, "기록 고치기"는 시음 순서의 그 병으로. 시음 순서에서 왔으면 뒤로 가기(기록이 쌓이지 않음), 아니면 replace
+ * - 닫기: 시음 순서나 내 기록에서 왔으면 뒤로 가기(기록이 쌓이지 않음), 주소로 바로 왔으면 시음 순서의 그 병으로 replace
+ * - "기록 고치기": 시음 순서의 그 병으로. 시음 순서에서 왔으면 뒤로 가기, 아니면 replace (내 기록 → 상세 → 고치기 → 뒤로 = 내 기록)
  * - 이전/다음은 replace: 뒤로 가기가 병마다 쌓이지 않고, 닫거나 뒤로 가면 지금 보던 병의 시음 순서가 열린다
  *   (상세가 돌아갈 병을 남기고 시음 순서가 처음 열 때 읽는다, lib/detail.ts)
  * - 구매는 새 탭 + 클릭 기록(logClick). 기록이 실패해도 이동은 막지 않는다
@@ -68,7 +71,7 @@ interface DetailScreenProps {
 function DetailScreen({ eventId, event, products, product, session }: DetailScreenProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const fromTasting = isFromTasting(location.state)
+  const origin = getDetailOrigin(location.state)
   const neighbors = getDetailNeighbors(event.order, product.id)
   const index = neighbors?.index ?? 0
   const byId = (id: ProductId | undefined) => (id ? products.find((p) => p.id === id) : undefined)
@@ -86,21 +89,22 @@ function DetailScreen({ eventId, event, products, product, session }: DetailScre
     if (!active || active === document.body) headingRef.current?.focus({ preventScroll: true })
   }, [product.id])
 
-  // 닫기 대신 기기 뒤로 가기를 눌러도 지금 병의 시음 순서가 열리게 남겨 둔다
+  // 닫기 대신 기기 뒤로 가기를 눌러도 지금 병이 열리게 남겨 둔다 (시음 순서는 그 병 슬라이드, 내 기록은 그 병의 기록으로 스크롤)
   useEffect(() => {
-    if (fromTasting) rememberDetailReturn(eventId, product.id)
-  }, [fromTasting, eventId, product.id])
+    if (origin === 'tasting') rememberDetailReturn(eventId, product.id)
+    else if (origin === 'records') rememberRecordsReturn(eventId, product.id)
+  }, [origin, eventId, product.id])
 
-  const close = () => {
-    const action = closeDetailAction(location.state, backTo)
+  const move = (action: DetailMove) => {
     if (action.kind === 'back') void navigate(-1)
     else void navigate(action.to, { replace: action.replace })
   }
+  const close = () => move(closeDetailAction(location.state, backTo))
 
   const onRecordLink = (e: MouseEvent<HTMLElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    close()
+    move(recordLinkAction(location.state, backTo))
   }
 
   return (
@@ -111,6 +115,7 @@ function DetailScreen({ eventId, event, products, product, session }: DetailScre
         <DetailTopBar
           closeTo={backTo}
           onClose={close}
+          closeLabel={origin === 'records' ? copy.ui.detailBar.closeRecords : copy.ui.detailBar.close}
           groupLabel={tasting.groupLabelsEn[product.group]}
           index={index + 1}
           total={products.length}
@@ -209,7 +214,7 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
       ) : null}
 
       <Section title={t.sections.myRecord}>
-        <MyRecord session={session} productId={product.id} backTo={backTo} onRecordLink={onRecordLink} />
+        <RecordSummary record={session.records[product.id]} editTo={backTo} onEdit={onRecordLink} />
       </Section>
 
       <div className="mt-8">
@@ -219,83 +224,14 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
         {shop.extra.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-x-6">
             {shop.extra.map((link) => (
-              <ShopOptionLink key={link.idx} link={link} onClick={onShop} />
+              <ExternalTextLink key={link.idx} href={link.url} onClick={onShop}>
+                {fillCopy(t.buyOption, { label: link.label ?? '' })}
+              </ExternalTextLink>
             ))}
           </div>
         ) : null}
       </div>
     </article>
-  )
-}
-
-/** 섹션: 위 40px, 1px line 괘선, 안쪽 위 20px, 소제목 body-sm 500 muted(아래 16px) */
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="mt-10 border-t border-line pt-5">
-      <h2 id={id} className="mb-4 text-body-sm font-medium text-muted">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
-interface MyRecordProps {
-  session: Session
-  productId: ProductId
-  backTo: string
-  onRecordLink: (e: MouseEvent<HTMLElement>) => void
-}
-
-/** 내 기록 요약: gold 점 + 선호, 태그(쉼표), 메모(왼쪽 선 들여쓰기), "기록 고치기". 기록 없음은 한 줄 + "이 병 기록하기" */
-function MyRecord({ session, productId, backTo, onRecordLink }: MyRecordProps) {
-  const t = copy.detail
-  const record = session.records[productId]
-  if (!record || !isChecked(record)) {
-    return (
-      <div className="grid gap-3">
-        <p className="text-body-sm text-muted">{t.noRecord}</p>
-        <RecordLink to={backTo} onClick={onRecordLink}>
-          {t.recordAction}
-        </RecordLink>
-      </div>
-    )
-  }
-  const label = RATING_OPTIONS.find((o) => o.value === record.rating)?.label
-  const memo = record.memo.trim()
-  return (
-    <div className="grid gap-3">
-      <p className="flex items-center gap-3 text-input-lg text-ink">
-        <span aria-hidden="true" className="size-dot flex-none rounded-dot bg-gold" />
-        {label}
-      </p>
-      {record.tags.length > 0 ? <p className="text-body-sm text-text">{record.tags.join(', ')}</p> : null}
-      {memo ? <p className="border-l border-line-2 pl-4 text-body text-text">{memo}</p> : null}
-      {record.tags.length === 0 && !memo ? <p className="text-body-sm text-muted">{t.noTagsMemo}</p> : null}
-      <RecordLink to={backTo} onClick={onRecordLink}>
-        {t.editAction}
-      </RecordLink>
-    </div>
-  )
-}
-
-/** 보조 구매 링크 (예: 트로피코 100ml): 텍스트 링크 크기, 새 탭 ↗ */
-function ShopOptionLink({ link, onClick }: { link: ShopLinkUrl; onClick: () => void }) {
-  return (
-    <a
-      href={link.url}
-      target="_blank"
-      rel="noopener"
-      onClick={onClick}
-      className="group inline-flex min-h-touch items-center gap-2 text-label text-text no-underline link-rule"
-    >
-      <span>
-        {fillCopy(copy.detail.buyOption, { label: link.label ?? '' })}
-        <span className="sr-only">{copy.ui.newTabSr}</span>
-      </span>
-      <Arrow kind="external" />
-    </a>
   )
 }
 

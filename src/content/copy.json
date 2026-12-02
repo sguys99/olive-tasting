@@ -58,6 +58,7 @@
     },
     "detailBar": {
       "close": "시음 순서로",
+      "closeRecords": "내 기록으로",
       "positionSr": "{total}병 중 {index}번째"
     },
     "tabs": {
@@ -252,6 +253,19 @@
     "emptyAction": "기록 시작하기",
     "favorites": "매우 좋음을 고른 병",
     "noFavorites": "매우 좋음을 고른 병이 아직 없어요",
+    "all": "전체 기록",
+    "itemSr": ", {symbol} {name}",
+    "switch": {
+      "action": "다른 사람으로 입장",
+      "question": "이 휴대폰에서 내 기록을 닫을까요?",
+      "note": "저장된 기록은 그대로 남아, 같은 이름과 번호로 다시 불러올 수 있습니다.",
+      "sending": "아직 보내는 중인 {pending}병은 마저 보내고 닫아요.",
+      "offline": "{pending}병은 연결되면 자동으로 보내요.",
+      "unsaved": "아직 저장되지 않은 기록은 이 휴대폰에서 지워집니다.",
+      "confirm": "닫고 입장 화면으로",
+      "cancel": "취소",
+      "busy": "보내는 중"
+    },
     "sms": {
       "label": "문자 수신 동의",
       "helper": "레시피, 다음 회차 시음회 안내",
