@@ -21,7 +21,7 @@ import { createRatingBatcher } from './batch.ts'
 import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
 import { createMockTransport } from './mock.ts'
 import { createPoller, type Poller } from './poller.ts'
-import { createSyncQueue, joinKey, profileKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
+import { createSyncQueue, joinKey, profileKey, ratingKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
 import { loadSession, mergeJoinRecords, removeSession, saveSession, SESSION_PREFIX, type Session } from './session.ts'
 import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
 import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
@@ -320,6 +320,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (getSession(req.eventId)?.token !== req.token || !record) return
       const { updatedAt } = data as SaveRatingData
       updateSession(req.eventId, (s) => ({ ...s, records: { ...s.records, [req.productId]: { ...record, updatedAt } } }))
+      resendIfStale(req, record)
     },
     onReject(req, error) {
       if (req.action === 'saveRating') {
@@ -349,6 +350,30 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
   })
   queueReady = true
+
+  /**
+   * 저장 성공 응답의 값(선호, 태그, 메모)이 지금 세션 기록과 다르고 이 큐에 그 병의 대기 요청이 없으면 세션 값을 한 번 다시 보낸다
+   * 같은 기기의 두 탭: 새 탭이 저장소의 큐(vp-queue)에서 읽어 보낸 옛 스냅숏(선호만, 태그 없음)이 다른 탭의 최신 요청보다
+   * 늦게 서버에 닿으면 서버 값이 옛 값이 된다. 세션은 storage 이벤트로 최신 값을 읽어 두므로 그 값으로 덮는다
+   * - 이 큐에 대기 요청이 있으면(전송 중 바뀐 값 포함) 그 요청이 최신 값을 보낸다
+   * - 다시 보낸 요청의 응답은 보낸 값이 세션과 같아 여기서 멈춘다 (세션이 또 바뀌었으면 그 변경이 큐에 들어 있다)
+   * - 등록 전, 서버 잠금, 쓰기 잠금 뒤에는 보내지 않는다 (보내도 보류되거나 거부된다)
+   */
+  function resendIfStale(req: SaveRatingRequest, record: TastingRecord): void {
+    const event = getEvent(req.eventId)
+    const s = peekSession(req.eventId)
+    if (!event || !s || s.token !== req.token || s.registration !== 'registered') return
+    if (isSessionWriteLocked(event, s, clock.now()) || record.rating === undefined) return
+    if (queue.hasPending(ratingKey(req.eventId, req.token, req.productId))) return
+    const memo = normalizeMemo(record.memo)
+    const same =
+      record.rating === req.rating &&
+      memo === req.memo &&
+      record.tags.length === req.tags.length &&
+      record.tags.every((tag, i) => tag === req.tags[i])
+    if (same) return
+    queue.enqueue({ action: 'saveRating', token: req.token, eventId: req.eventId, productId: req.productId, rating: record.rating, tags: [...record.tags], memo })
+  }
 
   /** 수신 동의, 한 병이 서버에 반영됨: 요청에 든 필드만 확인된 값을 갱신하고 그 필드의 지난 거부 사유를 지운다 */
   function onProfileSaved(req: UpdateProfileRequest): void {

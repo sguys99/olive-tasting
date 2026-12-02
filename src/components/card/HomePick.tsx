@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { logClick, updateHomePick, type Session } from '../../api/index.ts'
 import {
   assetUrl,
@@ -14,7 +14,7 @@ import { getShopLinks } from '../../lib/detail.ts'
 import { getActiveHomePick, getHomePickState, isAllRated } from '../../lib/homePick.ts'
 import { isSessionWriteLocked } from '../../lib/lock.ts'
 import { isCircledSymbol } from '../../lib/symbol.ts'
-import { getFirstUnratedId, getPickHintId, getShelfArrowTarget, getShelfFocusId } from '../../lib/tasteCard.ts'
+import { getFirstUnratedId, getPickHintId, getShelfArrowTarget, getShelfFocusId, josaEulReul } from '../../lib/tasteCard.ts'
 import { tastingPath } from '../../lib/paths.ts'
 import { ExternalTextLink, RecordLink, SrLabel } from '../Buttons.tsx'
 import { showToast } from '../toast.ts'
@@ -47,6 +47,8 @@ export function HomePick({
   const shelfRef = useRef<HTMLDivElement>(null)
   // 고른 순간 (카드가 처음 현상될 때 빛이 오르는 시간을 맞추고, 처음 고를 때만 카드 쪽으로 내린다)
   const moment = useRef<PickMoment | null>(null)
+  // 이 화면에서 방금 고른 병: 고른 순간 status가 짧은 문장 하나만 읽게 한다 (들어올 때 이미 고른 병은 읽지 않는다)
+  const [chosen, setChosen] = useState<ProductId | null>(null)
 
   if (state.kind === 'hidden') return null
 
@@ -69,6 +71,7 @@ export function HomePick({
       return
     }
     moment.current = createPickMoment(id, first)
+    setChosen(id)
   }
 
   const focusSlot = (id: ProductId) => {
@@ -99,6 +102,16 @@ export function HomePick({
   const focusId = getShelfFocusId(order, state.pick, hint)
   const next = state.kind === 'waiting' ? getFirstUnratedId(order, records) : null
   const nextProduct = next ? byId.get(next) : undefined
+  const chosenProduct = chosen !== null && chosen === lit ? byId.get(chosen) : undefined
+  let status = ''
+  if (state.kind === 'open' && state.rejected) status = t.rejected
+  else if (chosenProduct) {
+    status = fillCopy(t.picked, {
+      symbol: chosenProduct.symbol,
+      name: chosenProduct.nameKo,
+      josa: josaEulReul(chosenProduct.nameKo),
+    })
+  }
 
   return (
     <>
@@ -107,9 +120,9 @@ export function HomePick({
           {t.title}
         </h2>
         {note}
-        {/* 서버가 되돌린 이유를 읽어 준다 (선반 상태 변화만으로는 알 수 없다) */}
+        {/* 고른 병과 서버가 되돌린 이유를 짧게 읽어 준다 (선반 상태 변화만으로는 알 수 없다). 아래 고른 병 줄은 읽기 영역이 아니다 */}
         <p role="status" className="sr-only">
-          {state.kind === 'open' && state.rejected ? t.rejected : ''}
+          {status}
         </p>
 
         {interactive ? (
@@ -161,7 +174,7 @@ export function HomePick({
         ) : null}
 
         {allRated && (interactive || lit) ? (
-          <div aria-live="polite" className="pick-picked mt-4">
+          <div className="pick-picked mt-4">
             {lit && byId.get(lit) ? (
               <PickedRow eventId={eventId} event={event} product={byId.get(lit) as Product} />
             ) : (

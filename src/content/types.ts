@@ -471,6 +471,7 @@ export interface RecordsCopy {
    * 집에서도 즐기고 싶은 한 병 (P2, 선택 4 A안, DESIGN.md 5.16)
    * title은 선반 제목이자 카드 안 문구. hint는 {symbol}, {name}(매우 좋음 첫 병). locked는 6종 기록 전,
    * closed는 쓰기 잠금 뒤, rejected는 서버가 거부해 되돌아감
+   * picked는 고른 순간 읽어 주는 짧은 문장: {symbol}, {name}, {josa}(을/를, josaEulReul)
    */
   pick: {
     title: string
@@ -481,6 +482,7 @@ export interface RecordsCopy {
     locked: string
     closed: string
     rejected: string
+    picked: string
   }
   /**
    * 취향 카드 (P2, 선택 4 A안, DESIGN.md 5.16). title은 영역의 sr 제목

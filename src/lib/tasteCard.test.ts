@@ -27,6 +27,7 @@ import {
   isShareAvailable,
   runShare,
   joinTagSentence,
+  josaEulReul,
   josaWaGwa,
   kakaoOpenExternalUrl,
   markCardDeveloped,
@@ -68,6 +69,22 @@ describe('josaWaGwa', () => {
   it('한글로 끝나지 않으면 와', () => {
     expect(josaWaGwa('EG200')).toBe('와')
     expect(josaWaGwa('')).toBe('와')
+  })
+})
+
+describe('josaEulReul', () => {
+  it('받침이 있으면 을, 없으면 를', () => {
+    expect(josaEulReul('발레리 다크')).toBe('를')
+    expect(josaEulReul('카스텔리 이오티 화이트')).toBe('를')
+    expect(josaEulReul('단맛')).toBe('을')
+  })
+  it('숫자는 읽는 소리로: EG200(이백)은 을, 4(사)는 를', () => {
+    expect(josaEulReul('바실라키스 EG200')).toBe('을')
+    expect(josaEulReul('No.4')).toBe('를')
+  })
+  it('영문으로 끝나거나 빈 문자열이면 를', () => {
+    expect(josaEulReul('트로피코 4Drops')).toBe('를')
+    expect(josaEulReul('')).toBe('를')
   })
 })
 

@@ -344,6 +344,8 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
         />
       }
     >
+      {/* 화면 제목(h1): 보이는 제목은 병마다 h2라 읽기 전용으로 둔다 */}
+      <h1 className="sr-only">{copy.tasting.listLabel}</h1>
       {failed ? (
         <EmptyState
           className="border-b border-line px-gutter pt-4 pb-2"

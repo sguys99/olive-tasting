@@ -14,6 +14,18 @@ export function josaWaGwa(word: string): '과' | '와' {
   return '와'
 }
 
+/**
+ * 받침이 있으면 "을", 없으면 "를" (고른 병 읽기 문장). 제품명이 숫자로 끝나는 경우(EG200)가 있어 숫자는 읽는 소리로 판단한다
+ * 0(영, 십, 백, 천), 1, 3, 6, 7, 8은 받침 있음. 그 밖(영문, 빈 문자열)은 "를"
+ */
+export function josaEulReul(word: string): '을' | '를' {
+  const last = word.charAt(word.length - 1)
+  if (/[013678]/.test(last)) return '을'
+  const code = last.charCodeAt(0)
+  if (code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0) return '을'
+  return '를'
+}
+
 /** 병마다 카드 문장에 넣는 태그 수 */
 export const TAGS_PER_BOTTLE = 2
 /** 카드 문장의 태그 최대 수 */

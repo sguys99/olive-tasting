@@ -576,12 +576,29 @@ describe('같은 기기의 두 탭 (같은 저장소, 세션 다시 읽기)', ()
           notify(key)
         },
       }
-      const transport = createMockTransport({ storage: base, clock, delayMs: [delay, delay], seed: false, log: () => {} })
+      const mock = createMockTransport({ storage: base, clock, delayMs: [delay, delay], seed: false, log: () => {} })
+      const transport = ((req: ApiRequest, o?: SendOptions) => {
+        sent.push({ tab: index, req: JSON.parse(JSON.stringify(req)) as ApiRequest })
+        return mock(req, o)
+      }) as Transport
       const client = createApiClient({ transport, mode: 'mock', storage, clock, env: createFakeEnv(), random: () => 0.5 })
       clients.push(client)
       return client
     }
-    return { base, open }
+    /** 탭별로 보낸 요청 (서버 도착 순서가 아닌 보낸 순서) */
+    const sent: { tab: number; req: ApiRequest }[] = []
+    return { base, open, sent }
+  }
+
+  /** 그 병의 저장을 보낸 횟수 (saveRating 단건, saveRatings 묶음의 항목) */
+  function ratingSends(sent: { tab: number; req: ApiRequest }[], productId: string, tab?: number): number {
+    let n = 0
+    for (const x of sent) {
+      if (tab !== undefined && x.tab !== tab) continue
+      if (x.req.action === 'saveRating' && x.req.productId === productId) n += 1
+      if (x.req.action === 'saveRatings') n += x.req.items.filter((item) => item.productId === productId).length
+    }
+    return n
   }
 
   it('다른 탭이 쓴 태그를 옛 캐시로 지우지 않는다 (탭 B의 늦은 응답이 세션을 다시 써도)', async () => {
@@ -607,6 +624,59 @@ describe('같은 기기의 두 탭 (같은 저장소, 세션 다시 읽기)', ()
     expect(a.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
     expect(b.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
     expect(serverTags(base, 'valeri-dark')).toEqual(['단맛'])
+  })
+
+  it('새 탭이 저장소 큐에서 보낸 옛 스냅숏(선호만)이 최신 요청보다 늦게 성공해도 최신 세션 값을 다시 보내 서버가 최신 값', async () => {
+    const clock = createFakeClock()
+    const { base, open, sent } = tabs(clock)
+    const a = open(300)
+    a.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    // 탭 A: 선호만 고름 (1초 창에서 대기, 저장소 큐에 선호만 든 요청)
+    a.saveRating(EVENT, 'valeri-dark', { rating: 2 })
+    // 탭 B: 열리자마자 저장소 큐의 옛 스냅숏을 보낸다 (응답이 늦다)
+    const b = open(1_500)
+    await clock.advance(100)
+    // 탭 A: 태그. A의 요청(선호 + 태그)이 B의 옛 스냅숏보다 먼저 서버에 닿는다
+    a.saveRating(EVENT, 'valeri-dark', { tags: ['단맛'] })
+    await clock.advance(20_000)
+    expect(serverTags(base, 'valeri-dark')).toEqual(['단맛'])
+    // 옛 스냅숏, A의 최신 요청, 옛 스냅숏 성공 뒤 B가 다시 보낸 최신 값
+    expect(ratingSends(sent, 'valeri-dark', 1)).toBe(2)
+    expect(ratingSends(sent, 'valeri-dark')).toBe(3)
+    const stored = JSON.parse(base.getItem(sessionKey(EVENT)) ?? '{}') as { records?: Record<string, { tags: string[]; rating?: number }> }
+    expect(stored.records?.['valeri-dark']).toMatchObject({ rating: 2, tags: ['단맛'] })
+    expect(a.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
+    expect(b.getSession(EVENT)?.records['valeri-dark']?.tags).toEqual(['단맛'])
+  })
+
+  it('다시 보낸 값이 성공하면 더 보내지 않고, 한 탭의 평소 저장은 다시 보내지 않는다', async () => {
+    const clock = createFakeClock()
+    const { open, sent } = tabs(clock)
+    const a = open(300)
+    a.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    a.saveRating(EVENT, 'valeri-dark', { rating: 2 })
+    open(1_500)
+    await clock.advance(100)
+    a.saveRating(EVENT, 'valeri-dark', { tags: ['단맛'] })
+    await clock.advance(20_000)
+    const settled = sent.length
+    await clock.advance(120_000)
+    expect(sent.length).toBe(settled)
+    // 한 탭: 선호, 전송 중 태그, 메모. 응답마다 세션과 같거나 큐에 최신 값이 있어 다시 보내지 않는다
+    const single = tabs(clock)
+    const c = single.open(900)
+    c.join(EVENT, PERSON)
+    await clock.advance(1_000)
+    c.saveRating(EVENT, 'castelli-dark', { rating: 1 })
+    await clock.advance(1_200)
+    c.saveRating(EVENT, 'castelli-dark', { tags: ['산미'] })
+    await clock.advance(5_000)
+    c.saveRating(EVENT, 'castelli-dark', { memo: '  진하다  ' })
+    await clock.advance(20_000)
+    expect(ratingSends(single.sent, 'castelli-dark')).toBe(3)
+    expect(serverTags(single.base, 'castelli-dark')).toEqual(['산미'])
   })
 })
 
