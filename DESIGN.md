@@ -372,9 +372,11 @@ components:
 - 섹션: 위 40px, 1px line 괘선, 안쪽 위 20px, 소제목 body-sm 500 muted(아래 16px). 순서: 생산자와 산지, 핵심 수치, 어울리는 음식, 내 기록
 - 이야기: body 행간 1.8 text, 아래 생산자 이름 label muted
 - 핵심 수치: 정의 목록 2열, 행마다 위아래 16px + 아래 1px line. 라벨 label muted, 값 metric ink, 기준 주석 caption muted(한글 서체). 자료에 없는 수치는 행을 만들지 않는다
-- 어울리는 음식: heading-sm 400 행간 1.7 text. 자료 없음: body muted "오늘 코스와의 페어링은 행사 당일 테이블에서 안내합니다."
+- 어울리는 음식(12/2 시안 B "코스와 집에서"): 핵심 수치와 같은 2열 정의 목록. 1행 "오늘 코스" + 회차 코스 메뉴(heading-sm 400 행간 1.7 text), 1px line 괘선(위아래 16px), 2행 "집에서" + 소개서 추천(body-sm muted). 라벨 label muted
+  - 코스만 있으면 1행만, 추천만 있으면 2행만. 둘 다 없으면 body muted "오늘 코스와의 페어링은 행사 당일 테이블에서 안내합니다."
 - 내 기록: gold 점 + 선호(input-lg ink), 태그(body-sm, 쉼표 구분), 메모(body text, 왼쪽 1px line-2 + 16px 들여쓰기), 링크 "기록 고치기". 기록 없음: "아직 기록 전이에요" + "이 병 기록하기"
 - 구매: 선 버튼 "바나플레이스에서 구매하기 ↗", 새 탭, `rel="noopener"`, 주소는 content JSON(utm 포함)
+  - 기본 링크 용량(`shop.label`, 예: 트로피코 "500ml")이 있으면 버튼 안 ↗ 앞에 body-sm muted로, 읽기 이름에도 포함. 다른 용량은 버튼 아래 텍스트 링크 "100ml 구매하기"
 - 이전/다음: 하단 고정 2칸, 64px, 칸 사이 1px line, "← ② 이전" / "다음 ④ →", 끝에서는 "처음 병", "마지막 병" + disabled(dim). `aria-label`에 기호와 제품명
 
 ### 5.14 로딩, 빈 상태, 오류, 잠금

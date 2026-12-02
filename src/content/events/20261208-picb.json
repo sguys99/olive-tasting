@@ -21,11 +21,19 @@
   "writeLockAt": "2026-12-15T23:59:59+09:00",
   "resultUnlock": "group",
   "utmCampaign": "20261208_picb",
-  "pairing": null,
+  "pairing": {
+    "vassilakis-eg200": { "course": "구운 단감과 비트 샐러드", "recipe": null },
+    "castelli-white": { "course": "닭다리살 콩피", "recipe": null },
+    "vassilakis-mg200": { "course": "마르게리타 피자", "recipe": null },
+    "trofico-4drops": { "course": "바닐라 아이스크림과 곶감, 늙은호박", "recipe": null }
+  },
   "meta": {
-    "sources": ["design/mockups/direction/content.json (12/8 포스터 기준 회차 정보)"],
+    "sources": [
+      "design/mockups/direction/content.json (12/8 포스터 기준 회차 정보)",
+      "pairing.course: 사용자 제공 2026-12-02 PICB 저녁 코스. 코스 순서 1~4는 구운 단감과 비트 샐러드(vassilakis-eg200), 닭다리살 콩피(castelli-white), 마르게리타 피자(vassilakis-mg200), 바닐라 아이스크림과 곶감, 늙은호박(trofico-4drops). valeri-dark, castelli-dark는 코스 페어링 없음"
+    ],
     "pending": [
-      "TODO(확정 필요): PICB 코스 메뉴와 제품별 페어링, 집에서 해볼 요리 6개 (운영팀 12/3 제공 예정). 받기 전까지 pairing은 null"
+      "TODO(확정 필요): 집에서 해볼 요리 6개(pairing.recipe) 운영팀 제공 대기. 받기 전까지 recipe는 null. 코스 페어링(pairing.course)은 2026-12-02 사용자 제공으로 반영함"
     ]
   }
 }

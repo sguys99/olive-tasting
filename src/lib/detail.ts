@@ -20,12 +20,10 @@ export function getDetailNeighbors(order: readonly ProductId[], productId: Produ
 }
 
 export interface DetailPairing {
-  /**
-   * 어울리는 음식 본문. 회차 코스 페어링(운영팀 제공) → 소개서 일반 추천(product.suggestedPairing) 순서
-   * 둘 다 없으면 null (화면은 copy.detail.noPairing)
-   */
-  text: string | null
-  source: 'course' | 'suggested' | null
+  /** 오늘 코스 메뉴 (회차 JSON pairing, 운영팀 또는 사용자 제공). 없으면 null이고 "오늘 코스" 행을 그리지 않는다 */
+  course: string | null
+  /** 집에서 (소개서 일반 추천 product.suggestedPairing). 없으면 null이고 "집에서" 행을 그리지 않는다 */
+  home: string | null
   /** 집에서 해볼 요리 (P1, 회차 JSON). 없으면 null이고 섹션을 그리지 않는다 */
   recipe: string | null
 }
@@ -36,20 +34,20 @@ function clean(value: string | null | undefined): string | null {
 }
 
 /**
- * 어울리는 음식 (DESIGN.md 5.13). 회차 pairing이 null이거나 그 제품 항목이 비어 있으면 소개서 추천으로 채운다
- * 확정 시안(b.html)도 소개서 추천을 쓰고, 추천이 없는 트로피코만 noPairing 문구를 보였다
+ * 어울리는 음식 (DESIGN.md 5.13, 확정 시안 pairing/b.html "코스와 집에서")
+ * 오늘 코스와 집에서를 함께 돌려준다. 코스가 없으면 집에서만, 추천이 없으면 오늘 코스만
+ * 둘 다 null이면 화면은 copy.detail.noPairing
  */
 export function pickPairing(
   eventPairing: Record<ProductId, EventProductPairing> | null,
   product: Pick<Product, 'id' | 'suggestedPairing'>,
 ): DetailPairing {
   const entry = eventPairing && Object.hasOwn(eventPairing, product.id) ? eventPairing[product.id] : undefined
-  const course = clean(entry?.course)
-  const recipe = clean(entry?.recipe)
-  if (course) return { text: course, source: 'course', recipe }
-  const suggested = clean(product.suggestedPairing)
-  if (suggested) return { text: suggested, source: 'suggested', recipe }
-  return { text: null, source: null, recipe }
+  return {
+    course: clean(entry?.course),
+    home: clean(product.suggestedPairing),
+    recipe: clean(entry?.recipe),
+  }
 }
 
 export interface ShopLinkUrl extends ShopLink {

@@ -340,6 +340,8 @@ export interface TastingCopy {
 /** 제품 상세 문구 (5.13) */
 export interface DetailCopy {
   sections: { producer: string; metrics: string; pairing: string; recipe: string; myRecord: string }
+  /** 어울리는 음식의 2열 라벨 (확정 시안 pairing/b.html): 오늘 코스 메뉴, 집에서(소개서 추천) */
+  pairingRows: { course: string; home: string }
   noPairing: string
   noRecord: string
   recordAction: string

@@ -34,16 +34,19 @@ export function PrimaryButton({ children, type = 'button', ...rest }: PrimaryBut
 /**
  * 선 버튼: 투명 + 1px line-2 선. 상세의 구매 버튼처럼 바깥 사이트를 새 탭으로 연다 (rel="noopener")
  * 글자 오른쪽 끝에 ↗. 읽기 이름에는 "새 탭에서 열림"을 덧붙인다
+ * meta: ↗ 앞의 보조 정보(예: 기본 링크 용량 "500ml"), body-sm muted. 읽기 이름에도 "구매하기, 500ml"로 들어간다
  * onClick은 이동을 막지 않는다 (클릭 기록용)
  */
 export function LineButton({
   href,
   children,
   onClick,
+  meta,
 }: {
   href: string
   children: ReactNode
   onClick?: MouseEventHandler<HTMLAnchorElement>
+  meta?: string
 }) {
   return (
     <a
@@ -55,9 +58,19 @@ export function LineButton({
     >
       <span>
         {children}
+        {meta ? <span className="sr-only">, {meta}</span> : null}
         <span className="sr-only">{copy.ui.newTabSr}</span>
       </span>
-      <Arrow kind="external" />
+      {meta ? (
+        <span className="flex flex-none items-center gap-3">
+          <span aria-hidden="true" className="font-en text-body-sm font-normal text-muted wdth-en">
+            {meta}
+          </span>
+          <Arrow kind="external" />
+        </span>
+      ) : (
+        <Arrow kind="external" />
+      )}
     </a>
   )
 }

@@ -198,9 +198,25 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
         </Section>
       ) : null}
 
+      {/* 어울리는 음식 (확정 시안 pairing/b.html): 핵심 수치와 같은 2열. 오늘 코스 → 괘선 → 집에서(한 단계 낮춤) */}
       <Section title={t.sections.pairing}>
-        {pairing.text ? (
-          <p className="text-heading-sm font-normal leading-pairing text-text">{pairing.text}</p>
+        {pairing.course || pairing.home ? (
+          <dl>
+            {pairing.course ? (
+              <div className="grid grid-cols-metric items-baseline gap-3">
+                <dt className="text-label text-muted">{t.pairingRows.course}</dt>
+                <dd className="m-0 min-w-0 text-heading-sm font-normal leading-pairing text-text">{pairing.course}</dd>
+              </div>
+            ) : null}
+            {pairing.home ? (
+              <div
+                className={`grid grid-cols-metric items-baseline gap-3 ${pairing.course ? 'mt-4 border-t border-line pt-4' : ''}`}
+              >
+                <dt className="text-label text-muted">{t.pairingRows.home}</dt>
+                <dd className="m-0 min-w-0 text-body-sm text-muted">{pairing.home}</dd>
+              </div>
+            ) : null}
+          </dl>
         ) : (
           <p className="text-body text-muted">{t.noPairing}</p>
         )}
@@ -218,7 +234,8 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
       </Section>
 
       <div className="mt-8">
-        <LineButton href={shop.primary.url} onClick={onShop}>
+        {/* 기본 링크 용량이 있으면(트로피코 500ml) 버튼 오른쪽 ↗ 앞에 muted로 (decisions.md 2026-12-02) */}
+        <LineButton href={shop.primary.url} onClick={onShop} meta={shop.primary.label ?? undefined}>
           {t.buy}
         </LineButton>
         {shop.extra.length > 0 ? (

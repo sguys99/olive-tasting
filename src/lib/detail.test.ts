@@ -39,25 +39,34 @@ describe('getDetailNeighbors', () => {
 
 describe('pickPairing', () => {
   const product = { id: 'castelli-white', suggestedPairing: '생선과 해산물' }
+  const noSuggested = { id: 'trofico-4drops', suggestedPairing: null }
 
-  it('회차 코스 페어링이 있으면 그것을 쓴다', () => {
-    const pairing = { 'castelli-white': { course: '광어 세비체', recipe: '배 샐러드' } }
-    expect(pickPairing(pairing, product)).toEqual({ text: '광어 세비체', source: 'course', recipe: '배 샐러드' })
+  it('코스와 추천이 모두 있으면 오늘 코스와 집에서를 함께 돌려준다', () => {
+    const pairing = { 'castelli-white': { course: '닭다리살 콩피', recipe: '배 샐러드' } }
+    expect(pickPairing(pairing, product)).toEqual({ course: '닭다리살 콩피', home: '생선과 해산물', recipe: '배 샐러드' })
   })
 
-  it('회차 페어링이 없으면 소개서 추천으로 채운다', () => {
-    expect(pickPairing(null, product)).toEqual({ text: '생선과 해산물', source: 'suggested', recipe: null })
-    expect(pickPairing({ 'castelli-white': { course: ' ', recipe: null } }, product)).toEqual({
-      text: '생선과 해산물',
-      source: 'suggested',
+  it('코스가 없으면 집에서만 (pairing null, 제품 항목 없음, 빈 문자열)', () => {
+    const expected = { course: null, home: '생선과 해산물', recipe: null }
+    expect(pickPairing(null, product)).toEqual(expected)
+    expect(pickPairing({ 'vassilakis-mg200': { course: '마르게리타 피자', recipe: null } }, product)).toEqual(expected)
+    expect(pickPairing({ 'castelli-white': { course: ' ', recipe: null } }, product)).toEqual(expected)
+  })
+
+  it('추천이 없으면 오늘 코스만', () => {
+    const pairing = { 'trofico-4drops': { course: '바닐라 아이스크림과 곶감, 늙은호박', recipe: null } }
+    expect(pickPairing(pairing, noSuggested)).toEqual({
+      course: '바닐라 아이스크림과 곶감, 늙은호박',
+      home: null,
       recipe: null,
     })
   })
 
-  it('둘 다 없으면 text가 null (화면은 noPairing 문구)', () => {
-    expect(pickPairing(null, { id: 'trofico-4drops', suggestedPairing: null })).toEqual({
-      text: null,
-      source: null,
+  it('둘 다 없으면 모두 null (화면은 noPairing 문구)', () => {
+    expect(pickPairing(null, noSuggested)).toEqual({ course: null, home: null, recipe: null })
+    expect(pickPairing({ 'trofico-4drops': { course: null, recipe: null } }, noSuggested)).toEqual({
+      course: null,
+      home: null,
       recipe: null,
     })
   })

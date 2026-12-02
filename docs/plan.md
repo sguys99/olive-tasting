@@ -97,7 +97,7 @@
 - [x] 제품 상세: 병 이미지, 산지와 생산자 이야기, 핵심 지표, 내 기록 요약, 자사몰 버튼(UTM, logClick), 이전/다음 이동 (12/2)
   - `ProductDetail`, `lib/detail.ts`(이웃 병, 페어링 선택, 구매 링크, 닫기 동작), `styles/detail.css`, ProductStage `variant="detail"`. 히스토리 규칙은 decisions.md 12/2
   - 검수: impeccable critique(끝 병 포커스 수정), hallmark audit(DESIGN.md 충돌 7건 기각). 390x844 다크/라이트/static, 콘솔 오류 0
-- [x] 내 기록: 선호 요약, 제품별 태그와 메모, 수정 진입, "매우 좋음" 제품의 자사몰 바로가기 (12/2, 스크린샷 사용자 확인 대기)
+- [x] 내 기록: 선호 요약, 제품별 태그와 메모, 수정 진입, "매우 좋음" 제품의 자사몰 바로가기 (12/2, 스크린샷 사용자 확인 완료)
   - `MyRecords`, `lib/myRecords.ts`, 공용 `RecordSummary`, `Section`. 선호 분포 3칸, 매우 좋음 묶음(구매 링크, logClick), 6종 기록, 상세 진입과 "내 기록으로" 복귀, "다른 사람으로 입장"(decisions.md 12/2)
 - [ ] 목록 ↔ 상세 전환 (절제된 전환)
 - [ ] 검증: `npm run check`, 390x844 스크린샷
