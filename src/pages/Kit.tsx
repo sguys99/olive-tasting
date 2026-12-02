@@ -56,7 +56,7 @@ export function Kit() {
             <PrimaryButton onClick={() => showToast('입력하지 않은 항목이 있어요')}>시음 노트 시작하기</PrimaryButton>
           </ActionBar>
         ) : (
-          <BottomTab eventId={EVENT_ID} current="tasting" resultsLocked />
+          <BottomTab eventId={EVENT_ID} current="tasting" resultsUnlocked={{ oil: false, balsamic: false }} />
         )
       }
       bottomSpace={withActionBar ? 'bar' : 'tab'}
@@ -182,7 +182,7 @@ export function Kit() {
 
       <Section title="하단 탭, 결과 열림">
         <Contained>
-          <BottomTab eventId={EVENT_ID} current="results" resultsLocked={false} />
+          <BottomTab eventId={EVENT_ID} current="results" resultsUnlocked={{ oil: true, balsamic: false }} />
         </Contained>
       </Section>
 

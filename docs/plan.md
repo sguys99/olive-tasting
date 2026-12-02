@@ -119,8 +119,11 @@
   - 서버 반영 대기(기기는 다 기록, 서버는 잠김)는 잠금 대신 "저장 중" 문구로 3초 간격 최대 5회 다시 조회. 오류는 이전 값 유지. results의 invalid_token도 등록 실패로 전환. 공개 기록 `vp-results-seen:<회차>`
   - check 통과(353 테스트), 390x844 목 API 흐름(잠김 → 오일 열림 → 6종 최애) 콘솔 오류 0
 - [x] **선택 3** (사용자, 12/4 정오) → decisions.md, DESIGN.md 반영 (12/2): A 한 장 목록. 탭 부제 "오일 열림"/"발사믹 열림"/"열림". DESIGN.md 2.3 막대 칸 색, 5.10, 5.14 결과 상태, 5.15 결과 블록 신설, 7.4 결과 공개 확정, 9 새 문구
-- [ ] 오늘의 결과 구현: 묶음별 잠금 해제, 제품별 선호 분포, 태그 순위, 익명 메모, 내 선택 표시, 참여 인원, 6종 완료 시 "오늘의 최애"
-- [ ] 결과 공개 연출에 Motion이 필요하면 이유를 알리고 decisions.md에 기록한 뒤 도입
+- [x] 오늘의 결과 구현: 묶음별 잠금 해제, 제품별 선호 분포, 태그 순위, 익명 메모, 내 선택 표시, 참여 인원, 6종 완료 시 "오늘의 최애" (12/2)
+  - `ResultsView`(A안), `useBarReveal`(병 블록 threshold .5, 80ms 간격, 묶음 마지막 병 뒤 seen 기록), `lib/resultsLayout.ts`(이름표 배치), `lock.ts getResultsTabState`(탭 부제 4단계, 시음, 내 기록, 결과 공통), `styles/results.css`, ProductStage `favorite`. 목 API 시드 11명(나 포함 12명, 기존 `vp-mock:db`는 지워야 새 시드)
+  - check 통과(363 테스트). 390x844 다크/라이트/움직임 줄이기, 360/430, 잠김 → 오일 → 6종 → 새로고침 흐름, 콘솔 오류 0, a.html과 1~2px 차이. impeccable audit 19/20(집계 시각 live region 반복 읽기 수정)
+  - 실기기 확인 요청: mask 공개 연출(iOS Safari, 삼성 인터넷, 인앱. 미지원이면 밝기만 바뀌는 것이 허용 동작), 인앱에서 공개 기록 유지
+- [x] 결과 공개 연출에 Motion이 필요하면 이유를 알리고 decisions.md에 기록한 뒤 도입 (12/2): 불필요. CSS mask keyframes와 IntersectionObserver로 구현
 - [ ] QR 실물 테스트, 엽서 인쇄용 QR 전달
 
 - 완료 기준: P0 5개 화면이 배포 주소에서 동작(12/4), 12명 가상 데이터로 결과 확인

@@ -130,11 +130,43 @@ function loadDb(storage: KeyValueStorage): MockDb {
 
 /** 시드 메모 (개발용 가짜 데이터, 화면 문구 아님) */
 const SEED_MEMOS: Record<string, string[]> = {
-  oil: ['첫 향이 풀처럼 싱그러워요', '끝맛이 매콤하게 남아요', '빵에 찍어 먹고 싶은 맛', '생각보다 부드러워요', '쌉쌀한 여운이 좋아요'],
-  balsamic: ['새콤달콤해서 샐러드에 좋겠어요', '진하고 묵직한 단맛', '산뜻해서 디저트에 어울릴 듯', '숙성된 향이 깊어요', '생각보다 덜 시큼해요'],
+  oil: [
+    '첫 향이 풀처럼 싱그러워요',
+    '끝맛이 매콤하게 남아요',
+    '빵에 찍어 먹고 싶은 맛',
+    '생각보다 부드러워요',
+    '쌉쌀한 여운이 좋아요',
+    '토마토 줄기 냄새 같아요',
+    '샐러드에 뿌리면 좋겠어요',
+    '목 뒤가 칼칼해요',
+  ],
+  balsamic: [
+    '새콤달콤해서 샐러드에 좋겠어요',
+    '진하고 묵직한 단맛',
+    '산뜻해서 디저트에 어울릴 듯',
+    '숙성된 향이 깊어요',
+    '생각보다 덜 시큼해요',
+    '치즈에 올려 보고 싶어요',
+    '졸인 과일 같은 단맛',
+    '닭 요리랑 잘 맞을 것 같아요',
+  ],
 }
 
-export const SEED_PARTICIPANTS = 7
+/** 가짜 참석자 수. 화면에서 입장한 나를 더하면 12명 (12/8 회차 인원) */
+export const SEED_PARTICIPANTS = 11
+
+/**
+ * 시음 순서 자리별 선호 비율 [매우 좋음, 좋음]. 나머지가 보통
+ * 결과 화면에서 막대 모양이 병마다 다르게 보이도록 (결과 시안 data.js와 비슷한 분포)
+ */
+const SEED_LEANS: readonly [number, number][] = [
+  [0.42, 0.84],
+  [0.33, 0.83],
+  [0.5, 0.67],
+  [0.58, 0.91],
+  [0.25, 0.75],
+  [0.42, 0.84],
+]
 
 /** 가짜 참석자 기록. 이름, 전화번호 없음. 같은 회차면 항상 같은 값 */
 function seedEvent(db: MockDb, event: TastingEvent, now: number): void {
@@ -154,10 +186,15 @@ function seedEvent(db: MockDb, event: TastingEvent, now: number): void {
       const allowed = getFlavorTags(group)
       const memos = SEED_MEMOS[group] ?? []
       for (const productId of getGroupProductIds(event, group)) {
+        const slot = Math.max(0, event.order.indexOf(productId))
+        const [very, good] = SEED_LEANS[slot % SEED_LEANS.length] ?? [0.4, 0.8]
         const r = rand()
-        const rating: Rating = r < 0.45 ? 3 : r < 0.8 ? 2 : 1
-        const tags = [...allowed].sort(() => rand() - 0.5).slice(0, Math.floor(rand() * 4)) as FlavorTag[]
-        const memo = rand() < 0.5 ? (memos[Math.floor(rand() * memos.length)] ?? '') : ''
+        const rating: Rating = r < very ? 3 : r < good ? 2 : 1
+        // 병마다 자주 고르는 향미가 다르게: 자리만큼 돌린 목록의 앞쪽일수록 잘 고른다
+        const order = allowed.map((_, k) => allowed[(k + slot) % allowed.length] as FlavorTag)
+        const tags = order.filter((_, k) => rand() < 0.72 - k * 0.14).slice(0, 3)
+        // 같은 병에 같은 메모가 겹치지 않게 참석자마다 다른 자리에서 고른다
+        const memo = rand() < 0.5 ? (memos[(i * 3 + slot) % memos.length] ?? '') : ''
         db.ratings.push({
           participantId: id,
           eventId: event.eventId,
@@ -167,7 +204,7 @@ function seedEvent(db: MockDb, event: TastingEvent, now: number): void {
           memo,
           // 운영자 숨김 메모 동작 확인용으로 첫 참석자의 첫 메모만 숨김
           hidden: i === 0 && memo !== '' && productId === event.order[0],
-          updatedAt: new Date(now - (50 - i * 5) * 60_000 + db.ratings.length * 1000).toISOString(),
+          updatedAt: new Date(now - (55 - i * 4) * 60_000 + db.ratings.length * 1000).toISOString(),
         })
       }
     }

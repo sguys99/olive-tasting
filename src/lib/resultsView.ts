@@ -2,7 +2,7 @@
 // 서버 응답(results)과 이 기기의 기록으로 화면에 그릴 값을 만든다. 시각화(선택 3)와 무관한 데이터와 상태만 둔다
 // - 응답 상태: reduceResults (실패해도 이전 값 유지, 서버 반영 대기면 잠시 뒤 다시 불러오기 예약)
 // - 화면 값: buildResultsView (묶음별 잠금, 열린 제품 결과와 내 선택, 오늘의 최애, 참여 인원, 집계 시각)
-// - 결과 공개 연출은 묶음마다 이 기기에서 처음 열람할 때 한 번 (takeFreshReveals)
+// - 결과 공개 연출은 묶음마다 이 기기에서 처음 열람할 때 한 번 (readFreshReveals). 본 기록은 그 묶음의 마지막 병이 재생된 뒤 (markRevealSeen)
 
 import type { ProductGroup, ProductId, Rating, TastingEvent } from '../content/index.ts'
 import { getUnlockedGroups } from './lock.ts'
@@ -57,7 +57,7 @@ export interface ResultsAction {
   outcome: ResultsLoad
   /** 응답을 받은 때의 이 기기 기준 잠금 (getUnlockedGroups) */
   deviceUnlocked: Readonly<Record<ProductGroup, boolean>>
-  /** 이번 응답으로 처음 공개되는 묶음 (takeFreshReveals) */
+  /** 이번 응답으로 처음 공개되는 묶음 (readFreshReveals) */
   fresh?: readonly ProductGroup[]
 }
 
@@ -122,6 +122,8 @@ export interface GroupResultView {
   nextProductId: ProductId | null
   /** open일 때 묶음 순서대로 */
   products: ProductResultView[]
+  /** 묶음의 병 전체(묶음 순서)와 이 기기의 기록 여부. 잠긴 묶음, 서버 반영 대기의 불 꺼진 병 줄 (5.15) */
+  bottles: { productId: ProductId; recorded: boolean }[]
   /** 이번 열람에서 처음 공개됨. 공개 연출은 이 묶음이 처음 그려질 때 한 번 */
   reveal: boolean
 }
@@ -135,7 +137,8 @@ export type FavoriteView =
   | { kind: 'waiting' }
   /** 매우 좋음을 받은 병이 없음 */
   | { kind: 'none' }
-  | { kind: 'ready'; productId: ProductId; count: number }
+  /** count: 매우 좋음 인원, responses: 그 병의 기록 인원 ("12명 중 7명") */
+  | { kind: 'ready'; productId: ProductId; count: number; responses: number }
 
 export interface ResultsViewModel {
   /** 첫 응답 전 */
@@ -196,6 +199,7 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
       remaining: device ? 0 : scope.filter((id) => !checked.has(id)).length,
       nextProductId: firstUnchecked(ids) ?? firstUnchecked(event.order),
       products,
+      bottles: ids.map((productId) => ({ productId, recorded: checked.has(productId) })),
       reveal: phase === 'open' && state.revealed.includes(group),
     }
   })
@@ -208,8 +212,10 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
   else {
     const all = listResultProducts(data.groups)
     const productId = pickFavorite(event, all)
-    const count = all.find((p) => p.productId === productId)?.counts['3'] ?? 0
-    favorite = productId ? { kind: 'ready', productId, count } : { kind: 'none' }
+    const found = all.find((p) => p.productId === productId)
+    favorite = productId
+      ? { kind: 'ready', productId, count: found?.counts['3'] ?? 0, responses: found?.responses ?? 0 }
+      : { kind: 'none' }
   }
 
   return {
@@ -251,23 +257,43 @@ function readSeen(storage: SeenStorage, eventId: string): ProductGroup[] {
 }
 
 /**
- * 이번에 처음 공개되는 묶음을 돌려주고 본 것으로 기록한다 (회차별)
- * 저장소를 못 쓰면(null, 접근 실패) 기록 없이 열린 묶음을 모두 처음으로 본다. 연출이 한 번 더 도는 것보다 화면이 비지 않는 쪽
+ * 아직 공개 연출을 보지 않은 묶음 (회차별). 읽기만 하고 기록하지 않는다
+ * 기록은 그 묶음의 마지막 병이 재생된 뒤 markRevealSeen이 한다 (DESIGN.md 7.4). 끝까지 보지 않고 떠나면 다음 열람에 다시 재생
+ * 저장소를 못 쓰면(null, 접근 실패) 열린 묶음을 모두 처음으로 본다. 같은 열람 안에서는 reduceResults가 한 번만 넣는다
  */
-export function takeFreshReveals(
+export function readFreshReveals(
   storage: SeenStorage | null,
   eventId: string,
   open: readonly ProductGroup[],
 ): ProductGroup[] {
   if (!storage) return [...open]
   const seen = readSeen(storage, eventId)
-  const fresh = open.filter((g) => !seen.includes(g))
-  if (fresh.length > 0) {
-    try {
-      storage.setItem(resultsSeenKey(eventId), JSON.stringify(PRODUCT_GROUPS.filter((g) => seen.includes(g) || fresh.includes(g))))
-    } catch {
-      // 저장이 막혀도 이번 열람은 그대로 (다음 열람에서 한 번 더 연출)
-    }
+  return open.filter((g) => !seen.includes(g))
+}
+
+/** 묶음의 공개 연출을 본 것으로 기록한다. 저장이 막혀도 예외 없이 넘어간다 (다음 열람에 한 번 더 연출) */
+export function markRevealSeen(storage: SeenStorage | null, eventId: string, group: ProductGroup): void {
+  if (!storage) return
+  const seen = readSeen(storage, eventId)
+  if (seen.includes(group)) return
+  try {
+    storage.setItem(resultsSeenKey(eventId), JSON.stringify(PRODUCT_GROUPS.filter((g) => g === group || seen.includes(g))))
+  } catch {
+    // 저장이 막혀도 이번 열람은 그대로
   }
-  return fresh
+}
+
+/**
+ * early 안내 (5.15): 묶음 안 병들의 기록 인원 최댓값이 참여 인원의 절반 미만이면 그 최댓값, 아니면 null
+ * "먼저 기록한 {count}명의 결과예요"
+ */
+export function getEarlyCount(products: readonly Pick<ProductResult, 'responses'>[], participants: number | null): number | null {
+  if (participants === null || products.length === 0) return null
+  const most = Math.max(...products.map((p) => p.responses))
+  return most * 2 < participants ? most : null
+}
+
+/** "n명 기록"은 0 < 기록 인원 < 참여 인원일 때만 (같으면 머리의 "n명 참여"와 같은 사실, 0이면 빈 문구가 맡는다) */
+export function shouldShowResponses(responses: number, participants: number | null): boolean {
+  return responses > 0 && participants !== null && responses < participants
 }

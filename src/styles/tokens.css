@@ -36,6 +36,7 @@
   --flare: brightness(1.22);
   --bottle-off: brightness(0.32) saturate(0.7);
   --bottle-off-o: 0.55;
+  --reveal-from: brightness(0.45); /* 결과 공개 막대의 출발 밝기 (7.4) */
   /* 입장 사진의 빛 중심 (7.2) */
   --enter-focus: 54% 38%;
 
@@ -136,6 +137,16 @@
   --floor-o-2: 0.8; /* 좋음 */
   --floor-o-1: 0.62; /* 보통 */
   --floor-o-0: 0.5; /* 미기록 */
+  --floor-o-favorite: 1; /* 오늘의 최애 무대 (5.15). 라이트 .9 */
+
+  /* 결과 블록 (5.15, 선택 3 A안) */
+  --result-bottle-h: 96px; /* 병 블록의 작은 병 */
+  --result-col-w: 44px; /* 병 블록 왼쪽 칸, 향미와 메모 라벨 열 */
+  --result-bottle-h-off: 72px; /* 잠긴 묶음의 불 꺼진 병 */
+  --dist-bar-h: 6px; /* 선호 막대: 매우 좋음, 좋음 칸 */
+  --dist-bar-thin: 2px; /* 보통 칸 두께 (세로 가운데) */
+  --dist-bar-gap: 4px; /* 칸 사이 틈 */
+  --dist-legend-h: 24px; /* 칸 이름표 줄 */
 
   /* 움직임 보조값 (5.6, 5.7, 5.11, 7.1, 7.4) */
   --press-scale: 0.985; /* 버튼 눌림 */
@@ -143,6 +154,7 @@
   --nudge-x: 3px; /* 화살표 hover */
   --toast-rise: 6px; /* 토스트 나타남 이동 최대값 */
   --lamp-delay: 80ms; /* 상세 병 점등 지연 */
+  --reveal-step: 80ms; /* 결과 공개: 같은 배치로 들어온 병 사이 간격 (7.4) */
   --t-breathe: 900ms; /* 저장 중 숨쉬기 (유일한 무한 반복) */
   --toast-hold: 2200ms; /* 토스트 표시 시간 */
 
@@ -187,6 +199,8 @@
   --flare: brightness(1.08) saturate(1.12);
   --bottle-off: saturate(0.45) contrast(0.85);
   --bottle-off-o: 0.42;
+  --reveal-from: brightness(1.18) saturate(0.3);
+  --floor-o-favorite: 0.9;
   --enter-focus: 46% 58%;
   --stage-mark-top-detail: 16px;
 }
@@ -298,6 +312,10 @@
   --spacing-floor-h: var(--floor-h);
   --spacing-contact-w: var(--contact-w);
   --spacing-contact-h: var(--contact-h);
+  --spacing-result-bottle: var(--result-bottle-h);
+  --spacing-result-col: var(--result-col-w);
+  --spacing-result-bottle-off: var(--result-bottle-h-off);
+  --spacing-dist-legend: var(--dist-legend-h);
 
   /* 폭 (4.2) */
   --container-page: var(--page-w);
@@ -305,6 +323,8 @@
 
   /* 그리드 (4.2): 상세 수치 2열 */
   --grid-template-columns-metric: var(--metric-label-w) 1fr;
+  /* 결과 병 블록, 향미와 메모 (5.15): 왼쪽 칸 + 본문 */
+  --grid-template-columns-result: var(--result-col-w) 1fr;
 
   /* Tailwind transition 기본값: 일반 상태 변화는 t-fast, ease-light (7.1) */
   --default-transition-duration: var(--t-fast);
@@ -315,6 +335,7 @@
 @theme {
   --leading-story: 1.8;
   --leading-pairing: 1.7;
+  --leading-fact: 22px; /* 결과 블록의 향미, 메모 줄 (5.15): 라벨 14px와 본문 15px의 행을 맞춘다 */
   --tracking-button: -0.005em;
 }
 

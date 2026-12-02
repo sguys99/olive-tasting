@@ -88,7 +88,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
   return (
     <PageFrame
       bottomSpace="tab"
-      bottom={<BottomTab eventId={eventId} current="records" resultsLocked={!unlocked.oil && !unlocked.balsamic} />}
+      bottom={<BottomTab eventId={eventId} current="records" resultsUnlocked={unlocked} />}
       topBar={<PageTopBar />}
     >
       <header className="pt-12">

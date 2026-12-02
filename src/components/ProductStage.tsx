@@ -21,15 +21,17 @@ export interface ProductStageProps {
   /**
    * tasting: 시음 순서 슬라이드 (288px, 병 236px, 현재 병만 빛)
    * detail: 제품 상세 (272px, 병 200px, 늘 켜진 병 + 80ms 뒤 점등 fx-lamp). 병이 바뀌면 key로 다시 그려 점등을 다시 재생한다 (detail.css)
+   * favorite: 오늘의 최애 (시음 순서 무대 치수, 늘 켜진 병, 바닥 빛 floor-o-favorite, 연출 없음. results.css)
    */
-  variant?: 'tasting' | 'detail'
+  variant?: 'tasting' | 'detail' | 'favorite'
 }
 
 export function ProductStage({ product, rating, lampRef, eager = false, variant = 'tasting' }: ProductStageProps) {
   const style = { '--floor-o': `var(--floor-o-${rating ?? 0})` } as CSSProperties
   const detail = variant === 'detail'
+  const lead = variant !== 'tasting'
   return (
-    <div className="stage" data-variant={detail ? 'detail' : undefined} style={style}>
+    <div className="stage" data-variant={variant === 'tasting' ? undefined : variant} style={style}>
       <span aria-hidden="true" className="stage-floor" />
       <span aria-hidden="true" className="stage-contact" />
       <span aria-hidden="true" className="stage-mark font-mark text-mark-xl text-ink tabular-nums">
@@ -42,8 +44,8 @@ export function ProductStage({ product, rating, lampRef, eager = false, variant 
           width={product.image.width}
           height={product.image.height}
           alt={product.image.alt}
-          loading={eager ? 'eager' : 'lazy'}
-          fetchPriority={detail ? 'high' : undefined}
+          loading={eager || variant === 'favorite' ? 'eager' : 'lazy'}
+          fetchPriority={lead ? 'high' : undefined}
           decoding="async"
           draggable={false}
         />

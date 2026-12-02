@@ -49,3 +49,18 @@ export function getNewlyUnlocked(
 ): ProductGroup[] {
   return PRODUCT_GROUPS.filter((g) => next[g] && !prev[g])
 }
+
+/**
+ * 하단 탭 결과 부제의 상태 (DESIGN.md 5.10, decisions.md 2026-12-02). 이 기기 기록 기준(getUnlockedGroups)
+ * - locked: 모두 잠김 "오일 3종 뒤" (탭 잠김)
+ * - oil, balsamic: 그 묶음만 열림 "오일 열림", "발사믹 열림". 지금 볼 수 있는 것을 쓴다
+ * - open: 모두 열림 "열림"
+ */
+export type ResultsTabState = 'locked' | 'oil' | 'balsamic' | 'open'
+
+export function getResultsTabState(unlocked: Readonly<Record<ProductGroup, boolean>>): ResultsTabState {
+  if (unlocked.oil && unlocked.balsamic) return 'open'
+  if (unlocked.oil) return 'oil'
+  if (unlocked.balsamic) return 'balsamic'
+  return 'locked'
+}

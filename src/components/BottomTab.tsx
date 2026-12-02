@@ -1,11 +1,14 @@
 import { Link } from 'react-router'
-import { copy } from '../content/index.ts'
+import { copy, type ProductGroup } from '../content/index.ts'
+import { getResultsTabState, type ResultsTabState } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
 import { showToast } from './toast.ts'
 
 /*
  * 하단 탭 (DESIGN.md 5.10, 8장): 시음, 결과, 내 기록 3칸. 아이콘 없이 글자만
  * - 현재 탭: ink + 위쪽 가운데 28x1 ink 선, aria-current="page"
+ * - 결과 부제(5.10): 모두 잠김 "오일 3종 뒤", 오일만 "오일 열림", 발사믹만 "발사믹 열림", 모두 "열림". 이 기기 기록 기준(getResultsTabState)
+ *   부제 색은 현재가 아닌 탭 dim, 현재 탭 muted (결과 화면에서 dim이면 잠긴 탭처럼 보인다)
  * - 결과 잠금: dim 글자 + caption dim 부제, aria-disabled. 포커스는 남기고 누르면 토스트로 이유를 알린다
  * - 상세 화면에는 두지 않는다. 높이 tab-h + safe-area
  * - 세 칸의 글자는 같은 기준선. 결과 부제는 글자 아래에 띄워(absolute) 글자를 밀어 올리지 않는다
@@ -18,20 +21,25 @@ export type TabKey = 'tasting' | 'results' | 'records'
 export interface BottomTabProps {
   eventId: string
   current: TabKey
-  /** 결과가 잠겨 있으면 true */
-  resultsLocked: boolean
-  /** 결과 부제를 바꿀 때 (기본: 잠김 "오일 3종 뒤", 열림 "열림"). TODO(확정 필요): 오일만 열린 상태의 부제 */
-  resultsNote?: string
-  /** 잠긴 결과 탭을 눌렀을 때 토스트 (기본: copy.ui.tabs.resultsLockedToast) */
-  lockedMessage?: string
+  /** 이 기기 기준 묶음별 결과 열림 (getUnlockedGroups). 둘 다 닫혀 있으면 탭이 잠긴다 */
+  resultsUnlocked: Readonly<Record<ProductGroup, boolean>>
+}
+
+const NOTE: Record<ResultsTabState, string> = {
+  locked: copy.ui.tabs.resultsLocked,
+  oil: copy.ui.tabs.resultsPartial,
+  balsamic: copy.ui.tabs.resultsPartialBalsamic,
+  open: copy.ui.tabs.resultsOpen,
 }
 
 const CELL =
   'relative flex flex-col items-center justify-center text-body-sm fx-state before:absolute before:-top-px before:left-1/2 before:h-px before:w-tab-line before:-translate-x-1/2 before:bg-ink before:opacity-0'
 
-export function BottomTab({ eventId, current, resultsLocked, resultsNote, lockedMessage }: BottomTabProps) {
+export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps) {
   const t = copy.ui.tabs
-  const note = resultsNote ?? (resultsLocked ? t.resultsLocked : t.resultsOpen)
+  const state = getResultsTabState(resultsUnlocked)
+  const resultsLocked = state === 'locked'
+  const note = NOTE[state]
 
   const cell = (key: TabKey, label: string, sub?: string) => {
     const isCurrent = key === current
@@ -40,19 +48,24 @@ export function BottomTab({ eventId, current, resultsLocked, resultsNote, locked
         <span className="relative">
           {label}
           {sub ? (
-            <span className="absolute top-full left-1/2 -translate-x-1/2 text-caption whitespace-nowrap text-dim">
+            <span
+              className={`absolute top-full left-1/2 -translate-x-1/2 text-caption whitespace-nowrap ${
+                isCurrent ? 'text-muted' : 'text-dim'
+              }`}
+            >
               {sub}
             </span>
           ) : null}
         </span>
       </>
     )
-    if (key === 'results' && resultsLocked) {
+    // 결과 화면 자신에서는 잠겨 있어도 현재 탭으로 그린다 (잠금 이유는 화면 안 부제가 맡는다)
+    if (key === 'results' && resultsLocked && !isCurrent) {
       return (
         <button
           type="button"
           aria-disabled="true"
-          onClick={() => showToast(lockedMessage ?? t.resultsLockedToast)}
+          onClick={() => showToast(t.resultsLockedToast)}
           className={`${CELL} text-dim`}
         >
           {content}

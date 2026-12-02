@@ -10,10 +10,13 @@ import {
   buildResultsView,
   formatKstTime,
   getDeviceUnlocked,
+  getEarlyCount,
   getOpenGroups,
+  markRevealSeen,
+  readFreshReveals,
   reduceResults,
   resultsSeenKey,
-  takeFreshReveals,
+  shouldShowResponses,
   type ResultsLoad,
   type ResultsState,
   type SeenStorage,
@@ -149,6 +152,12 @@ describe('결과 화면 값 (buildResultsView)', () => {
     ])
     const view = buildResultsView(event, recs, INITIAL_RESULTS_STATE)
     expect(view.groups[0]).toMatchObject({ phase: 'locked', remaining: 1, nextProductId: OIL[1] })
+    // 불 꺼진 병 줄: 묶음 순서대로 이 기기의 기록 여부
+    expect(view.groups[0]?.bottles).toEqual([
+      { productId: OIL[0], recorded: true },
+      { productId: OIL[1], recorded: false },
+      { productId: OIL[2], recorded: true },
+    ])
     expect(view.groups[1]).toMatchObject({ phase: 'locked', remaining: 3, nextProductId: BALSAMIC[0] })
   })
 
@@ -182,7 +191,7 @@ describe('결과 화면 값 (buildResultsView)', () => {
     const full = apply(partial, ok(serverData([...mine, ...others])), allDone)
     const view = buildResultsView(event, allDone, full)
     expect(view.allDone).toBe(true)
-    expect(view.favorite).toEqual({ kind: 'ready', productId: BALSAMIC[1], count: 2 })
+    expect(view.favorite).toEqual({ kind: 'ready', productId: BALSAMIC[1], count: 2, responses: 2 })
   })
 
   it('오늘의 최애: 매우 좋음이 하나도 없으면 none', () => {
@@ -210,26 +219,33 @@ describe('집계 시각 (formatKstTime)', () => {
   })
 })
 
-describe('결과 공개 기록 (takeFreshReveals)', () => {
+describe('결과 공개 기록 (readFreshReveals, markRevealSeen)', () => {
   function memory(initial: Record<string, string> = {}): SeenStorage & { map: Map<string, string> } {
     const map = new Map(Object.entries(initial))
     return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) }
   }
   const EVENT = event.eventId
 
-  it('처음 열린 묶음만 돌려주고 회차별로 기록한다', () => {
+  it('읽기만 하고 기록하지 않는다. 연출을 마친 묶음만 본 것으로 (회차별)', () => {
     const storage = memory()
-    expect(takeFreshReveals(storage, EVENT, ['oil'])).toEqual(['oil'])
-    expect(takeFreshReveals(storage, EVENT, ['oil'])).toEqual([])
-    expect(takeFreshReveals(storage, EVENT, ['oil', 'balsamic'])).toEqual(['balsamic'])
+    expect(readFreshReveals(storage, EVENT, ['oil'])).toEqual(['oil'])
+    // 응답을 다시 받아도(20초 갱신, 끝까지 보지 않고 다시 열기) 아직 처음 공개
+    expect(readFreshReveals(storage, EVENT, ['oil'])).toEqual(['oil'])
+    expect(storage.map.size).toBe(0)
+    markRevealSeen(storage, EVENT, 'oil')
+    expect(readFreshReveals(storage, EVENT, ['oil'])).toEqual([])
+    // 오일을 본 뒤 발사믹이 열리면 발사믹만
+    expect(readFreshReveals(storage, EVENT, ['oil', 'balsamic'])).toEqual(['balsamic'])
+    markRevealSeen(storage, EVENT, 'balsamic')
+    markRevealSeen(storage, EVENT, 'balsamic')
     expect(JSON.parse(storage.map.get(resultsSeenKey(EVENT)) ?? '')).toEqual(['oil', 'balsamic'])
     // 다른 회차는 따로
-    expect(takeFreshReveals(storage, 'other-event', ['oil'])).toEqual(['oil'])
+    expect(readFreshReveals(storage, 'other-event', ['oil'])).toEqual(['oil'])
   })
 
-  it('손상된 값은 본 적 없음으로, 저장소가 없거나 쓰기가 막혀도 예외 없이 처음으로 본다', () => {
-    expect(takeFreshReveals(memory({ [resultsSeenKey(EVENT)]: '{' }), EVENT, ['oil'])).toEqual(['oil'])
-    expect(takeFreshReveals(null, EVENT, ['oil', 'balsamic'])).toEqual(['oil', 'balsamic'])
+  it('손상된 값은 본 적 없음으로, 저장소가 없거나 막혀도 예외 없이 처음으로 본다', () => {
+    expect(readFreshReveals(memory({ [resultsSeenKey(EVENT)]: '{' }), EVENT, ['oil'])).toEqual(['oil'])
+    expect(readFreshReveals(null, EVENT, ['oil', 'balsamic'])).toEqual(['oil', 'balsamic'])
     const blocked: SeenStorage = {
       getItem: () => {
         throw new Error('blocked')
@@ -238,11 +254,34 @@ describe('결과 공개 기록 (takeFreshReveals)', () => {
         throw new Error('blocked')
       },
     }
-    expect(takeFreshReveals(blocked, EVENT, ['oil'])).toEqual(['oil'])
+    expect(readFreshReveals(blocked, EVENT, ['oil'])).toEqual(['oil'])
+    expect(() => markRevealSeen(blocked, EVENT, 'oil')).not.toThrow()
+    expect(() => markRevealSeen(null, EVENT, 'oil')).not.toThrow()
   })
 
   it('열린 묶음은 제품이 있는 묶음만', () => {
     expect(getOpenGroups(serverData(oilRowsMine))).toEqual(['oil'])
     expect(getOpenGroups(serverData([]))).toEqual([])
+  })
+})
+
+describe('결과 블록 조건 (getEarlyCount, shouldShowResponses)', () => {
+  const p = (...responses: number[]) => responses.map((n) => ({ responses: n }))
+
+  it('early: 묶음 안 기록 인원 최댓값이 참여 인원의 절반 미만이면 그 값', () => {
+    expect(getEarlyCount(p(1, 3, 2), 12)).toBe(3)
+    expect(getEarlyCount(p(5, 6, 2), 12)).toBeNull()
+    expect(getEarlyCount(p(5), 12)).toBe(5)
+    expect(getEarlyCount(p(6), 13)).toBe(6)
+    expect(getEarlyCount(p(7), 13)).toBeNull()
+    expect(getEarlyCount([], 12)).toBeNull()
+    expect(getEarlyCount(p(1), null)).toBeNull()
+  })
+
+  it('"n명 기록"은 0 < 기록 인원 < 참여 인원일 때만', () => {
+    expect(shouldShowResponses(10, 12)).toBe(true)
+    expect(shouldShowResponses(12, 12)).toBe(false)
+    expect(shouldShowResponses(0, 12)).toBe(false)
+    expect(shouldShowResponses(3, null)).toBe(false)
   })
 })

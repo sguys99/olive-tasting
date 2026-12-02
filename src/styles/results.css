@@ -1,0 +1,193 @@
+/* =========================================================
+   오늘의 결과 (DESIGN.md 5.14, 5.15, 7.4): 선택 3 A안 "한 장 목록"(design/mockups/results/a.html)을 옮긴다. 값은 tokens.css만
+   - 병 블록: 왼쪽 작은 병 칸 + 오른쪽 이름, 선호 막대, 이름표. 아래 향미와 메모가 같은 두 열
+   - 결과 화면에서 빛(바닥 타원)이 고이는 병은 오늘의 최애 하나뿐. 병 블록에는 접지 그늘만
+   ========================================================= */
+
+/* 머리: 상단 바 없이 위 24px + 위쪽 안전 영역 */
+.results-head {
+  padding-top: calc(24px + var(--safe-t));
+}
+
+/* 오류 줄: 날짜 줄 아래 100% 폭 (5.14) */
+.results-warn {
+  flex-basis: 100%;
+}
+
+/* 병 블록의 작은 병 (5.15, 6장): 높이 result-bottle-h, 칸 가운데 아래 정렬
+   바닥에는 무대 접지를 같은 비율로 줄인 그늘 48x5px만 (내 기록 행과 같은 값) */
+.result-thumb {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: var(--result-bottle-h);
+}
+
+.result-thumb::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottle-h-row) * -0.03);
+  width: calc(var(--bottle-h-row) * 0.6);
+  height: calc(var(--bottle-h-row) * 0.06);
+  margin-left: calc(var(--bottle-h-row) * -0.3);
+  background: var(--contact-pool);
+}
+
+.result-thumb > img {
+  position: relative;
+  z-index: 1;
+  height: var(--result-bottle-h);
+  width: auto;
+  max-width: none;
+}
+
+/* 잠긴 묶음의 불 꺼진 병: 72px, 5.5의 현재가 아닌 병 값 */
+.result-thumb[data-off] {
+  height: var(--result-bottle-h-off);
+}
+
+.result-thumb[data-off] > img {
+  height: var(--result-bottle-h-off);
+  filter: var(--bottle-off);
+  opacity: var(--bottle-off-o);
+}
+
+/* 잠긴 병 아래 기호: 칸 높이 32px, 위 4px. 기록함은 칸 바닥 12x1px 밑선 (5.4 레일과 같은 언어) */
+.result-off-mark {
+  position: relative;
+  display: grid;
+  place-items: start center;
+  height: 32px;
+  padding-top: 4px;
+}
+
+.result-off-mark[data-recorded]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--rail-mark-w);
+  height: 1px;
+  margin-left: calc(var(--rail-mark-w) / -2);
+  background: currentColor;
+}
+
+/* 선호 막대 (5.15): 한 줄, 칸 사이 4px. 칸 폭 = 인원 비율(--n). 0명 칸은 폭과 뒤 틈을 없앤다 */
+.dist-bar {
+  display: flex;
+  gap: var(--dist-bar-gap);
+  height: var(--dist-bar-h);
+}
+
+.dist-bar > span {
+  flex: var(--n, 0) 1 0px;
+  min-width: 0;
+  transition: flex-grow var(--t-fast) var(--ease-light);
+}
+
+.dist-bar > [data-r="3"] {
+  background: var(--ink);
+}
+
+.dist-bar > [data-r="2"] {
+  background: var(--muted);
+}
+
+/* 보통: 색에 더해 두께로도 구분 (라이트와 어두운 조명에서 muted와 line-2의 명도 차가 작다) */
+.dist-bar > [data-r="1"] {
+  height: var(--dist-bar-thin);
+  align-self: center;
+  background: var(--line-2);
+}
+
+.dist-bar > [data-zero] {
+  flex-grow: 0;
+  margin-right: calc(var(--dist-bar-gap) * -1);
+}
+
+/* 기록 0명: 1px line-2 선 하나. 위 3px 아래 2px로 6px 자리 유지 */
+.dist-bar[data-empty] {
+  height: 1px;
+  margin: 3px 0 2px;
+  background: var(--line-2);
+}
+
+/* 결과 공개 (7.4): 재생 전에는 막대만 숨긴다. 이름표와 숫자는 처음부터 최종값 */
+.dist-bar[data-reveal="wait"] {
+  visibility: hidden;
+}
+
+/* 부드러운 가장자리(44~56%)가 왼쪽부터 번지고, 밝기가 reveal-from에서 원래로. 같은 배치는 --k x 80ms 간격 */
+.dist-bar[data-reveal="play"] {
+  -webkit-mask-image: linear-gradient(90deg, var(--mask) 44%, transparent 56%);
+  mask-image: linear-gradient(90deg, var(--mask) 44%, transparent 56%);
+  -webkit-mask-size: 250% 100%;
+  mask-size: 250% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: dist-reveal var(--t-lamp) var(--ease-light) both;
+  animation-delay: calc(var(--k, 0) * var(--reveal-step));
+}
+
+@keyframes dist-reveal {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    filter: var(--reveal-from);
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    filter: none;
+  }
+}
+
+/* 이름표 줄: 각 이름표를 칸 시작점에 (left 0 + translateX, ResultsView가 계산). 좁으면 data-flow로 왼쪽부터 차례로 */
+.dist-legend {
+  position: relative;
+  height: var(--dist-legend-h);
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--dist-legend-h);
+  white-space: nowrap;
+}
+
+.dist-legend > li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 첫 배치는 바로, 그 뒤(20초 갱신, 폭 변화)만 t-fast로 움직인다 */
+.dist-legend[data-placed] > li {
+  transition: transform var(--t-fast) var(--ease-light);
+}
+
+.dist-legend[data-flow] {
+  display: flex;
+  gap: 16px;
+}
+
+.dist-legend[data-flow] > li {
+  position: static;
+  transform: none;
+}
+
+/* 오늘의 최애 무대 (5.5, 5.15): 시음 순서 무대 치수, 늘 켜진 병, 바닥 빛 floor-o-favorite. 라이트는 화면 폭 띠(아래 여백 없음) */
+.stage[data-variant="favorite"] .stage-floor {
+  opacity: var(--floor-o-favorite);
+}
+
+.stage[data-variant="favorite"] .stage-bottle {
+  filter: none;
+  opacity: 1;
+}
+
+:root[data-theme="light"] .stage[data-variant="favorite"] {
+  margin: 0 calc(var(--gutter) * -1);
+}

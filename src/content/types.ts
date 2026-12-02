@@ -223,8 +223,10 @@ export interface UiCopy {
     resultsOpen: string
     /** 잠긴 결과 탭을 누르면 뜨는 토스트 */
     resultsLockedToast: string
-    /** 오일 결과만 열린 상태의 부제. TODO(확정 필요): 선택 3에서 확정 (초안) */
+    /** 오일 결과만 열린 상태의 부제 "오일 열림" (DESIGN.md 5.10) */
     resultsPartial: string
+    /** 발사믹 결과만 열린 상태의 부제 "발사믹 열림" (오일보다 발사믹을 먼저 다 기록한 드문 경우) */
+    resultsPartialBalsamic: string
   }
   /** 동의 행의 필수, 선택 표시 */
   consent: { required: string; optional: string }
@@ -365,26 +367,45 @@ export interface DetailCopy {
 /** 오늘의 결과 문구 (4.4) */
 export interface ResultsCopy {
   title: string
-  locked: Record<ProductGroup, string> & { action: string }
+  /**
+   * 잠긴 묶음 (5.15). actionFrom: "이어서 기록하기" 읽기 이름 꼬리 {symbol}, {name}
+   * recorded, notRecorded: 잠긴 묶음의 병별 읽기 이름 (기록함, 기록 전)
+   */
+  locked: Record<ProductGroup, string> & { action: string; actionFrom: string; recorded: string; notRecorded: string }
   /** {count} */
   participants: string
   /** {count} */
   responses: string
   /** {time}은 집계 시각 (예: 19:42) */
   updatedAt: string
-  refreshing: string
   /** 이 기기에서는 묶음을 다 기록했지만 서버 반영 전 (잠금 문구 대신) */
   syncing: string
   error: string
-  favorite: { title: string; note: string; locked: string; none: string }
+  /** lead: 최애 제목 첫 줄(둘째 줄은 제품명). count: {total}명 중 {count}명 (note 뒤에 쉼표로) */
+  favorite: { title: string; lead: string; count: string; note: string; locked: string; none: string }
+  /** 기록 인원이 참여 인원 절반 미만일 때 묶음 제목 아래. {count} */
+  early: string
   distribution: string
+  /** 이름표 목록 읽기 이름. {name} */
+  distributionOf: string
   /** {label}은 선호 라벨, {count} */
   distributionSr: string
+  /** 읽기 이름. 화면에는 짧은 라벨 tagsShort */
   tags: string
+  tagsShort: string
+  /** {tag}, {count} */
+  tagSr: string
   noTags: string
+  /** 읽기 이름. 화면에는 짧은 라벨 memosShort */
   memos: string
+  memosShort: string
+  /** 메모 펼침 {count} / 접기 */
+  memoMore: string
+  memoLess: string
   noMemos: string
   noResponses: string
+  /** 향미와 메모가 모두 없을 때 */
+  noTagsMemos: string
   mine: string
 }
 

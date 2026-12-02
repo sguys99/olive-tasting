@@ -290,7 +290,7 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
       gutter={false}
       mainLabel={copy.tasting.listLabel}
       bottomSpace="tab"
-      bottom={<BottomTab eventId={eventId} current="tasting" resultsLocked={!r.unlocked.oil && !r.unlocked.balsamic} />}
+      bottom={<BottomTab eventId={eventId} current="tasting" resultsUnlocked={r.unlocked} />}
       topBar={
         <TastingTopBar
           groupLabel={currentProduct ? tasting.groupLabelsEn[currentProduct.group] : ''}

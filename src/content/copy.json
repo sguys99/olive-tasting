@@ -69,7 +69,8 @@
       "resultsLocked": "오일 3종 뒤",
       "resultsOpen": "열림",
       "resultsLockedToast": "오일 3종을 모두 기록하면 결과가 열립니다",
-      "resultsPartial": "발사믹 3종 뒤"
+      "resultsPartial": "오일 열림",
+      "resultsPartialBalsamic": "발사믹 열림"
     },
     "consent": {
       "required": "(필수)",
@@ -223,27 +224,39 @@
     "locked": {
       "oil": "오일 3종을 모두 기록하면 결과가 열립니다",
       "balsamic": "발사믹 3종을 모두 기록하면 결과가 열립니다",
-      "action": "이어서 기록하기"
+      "action": "이어서 기록하기",
+      "actionFrom": "{symbol} {name}부터",
+      "recorded": "기록함",
+      "notRecorded": "기록 전"
     },
     "participants": "{count}명 참여",
     "responses": "{count}명 기록",
     "updatedAt": "{time} 기준",
-    "refreshing": "새로 불러오는 중",
     "syncing": "기록을 저장하는 중입니다. 잠시 뒤 결과가 열립니다",
     "error": "불러오기 실패, 다시 시도하는 중",
     "favorite": {
       "title": "오늘의 최애",
+      "lead": "오늘의 최애는",
+      "count": "{total}명 중 {count}명",
       "note": "매우 좋음을 가장 많이 받은 병",
       "locked": "6병을 모두 기록하면 오늘의 최애가 열립니다",
       "none": "아직 매우 좋음을 받은 병이 없어요"
     },
+    "early": "먼저 기록한 {count}명의 결과예요",
     "distribution": "선호 분포",
+    "distributionOf": "{name} 선호 분포",
     "distributionSr": "{label} {count}명",
     "tags": "많이 고른 향미",
+    "tagsShort": "향미",
+    "tagSr": "{tag} {count}명",
     "noTags": "아직 고른 향미가 없어요",
     "memos": "익명 메모",
+    "memosShort": "메모",
+    "memoMore": "{count}개 더 보기",
+    "memoLess": "접기",
     "noMemos": "아직 남긴 메모가 없어요",
     "noResponses": "아직 기록이 없어요",
+    "noTagsMemos": "향미와 메모는 아직 없어요",
     "mine": "내 선택"
   },
   "records": {
@@ -281,7 +294,6 @@
       "docs/decisions.md 12/1 (저장 실패, 불러오는 중)"
     ],
     "pending": [
-      "TODO(확정 필요): ui.tabs.resultsPartial 오일 결과만 열린 상태의 결과 탭 부제 초안 \"발사믹 3종 뒤\" (선택 3에서 확정)",
       "TODO(확정 필요): entry.consent.privacy.details, entry.consent.sms.details, entry.consent.contact 동의 상세 초안. {retention} 보유 기간, {contact} 문의처는 운영팀 검토 후 채움 (basic-plan 9.1)",
       "TODO(확정 필요): entry.consent.retention 보유 기간, entry.consent.contactInfo 문의처. 비어 있으면 동의 상세에서 그 줄을 숨긴다 (src/lib/entry.ts consentDetailLines). 운영팀 확정 기한 12/4 (basic-plan 12)"
     ]

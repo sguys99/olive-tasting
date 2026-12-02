@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getEvent } from '../content/index.ts'
 import type { Rating, TastingEvent } from '../content/index.ts'
-import { getNewlyUnlocked, getUnlockedGroups, isGroupUnlocked, isWriteLocked } from './lock.ts'
+import { getNewlyUnlocked, getResultsTabState, getUnlockedGroups, isGroupUnlocked, isWriteLocked } from './lock.ts'
 
 const event = getEvent('20261208-picb') as TastingEvent
 const allMode: TastingEvent = { ...event, resultUnlock: 'all' }
@@ -70,5 +70,14 @@ describe('새로 열린 묶음', () => {
     expect(getNewlyUnlocked({ oil: true, balsamic: false }, { oil: true, balsamic: true })).toEqual(['balsamic'])
     expect(getNewlyUnlocked({ oil: true, balsamic: false }, { oil: true, balsamic: false })).toEqual([])
     expect(getNewlyUnlocked(closed, { oil: true, balsamic: true })).toEqual(['oil', 'balsamic'])
+  })
+})
+
+describe('하단 탭 결과 부제 (getResultsTabState)', () => {
+  it('모두 잠김, 오일만, 발사믹만, 모두 열림', () => {
+    expect(getResultsTabState({ oil: false, balsamic: false })).toBe('locked')
+    expect(getResultsTabState({ oil: true, balsamic: false })).toBe('oil')
+    expect(getResultsTabState({ oil: false, balsamic: true })).toBe('balsamic')
+    expect(getResultsTabState({ oil: true, balsamic: true })).toBe('open')
   })
 })
