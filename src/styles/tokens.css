@@ -90,6 +90,7 @@
   --rail-btn-w: 44px; /* 터치 최소 44px (5.4) */
   --rail-btn-h: 48px;
   --rail-mark-w: 12px; /* 기록됨 밑선 */
+  --rail-mark-pending-w: 6px; /* 저장 대기 밑선: 기록됨의 절반. 저장되면 12px (5.4, 12/2) */
   --rail-mark-y: 8px; /* 밑선 위치: 버튼 아래에서 */
   --dot: 6px; /* 선호 점 */
   --dot-sm: 5px; /* 저장 상태, 불러오는 중 점 */
@@ -279,6 +280,7 @@
   --spacing-rail-w: var(--rail-btn-w);
   --spacing-rail-h: var(--rail-btn-h);
   --spacing-rail-mark: var(--rail-mark-w);
+  --spacing-rail-mark-pending: var(--rail-mark-pending-w);
   --spacing-rail-sep: var(--rail-sep-h);
   --spacing-tab-line: var(--tab-line-w);
   --spacing-when-rule: var(--when-rule-w);

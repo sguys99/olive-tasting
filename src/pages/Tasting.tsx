@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Arrow } from '../components/Arrow.tsx'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { RecordLink, TextLink } from '../components/Buttons.tsx'
+import { FinishRecords } from '../components/FinishRecords.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { ProductStage } from '../components/ProductStage.tsx'
 import { ProgressCount, SymbolRail } from '../components/Progress.tsx'
@@ -51,6 +52,7 @@ import { EventNotFound } from './EventNotFound.tsx'
  * - 선호를 고르면 그 자리에서 향미와 메모 칸이 열리고(grid-rows), 첫 선호 뒤에는 메모 아래 안내까지 자동 스크롤
  * - 지금 보는 병은 주소 ?p=<제품 ID>에 남긴다(replace). 새로고침, 상세에서 돌아올 때 같은 병을 연다
  * - 입력은 useTastingRecords가 세션에 먼저 반영하고 큐가 보낸다. 화면을 떠나면(상세, 결과, 내 기록) 모아 둔 저장을 바로 보낸다
+ * - 레일은 아직 서버에 가지 않은 병을 절반 밑선으로 보여 주고, 마지막 병 "다음" 자리에는 "기록 마치기"를 둔다 (12/2 저장 개선)
  */
 
 /** 병이 바뀔 때 이만큼 넘게 내려가 있으면 맨 위로 올린다 (7.4) */
@@ -261,6 +263,7 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
   }
 
   const failed = session.registration === 'failed'
+  const saveState = visibleSaveState(r.saveStatus.state, session)
 
   return (
     <PageFrame
@@ -277,10 +280,12 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
               recorded={r.checked}
               currentId={currentId ?? ''}
               onSelect={(id) => goTo(event.order.indexOf(id))}
+              pending={r.pendingProductIds}
+              sending={saveState === 'saving'}
             />
           }
           progress={<ProgressCount done={r.progress.done} total={r.progress.total} />}
-          status={<SaveStatusView state={visibleSaveState(r.saveStatus.state, session)} />}
+          status={<SaveStatusView state={saveState} />}
         />
       }
     >
@@ -315,6 +320,23 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
             onTag={(tag) => onTag(product, tag)}
             onMemo={(memo) => onMemo(product, memo)}
             onNext={() => goTo(i + 1)}
+            // 마지막 병: "다음" 자리에 기록 마치기. 기록 기간이 끝났으면 보낼 것이 없으므로 "마지막 병" 그대로
+            renderFooter={
+              i === products.length - 1 && !r.writeLocked
+                ? (position) => (
+                    <FinishRecords
+                      eventId={eventId}
+                      products={products}
+                      checked={r.checked}
+                      pending={r.pendingProductIds}
+                      registration={session.registration}
+                      flushAll={r.flushAll}
+                      onGoto={goTo}
+                      position={position}
+                    />
+                  )
+                : undefined
+            }
           />
         ))}
       </div>
@@ -342,6 +364,8 @@ interface TastingSlideProps {
   onTag: (tag: FlavorTag) => void
   onMemo: (memo: string) => void
   onNext: () => void
+  /** 위치("n/6")와 "다음" 줄을 대신 그린다 (마지막 병의 기록 마치기) */
+  renderFooter?: (position: ReactNode) => ReactNode
 }
 
 /** 한 병의 기록 카드: 무대 → 제품명과 한 줄 소개, 제품 보기 → 선호 → (열림) 향미, 메모 → 위치와 다음 병 */
@@ -362,6 +386,7 @@ function TastingSlide({
   onTag,
   onMemo,
   onNext,
+  renderFooter,
 }: TastingSlideProps) {
   const t = copy.tasting
   const rated = record.rating !== undefined
@@ -369,6 +394,11 @@ function TastingSlide({
   const headingId = `pn-${product.id}`
   const tagsId = `tags-${product.id}`
   const nav = copy.detail.nav
+  const position = (
+    <span aria-hidden="true" className="font-en text-meta-en wdth-num">
+      {index + 1}/{total}
+    </span>
+  )
 
   return (
     <section
@@ -434,30 +464,32 @@ function TastingSlide({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-between gap-3 text-label text-muted">
-          <span aria-hidden="true" className="font-en text-meta-en wdth-num">
-            {index + 1}/{total}
-          </span>
-          {next ? (
-            <button
-              type="button"
-              onClick={onNext}
-              aria-label={fillCopy(nav.nextSr, { symbol: next.symbol, name: next.nameKo })}
-              className="group inline-flex min-h-touch items-center gap-2 text-body-sm text-text fx-state hover:text-ink"
-            >
-              {nav.next}
-              <span
-                aria-hidden="true"
-                className={`font-mark text-ink ${isCircledSymbol(next.symbol) ? 'text-mark-sm-circled' : 'text-mark-sm'}`}
+        {renderFooter ? (
+          renderFooter(position)
+        ) : (
+          <div className="mt-6 flex items-center justify-between gap-3 text-label text-muted">
+            {position}
+            {next ? (
+              <button
+                type="button"
+                onClick={onNext}
+                aria-label={fillCopy(nav.nextSr, { symbol: next.symbol, name: next.nameKo })}
+                className="group inline-flex min-h-touch items-center gap-2 text-body-sm text-text fx-state hover:text-ink"
               >
-                {next.symbol}
-              </span>
-              <Arrow kind="next" />
-            </button>
-          ) : (
-            <span className="text-body-sm">{nav.last}</span>
-          )}
-        </div>
+                {nav.next}
+                <span
+                  aria-hidden="true"
+                  className={`font-mark text-ink ${isCircledSymbol(next.symbol) ? 'text-mark-sm-circled' : 'text-mark-sm'}`}
+                >
+                  {next.symbol}
+                </span>
+                <Arrow kind="next" />
+              </button>
+            ) : (
+              <span className="text-body-sm">{nav.last}</span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   )

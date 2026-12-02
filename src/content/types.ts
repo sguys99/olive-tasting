@@ -205,7 +205,7 @@ export interface UiCopy {
   /** 데이터 대기 (5.14) */
   loading: string
   /** 기호 레일 nav 이름 (8장) */
-  rail: { label: string }
+  rail: { label: string; pendingSr: string }
   /** 진행률. sr은 읽기 문구, label은 영역 이름, count는 보이는 "n/6". {done}, {total} */
   progress: { sr: string; label: string; count: string }
   /** 상세 상단 바. positionSr은 {index}, {total} */
@@ -312,6 +312,26 @@ export interface TastingCopy {
   /** {total}은 회차 제품 수 */
   allDone: string
   writeLocked: string
+  /**
+   * 마지막 병 아래 "기록 마치기"와 결과 한 줄 (src/lib/finish.ts)
+   * {total}, {done}, {pending}은 병 수, {symbol}은 제품 기호. *Any는 남은 병 수를 모를 때
+   */
+  finish: {
+    action: string
+    sending: string
+    saved: string
+    savedSome: string
+    missing: string
+    none: string
+    goto: string
+    offline: string
+    offlineAny: string
+    retrying: string
+    retryingAny: string
+    reenter: string
+    closed: string
+    invalid: string
+  }
 }
 
 /** 제품 상세 문구 (5.13) */
