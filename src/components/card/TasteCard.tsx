@@ -148,7 +148,7 @@ export function TasteCard({
     if (r !== undefined) ratings[id] = r
   }
   // 카드 내용이 바뀌는 값만 묶어 다시 그릴지 정한다
-  const contentKey = product ? `${product.id}|${tagPool.join(',')}|${event.order.map((id) => ratings[id] ?? '').join('')}` : ''
+  const contentKey = product ? `${product.id}|${tagPool.map((g) => g.join('+')).join(',')}|${event.order.map((id) => ratings[id] ?? '').join('')}` : ''
   const nextUrl = buildNextEventUrl(event)
   const drawKey = `${contentKey}#${attempt}`
 

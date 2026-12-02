@@ -68,30 +68,28 @@ describe('josaWaGwa', () => {
 })
 
 describe('getCardTagPool', () => {
-  it('고른 병 먼저, 이어서 선호가 높은 병(같으면 시음 순서), 병마다 2개, 중복 제거', () => {
+  it('고른 병 먼저, 이어서 선호가 높은 병(같으면 시음 순서), 병마다 2개씩 묶음, 앞 병과 겹치는 태그는 뺀다', () => {
     expect(getCardTagPool(ORDER, ALL, 'valeri-dark')).toEqual([
-      '단맛',
-      '숙성향',
-      '풀향',
-      '매운맛',
-      '과일향',
-      '부드러움',
-      '고소함',
-      '산미',
-      '산뜻함',
+      ['단맛', '숙성향'],
+      ['풀향', '매운맛'],
+      ['과일향', '부드러움'],
+      ['고소함'],
+      ['산미'],
+      ['산뜻함'],
     ])
   })
   it('고른 병에 태그가 없으면 다음 병부터', () => {
     const r = records({ ...Object.fromEntries(ORDER.map((id) => [id, rec(2, [])])), 'castelli-dark': rec(1, ['산미']) })
-    expect(getCardTagPool(ORDER, r, 'trofico-4drops')).toEqual(['산미'])
+    expect(getCardTagPool(ORDER, r, 'trofico-4drops')).toEqual([['산미']])
   })
 })
 
 describe('joinTagSentence, fitTagSentence', () => {
-  it('두 개씩 과/와로 잇고 쉼표로 나눈다', () => {
-    expect(joinTagSentence(['단맛', '숙성향', '풀향', '매운맛'])).toBe('단맛과 숙성향, 풀향과 매운맛')
-    expect(joinTagSentence(['진한 점도', '산미', '풀향'])).toBe('진한 점도와 산미, 풀향')
-    expect(joinTagSentence(['산미'])).toBe('산미')
+  it('병 묶음 안에서만 과/와로 잇고 묶음 사이는 쉼표', () => {
+    expect(joinTagSentence([['단맛', '숙성향'], ['풀향', '매운맛']])).toBe('단맛과 숙성향, 풀향과 매운맛')
+    expect(joinTagSentence([['진한 점도', '산미'], ['풀향']])).toBe('진한 점도와 산미, 풀향')
+    expect(joinTagSentence([['산뜻함'], ['풀향', '매운맛']])).toBe('산뜻함, 풀향과 매운맛')
+    expect(joinTagSentence([['산미']])).toBe('산미')
     expect(joinTagSentence([])).toBe('')
   })
   it('4개까지, 넘치면 뒤에서부터 줄인다', () => {
@@ -103,6 +101,10 @@ describe('joinTagSentence, fitTagSentence', () => {
     expect(narrow.sentence).toBe('단맛과 숙성향, 풀향')
     expect(fitTagSentence(pool, 1, (s) => s.length).tags).toEqual(['단맛'])
     expect(fitTagSentence([], 100, () => 0)).toEqual({ tags: [], sentence: '' })
+  })
+  it('고른 병의 태그가 하나면 다음 병 태그와 짝짓지 않는다', () => {
+    const pool = [['산뜻함'], ['풀향', '매운맛'], ['단맛']]
+    expect(fitTagSentence(pool, 1000, (s) => s.length).sentence).toBe('산뜻함, 풀향과 매운맛, 단맛')
   })
 })
 

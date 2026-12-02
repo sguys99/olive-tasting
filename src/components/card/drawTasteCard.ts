@@ -15,6 +15,7 @@ import {
   CARD_W,
   computeCardLayout,
   fitTagSentence,
+  type TagGroups,
   getCardBottleH,
 } from '../../lib/tasteCard.ts'
 import { ensureCardFonts, loadCardImage } from './cardFonts.ts'
@@ -25,8 +26,8 @@ export interface CardInput {
   products: readonly Product[]
   /** 제품 ID → 내 선호 */
   ratings: Partial<Record<ProductId, Rating>>
-  /** 문장 후보 태그 (getCardTagPool) */
-  tagPool: readonly string[]
+  /** 문장 후보 태그, 병별 묶음 (getCardTagPool) */
+  tagPool: TagGroups
   /** "집에서도 즐기고 싶은 한 병" */
   label: string
   /** 바닥 줄 오른쪽 첫 줄 "2026.12.8  PICB", 둘째 줄 "vanaplace.com" */
@@ -117,7 +118,7 @@ export async function drawTasteCard(input: CardInput): Promise<CardOutput> {
     loadCardImage(pick.image.src),
     loadCardImage(input.logo.src),
     ensureCardFonts({
-      koText: [pick.nameKo, label, ...input.tagPool, '와과, '].join(''),
+      koText: [pick.nameKo, label, ...input.tagPool.flat(), '와과, '].join(''),
       symbols,
       enText: `${footLine1}${footLine2}`,
     }),

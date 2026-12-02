@@ -19,35 +19,57 @@ export const TAGS_PER_BOTTLE = 2
 /** 카드 문장의 태그 최대 수 */
 export const MAX_SENTENCE_TAGS = 4
 
+/** 카드 문장 후보: 병별 태그 묶음 (병 하나의 태그만 "과/와"로 잇기 위해 병 단위로 둔다) */
+export type TagGroups = readonly (readonly string[])[]
+
 /**
  * 카드 문장 후보 태그: 고른 병의 태그를 먼저, 이어서 선호가 높은 병(같으면 시음 순서)의 태그
- * 병마다 앞 2개, 같은 태그는 한 번. 선호가 없는 병은 뒤로 (6종 기록 뒤에만 카드를 만들어 보통 없다)
+ * 병마다 앞 2개, 앞 병에 나온 태그는 빼고, 태그가 남지 않은 병은 묶음을 만들지 않는다
+ * 선호가 없는 병은 뒤로 (6종 기록 뒤에만 카드를 만들어 보통 없다)
  */
-export function getCardTagPool(order: readonly ProductId[], records: TastingRecords, pick: ProductId): string[] {
+export function getCardTagPool(order: readonly ProductId[], records: TastingRecords, pick: ProductId): string[][] {
   const rank = (id: ProductId) => records[id]?.rating ?? 0
   const rest = order
     .filter((id) => id !== pick)
     .map((id, i) => ({ id, i }))
     .sort((a, b) => rank(b.id) - rank(a.id) || a.i - b.i)
     .map((x) => x.id)
-  const out: string[] = []
+  const seen = new Set<string>()
+  const out: string[][] = []
   for (const id of [pick, ...rest]) {
+    const group: string[] = []
     for (const tag of (records[id]?.tags ?? []).slice(0, TAGS_PER_BOTTLE)) {
-      if (!out.includes(tag)) out.push(tag)
+      if (seen.has(tag)) continue
+      seen.add(tag)
+      group.push(tag)
     }
+    if (group.length) out.push(group)
   }
   return out
 }
 
-/** 태그를 두 개씩 "과/와"로 잇고 쉼표로 나눈다. 예: ["단맛", "숙성향", "풀향", "매운맛"] → "단맛과 숙성향, 풀향과 매운맛" */
-export function joinTagSentence(tags: readonly string[]): string {
-  const parts: string[] = []
-  for (let i = 0; i < tags.length; i += 2) {
-    const a = tags[i] ?? ''
-    const b = tags[i + 1]
-    parts.push(b === undefined ? a : `${a}${josaWaGwa(a)} ${b}`)
+/**
+ * 병 묶음 안에서만 "과/와"로 잇고 묶음 사이는 쉼표. 다른 병의 태그가 한 쌍으로 읽히지 않게 한다
+ * 예: [["단맛", "숙성향"], ["풀향", "매운맛"]] → "단맛과 숙성향, 풀향과 매운맛", [["산뜻함"], ["풀향", "매운맛"]] → "산뜻함, 풀향과 매운맛"
+ */
+export function joinTagSentence(groups: TagGroups): string {
+  return groups
+    .filter((g) => g.length)
+    .map((g) => g.reduce((acc, tag, i) => (i === 0 ? tag : `${acc}${josaWaGwa(g[i - 1] ?? '')} ${tag}`), ''))
+    .join(', ')
+}
+
+/** 앞에서부터 태그 max개까지만 남긴 묶음 */
+function takeTags(groups: TagGroups, max: number): string[][] {
+  const out: string[][] = []
+  let left = max
+  for (const g of groups) {
+    if (left <= 0) break
+    const part = g.slice(0, left)
+    if (part.length) out.push(part)
+    left -= part.length
   }
-  return parts.join(', ')
+  return out
 }
 
 /**
@@ -55,17 +77,19 @@ export function joinTagSentence(tags: readonly string[]): string {
  * measure는 Canvas measureText 폭. 태그가 없으면 빈 문장
  */
 export function fitTagSentence(
-  pool: readonly string[],
+  pool: TagGroups,
   maxWidth: number,
   measure: (text: string) => number,
 ): { tags: string[]; sentence: string } {
-  let tags = pool.slice(0, MAX_SENTENCE_TAGS)
-  let sentence = joinTagSentence(tags)
-  while (tags.length > 1 && measure(sentence) > maxWidth) {
-    tags = tags.slice(0, -1)
-    sentence = joinTagSentence(tags)
+  let count = Math.min(MAX_SENTENCE_TAGS, pool.reduce((n, g) => n + g.length, 0))
+  let groups = takeTags(pool, count)
+  let sentence = joinTagSentence(groups)
+  while (count > 1 && measure(sentence) > maxWidth) {
+    count -= 1
+    groups = takeTags(pool, count)
+    sentence = joinTagSentence(groups)
   }
-  return { tags, sentence }
+  return { tags: groups.flat(), sentence }
 }
 
 /* ---------- 선반 ---------- */
