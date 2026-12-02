@@ -110,7 +110,8 @@
 - 목표: 테이블 대화의 소재가 되는 결과 화면을 확정하고 P0를 완성한다
 - 참조: basic-plan 4.4, 5.3 / `.claude/rules/design.md`
 
-- [ ] 시안(12/3 오후, 선택 2 대기 중 제작): 결과 시각화 2~3안(`design/mockups/results/`: 선호 분포, 태그 순위, 익명 메모, 잠금 상태, 결과 공개 연출 = 포인트 3). 12명 가상 데이터 사용
+- [x] 시안(12/3 오후, 선택 2 대기 중 제작): 결과 시각화 2~3안(`design/mockups/results/`: 선호 분포, 태그 순위, 익명 메모, 잠금 상태, 결과 공개 연출 = 포인트 3). 12명 가상 데이터 사용 (12/2)
+  - 공용 가상 데이터 `data.js`(`?state=oil|all|none|early|loading|error`). A 한 장 목록(impeccable, 가로 막대 + 병 96px), B 한 병씩 무대(hallmark, 레일과 스와이프, 큰 숫자 3개), C 테이블의 점(design-taste-frontend, 한 사람 한 점, 향미 표). 각 `?static ?theme ?replay ?tick`, 브리프 `a.md~c.md`, `shots/` 5장씩
 - [ ] 검수, 비교 페이지, 추천안
 - [x] 선택 대기 중: 결과 화면의 데이터 연결, 잠금 규칙, 20초 갱신을 먼저 구현 (시각화만 나중에 교체) (12/2)
   - `Results`(페이지), `useResults`(보일 때만 20초 갱신, 첫 조회 전 대기 기록 전송), `lib/resultsView.ts`(묶음 상태 locked/loading/waiting/open, 내 선택, 최애, KST 시각, 첫 공개 묶음), 임시 그리기 `ResultsView`(선택 3 뒤 이것만 교체). ViewPending 삭제

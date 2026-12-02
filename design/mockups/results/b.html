@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/results/ → ../../../public/fonts/, 배포(dist/mockups/results/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(참석자 메모)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>결과 B, 한 병씩 무대</title>
+<meta name="description" content="선택 3 결과 시각화 시안 B. 시음 화면과 같은 기호 레일과 스와이프로 한 병씩 결과를 본다.">
+<style>
+/* =========================================================
+   결과 B: 한 병씩 무대 (DESIGN.md 5.4 레일, 5.5 무대, 5.14 상태, 7.4 결과 공개)
+   시음 화면과 같은 조작: 위 기호 레일 + 좌우 스와이프, 한 슬라이드에 한 병
+   새 값(DESIGN.md 추가 제안): --stat 56px 숫자, 작은 무대(208/168px), 레일 분포선 2px
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --bottle-off: brightness(.32) saturate(.7); --bottle-off-o: .55;
+  --lamp-from: brightness(.15);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px;
+  /* 결과 무대: 시음(288/236)보다 작게, 숫자가 주인공 */
+  --stage-h: 208px; --bottle-h: 168px; --rail-share-max: 28px;
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms;
+  --t-light: 460ms; --t-lamp: 620ms;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --bottle-off: saturate(.45) contrast(.85); --bottle-off-o: .42;
+  --lamp-from: brightness(1.18) saturate(.3);
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 100px; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+h1, h2 { text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+p { text-wrap: pretty; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+.en { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; }
+
+/* ---------- 상단 바: 시음 순서와 같은 틀 (4.3, 5.2). 저장 상태 자리에 참여 인원과 집계 시각 ---------- */
+.top { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 0 var(--g); border-bottom: 1px solid var(--line); }
+.top .row1 { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 44px; padding-top: 4px; }
+.label-en {
+  font-family: var(--f-en); font-size: 12px; font-weight: 500; letter-spacing: .18em; line-height: 1.4;
+  text-transform: uppercase; color: var(--muted); font-variation-settings: "wdth" 90; white-space: nowrap;
+}
+.top-r { display: inline-flex; align-items: center; gap: 16px; min-width: 0; }
+.stat-line { font-size: 13px; line-height: 1.5; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.stat-line i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--text); animation: breathe 900ms ease-in-out infinite alternate; }
+.stat-line:not([data-state="loading"]) i { display: none; }
+.stat-line[data-state="loading"] { color: var(--text); }
+@keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
+.top .row2 { display: flex; align-items: center; height: 52px; }
+/* 오류: 이전 값과 시각은 그대로 두고 바로 아래 한 줄로 (5.9 error와 같은 모양) */
+.top .row3 { display: none; align-items: center; gap: 8px; height: 32px; margin-top: -4px; font-size: 13px; line-height: 1.5; color: var(--warn); }
+.top .row3 i { flex: none; width: 5px; height: 5px; border-radius: 50%; border: 1px solid var(--warn); }
+.is-error .top .row3 { display: flex; }
+
+/* 기호 레일 (5.4). 밑선 = 기록 여부 대신, 결과에서는 길이 = 매우 좋음 비율 */
+.rail { display: flex; align-items: center; margin-left: -12px; }
+.rail button {
+  position: relative; width: 44px; height: 48px; font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1;
+  color: var(--muted); transition: color var(--t-fast) ease;
+}
+.rail button.c { font-size: 25px; }
+.rail button.fav { font-family: var(--f-ko); font-size: 15px; }
+.rail button::after {
+  content: ""; position: absolute; left: 50%; bottom: 7px; height: 2px;
+  width: calc(var(--share, 0) * var(--rail-share-max)); transform: translateX(-50%);
+  background: currentColor;
+}
+.rail button.is-locked { color: var(--dim); }
+.rail button.is-locked::after, .rail button.fav::after { display: none; }
+.rail button[aria-current="true"] { color: var(--ink); }
+.rail button.is-locked[aria-current="true"] { color: var(--muted); }
+.rail .sep { flex: none; width: 1px; height: 18px; background: var(--line-2); margin: 0 8px; }
+.rail .gap { flex: none; width: 4px; }
+
+/* 모드 버튼: 두 면을 한 칸에 겹쳐 폭 고정 (5.3) */
+.theme-btn { flex: none; display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* ---------- 트랙과 무대 (5.5, 7.4 스와이프) ---------- */
+.track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  align-items: flex-start; padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom));
+}
+.track::-webkit-scrollbar { display: none; }
+.slide { position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 var(--g); }
+.stage { position: relative; height: var(--stage-h); display: flex; justify-content: center; align-items: flex-end; gap: 24px; padding-bottom: 24px; background: var(--stage); }
+/* 바닥 빛: 시음에서는 내 선호 세기, 결과에서는 테이블의 매우 좋음 비율 (.5 + .5 x 비율) */
+.stage::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 240px; height: 42px; margin-left: -120px;
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%);
+  opacity: calc(var(--lux, .5) * var(--on, 0)); transition: opacity var(--t-lamp) var(--ease-light);
+}
+.stage::after {
+  content: ""; position: absolute; left: 50%; bottom: 20px; width: 96px; height: 10px; margin-left: -48px;
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1;
+}
+.slide.is-lit { --on: 1; }
+.stage .mark {
+  position: absolute; left: 0; top: 16px; z-index: 1; font-family: var(--f-mark); font-weight: 200; font-size: 92px;
+  line-height: 1; letter-spacing: -.04em; color: var(--ink); font-feature-settings: "tnum";
+}
+.stage .bottle {
+  position: relative; z-index: 2; height: var(--bottle-h); width: auto;
+  margin-bottom: calc(var(--sink, 0) * var(--bottle-h) * -1); clip-path: inset(0 0 calc(var(--sink, 0) * 100%) 0);
+  filter: var(--bottle-off); opacity: var(--bottle-off-o);
+  transition: filter var(--t-light) var(--ease-light), opacity var(--t-light) var(--ease-light);
+}
+.slide.is-lit .bottle { filter: none; opacity: 1; }
+:root[data-theme="light"] .stage { margin: 0 calc(var(--g) * -1) 16px; }
+:root[data-theme="light"] .stage .mark { left: var(--g); }
+.copy { opacity: .35; transition: opacity var(--t-light) var(--ease-light); }
+.slide.is-lit .copy { opacity: 1; }
+
+/* 잠긴 묶음: 불이 꺼진 무대. 세 병을 함께, 빛 없음 */
+.slide.is-locked .stage { --bottle-h: 132px; }
+.slide.is-locked .stage::before { display: none; }
+.slide.is-locked .bottle, .slide.is-locked.is-lit .bottle { filter: var(--bottle-off); opacity: var(--bottle-off-o); }
+.slide.is-locked .stage::after { display: none; }
+
+/* ---------- 제품명 ---------- */
+.p-name { margin-top: 8px; }
+.p-name h2 { margin: 0; font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
+.p-pre { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.p-sub { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 선호 분포: 큰 숫자 3개 (시음의 선호 3칸과 같은 그리드, 같은 순서) ---------- */
+.sec { margin-top: 24px; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.sec-h .en { font-size: 15px; }
+.dist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0; }
+.dist > div { display: flex; flex-direction: column; align-items: center; padding: 20px 0 16px; }
+.dist > div + div { border-left: 1px solid var(--line); }
+.num {
+  margin: 0; font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum";
+  font-weight: 300; font-size: 56px; line-height: 1; letter-spacing: -.03em; color: var(--muted);
+  transition: color var(--t-fast) ease, opacity var(--t-fast) ease;
+}
+.num.is-top { color: var(--ink); }
+.num.is-zero { color: var(--dim); }
+.num.is-swap { opacity: .35; transition: none; }
+.dist dt { order: 2; display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.dist dd { order: 1; margin: 0; }
+/* 내 선택: 시음 선호 칸과 같은 gold 점 6px 하나 (2.3 The One Ember Rule) */
+.pt { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.dist .is-mine dt { color: var(--ink); }
+
+/* ---------- 향미 순위: 순서대로, 많이 고른 태그일수록 크고 진하게 ---------- */
+.tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 20px; row-gap: 4px; }
+.tags li { display: inline-flex; align-items: baseline; gap: 8px; line-height: 1.4; }
+.tags .en { font-size: 15px; color: var(--muted); transition: opacity var(--t-fast) ease; }
+.tags .t1 { font-size: 21px; letter-spacing: -.02em; color: var(--ink); }
+.tags .t2 { font-size: 17px; letter-spacing: -.01em; color: var(--text); }
+.tags .t3 { font-size: 15px; color: var(--muted); }
+
+/* ---------- 익명 메모: 따옴표 없는 짧은 줄, 왼쪽 올리브 선 (5.13 내 기록 메모와 같은 모양) ---------- */
+.memos { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--line-2); }
+.memos li { font-size: 16px; line-height: 1.65; color: var(--text); }
+.memos li + li { margin-top: 8px; }
+.empty { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 오늘의 최애 슬라이드 ---------- */
+.fav-stat { display: flex; align-items: flex-end; gap: 16px; margin-top: 24px; padding: 20px 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fav-stat .num { margin: 0; font-size: 56px; color: var(--ink); }
+.fav-stat p:not(.num) { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.fav-stat p b { font-weight: 400; color: var(--ink); }
+/* 여섯 병 한 줄 비교: 기호와 매우 좋음 수. 누르면 그 병으로 */
+.strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.strip button { width: 100%; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); transition: color var(--t-fast) ease, background-color var(--t-fast) ease; }
+.strip button:active { background: var(--wash-1); }
+.strip .m { font-family: var(--f-mark); font-size: 20px; line-height: 1; }
+.strip .m.c { font-size: 25px; }
+.strip .en { font-size: 22px; line-height: 1; letter-spacing: -.02em; }
+.strip .is-fav { color: var(--ink); }
+
+/* ---------- 잠김 ---------- */
+.lock h2 { color: var(--dim); }
+.lock .names span { white-space: nowrap; }
+.lock .names { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--dim); }
+.lock .cond { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.65; color: var(--muted); }
+.go {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-size: 15px; color: var(--text); text-decoration: none;
+}
+.go .lbl { background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 1px) / 100% 1px no-repeat; padding-bottom: 2px; transition: background-image var(--t-fast) ease; }
+.go:hover .lbl { background-image: linear-gradient(var(--ink), var(--ink)); }
+.go .m { font-family: var(--f-mark); font-weight: 400; font-size: 18px; line-height: 1; color: var(--ink); }
+.go .m.c { font-size: 22px; }
+.go .arr { transition: transform var(--t-fast) var(--ease-out); }
+.go:hover .arr { transform: translateX(3px); }
+
+/* ---------- 불러오는 중 (5.14): 5px 점 숨쉬기 + 한 줄. 스켈레톤 없음 ---------- */
+.wait { display: flex; align-items: center; gap: 8px; margin-top: 24px; padding: 20px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.wait i { width: 5px; height: 5px; border-radius: 50%; background: var(--text); animation: breathe 900ms ease-in-out infinite alternate; }
+
+/* ---------- 다음 줄 (시음과 같음) ---------- */
+.next-row { margin: 32px 0 0; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.next-row .pos { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; }
+.next-row button { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text); }
+.next-row .m { font-family: var(--f-mark); font-weight: 400; font-size: 18px; line-height: 1; color: var(--ink); }
+.next-row .m.c { font-size: 22px; }
+.next-row button .arr { transition: transform var(--t-fast) var(--ease-out); }
+.next-row button:hover .arr { transform: translateX(3px); }
+
+/* ---------- 결과 공개 (연출 포인트 3): 병 점등 뒤 숫자 자리가 밝아진다. 병마다 첫 열람 한 번 ---------- */
+.slide.reveal .bottle { animation: lamp var(--t-lamp) var(--ease-light) 80ms both; }
+.slide.reveal .num { animation: num-on var(--t-lamp) var(--ease-light) both; }
+.slide.reveal .dist > div:nth-child(1) .num, .slide.reveal .fav-stat .num { animation-delay: 300ms; }
+.slide.reveal .dist > div:nth-child(2) .num { animation-delay: 380ms; }
+.slide.reveal .dist > div:nth-child(3) .num { animation-delay: 460ms; }
+@keyframes lamp { from { filter: var(--lamp-from); opacity: .4; } to { filter: none; opacity: 1; } }
+@keyframes num-on { from { opacity: .12; } to { opacity: 1; } }
+
+/* ---------- 하단 탭, 토스트 (5.10, 5.11) ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.tabs button small { font-size: 13px; color: var(--dim); }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; margin-left: -14px; height: 1px; background: var(--ink); }
+.toast {
+  bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#track">본문으로 건너뛰기</a>
+<div class="app" id="app">
+  <header class="top">
+    <h1 class="sr-only">오늘의 결과</h1>
+    <div class="row1">
+      <span class="label-en" id="grp" aria-live="polite">Olive oil</span>
+      <span class="top-r">
+        <span class="stat-line" id="stat" role="status"><i aria-hidden="true"></i><span id="stat-t"></span></span>
+        <button type="button" class="theme-btn" data-theme-toggle>
+          <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+          <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+        </button>
+      </span>
+    </div>
+    <div class="row2"><nav class="rail" id="rail" aria-label="결과 순서"></nav></div>
+    <p class="row3" id="err" role="status"><i aria-hidden="true"></i><span></span></p>
+  </header>
+
+  <main class="track" id="track" tabindex="-1" aria-label="제품별 결과"></main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <button type="button" id="tab-tasting">시음</button>
+    <button type="button" id="tab-result" aria-current="page">결과<small id="tab-result-sub"></small></button>
+    <button type="button" id="tab-mine">내 기록</button>
+  </nav>
+  <div class="toast fixed-w" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+/* 문구: data.js copy + src/content/copy.json results, ui.tabs 그대로 (시안이라 인라인) */
+const FX = window.RESULTS_FIXTURE;
+const C = Object.assign({}, FX.copy, {
+  distribution: "선호 분포", distributionSr: "{label} {count}명", favoriteNone: "아직 매우 좋음을 받은 병이 없어요",
+  noResponses: "아직 기록이 없어요",
+  tabTasting: "시음", tabResults: "결과", tabRecords: "내 기록", tabLocked: "오일 3종 뒤", tabPartial: "발사믹 3종 뒤",
+  /* 이 안의 새 문구 (b.md 5) */
+  strip: "병마다 매우 좋음"
+});
+/* 병 이미지 실제 크기 (record/a.html과 같음). 발레리 다크는 시안 누끼의 아래 여백을 sink로 보정 */
+const IMG = {
+  "trofico-4drops": { w: 482, h: 1200 }, "vassilakis-mg200": { w: 232, h: 545 }, "vassilakis-eg200": { w: 228, h: 549 },
+  "valeri-dark": { w: 378, h: 1185, sink: .093 }, "castelli-white": { w: 396, h: 1200 }, "castelli-dark": { w: 399, h: 1200 }
+};
+const GROUP_EN = { oil: "Olive oil", balsamic: "Balsamic" };
+const GROUPS = ["oil", "balsamic"];
+const RK = ["3", "2", "1"];
+
+const q = new URLSearchParams(location.search);
+const root = document.documentElement;
+const calm = () => root.classList.contains("is-static") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, el = document) => el.querySelector(s);
+const circ = s => /[①-⑨]/.test(s) ? "c" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+const P = id => FX.products[id];
+
+/* ---------- 시나리오 ---------- */
+const stateKey = q.get("state") || "oil";
+const loading = stateKey === "loading";
+const errored = stateKey === "error";
+const dataKey = (loading || errored) ? "oil" : (FX.scenarios[stateKey] ? stateKey : "oil");
+const data = loading ? null : JSON.parse(JSON.stringify(FX.scenarios[dataKey]));
+const mineDone = FX.mineDone[dataKey] || [];
+const myPref = id => mineDone.includes(id) ? String(FX.mine[id]) : null;
+
+const groupOf = id => P(id).group;
+const isOpen = g => !!(data && data.groups[g].unlocked);
+const resultOf = id => data && data.groups[groupOf(id)].products.find(p => p.productId === id);
+const allOpen = () => isOpen("oil") && isOpen("balsamic");
+const share = r => r && r.responses ? r.counts["3"] / r.responses : 0;
+function favorite() {
+  let best = null, n = 0;
+  FX.order.forEach(id => { const r = resultOf(id); if (r && r.counts["3"] > n) { best = id; n = r.counts["3"]; } });
+  return best;
+}
+const hhmm = iso => (iso.match(/T(\d\d:\d\d)/) || [])[1] || "";
+
+/* ---------- 슬라이드 목록: [최애] + 열린 묶음은 병마다 1장, 잠긴 묶음은 묶음 1장 ---------- */
+const slides = [];
+if (!loading && allOpen()) slides.push({ kind: "fav" });
+GROUPS.forEach(g => {
+  const ids = FX.order.filter(id => groupOf(id) === g);
+  if (loading || isOpen(g)) ids.forEach(id => slides.push({ kind: "product", id }));
+  else slides.push({ kind: "locked", group: g, ids });
+});
+const slideOf = id => slides.findIndex(s => (s.kind === "product" && s.id === id) || (s.kind === "locked" && s.ids.includes(id)));
+
+/* ---------- 마크업 ---------- */
+function bottleImg(id, alt = true, lazy = false) {
+  const p = P(id), m = IMG[id];
+  return `<img class="bottle" src="../assets/${p.img}" width="${m.w}" height="${m.h}" style="--sink:${m.sink || 0}" alt="${alt ? esc(p.nameKo) + " 병" : ""}"${lazy ? ' loading="lazy"' : ""}>`;
+}
+function distHTML(id) {
+  const r = resultOf(id), mine = myPref(id);
+  const max = Math.max(...RK.map(k => r.counts[k]));
+  return `<div class="sec">
+    <p class="sec-h"><span>${C.distribution}</span><span data-resp>${fmt(C.responses, { count: r.responses })}</span></p>
+    <dl class="dist">${RK.map(k => {
+      const n = r.counts[k], label = FX.ratingLabels[k], me = mine === k;
+      const cls = ["num", n === max && n > 0 ? "is-top" : "", n === 0 ? "is-zero" : ""].join(" ");
+      return `<div class="${me ? "is-mine" : ""}">
+        <dt>${me ? '<span class="pt" aria-hidden="true"></span>' : ""}<span aria-hidden="true">${label}</span></dt>
+        <dd><p class="${cls}" data-k="${k}" aria-hidden="true">${n}</p><span class="sr-only" data-sr="${k}">${fmt(C.distributionSr, { label, count: n })}${me ? ", " + C.mine : ""}</span></dd>
+      </div>`;
+    }).join("")}</dl>
+  </div>`;
+}
+function tagsHTML(id) {
+  const r = resultOf(id);
+  if (!r.tags.length) return `<div class="sec"><p class="sec-h"><span>${C.tags}</span></p><p class="empty">${C.noTags}</p></div>`;
+  const top = r.tags[0].count;
+  const tier = n => n / top >= .75 ? "t1" : n / top >= .4 ? "t2" : "t3";
+  return `<div class="sec"><p class="sec-h" id="tg-${id}"><span>${C.tags}</span></p>
+    <ol class="tags" aria-labelledby="tg-${id}">${r.tags.map(t =>
+      `<li><span class="${tier(t.count)}">${esc(t.tag)}</span><span class="en" aria-hidden="true">${t.count}</span><span class="sr-only"> ${t.count}명</span></li>`).join("")}</ol></div>`;
+}
+function memosHTML(id) {
+  const r = resultOf(id);
+  return `<div class="sec"><p class="sec-h" id="mm-${id}"><span>${C.memos}</span></p>${r.memos.length
+    ? `<ul class="memos" aria-labelledby="mm-${id}">${r.memos.map(m => `<li>${esc(m)}</li>`).join("")}</ul>`
+    : `<p class="empty">${C.noMemos}</p>`}</div>`;
+}
+function nextHTML(i) {
+  const n = slides[i + 1];
+  const s = slides[i];
+  const pos = s.kind === "product" ? `${FX.order.indexOf(s.id) + 1}/6` : "";
+  if (!n) return `<div class="next-row"><span class="pos">${pos}</span><span>마지막 병</span></div>`;
+  const nid = n.kind === "product" ? n.id : n.ids[0], np = P(nid);
+  const label = n.kind === "locked" ? `다음 ${np.symbol}, 잠김` : `다음 제품 ${np.symbol} ${np.nameKo}`;
+  return `<div class="next-row"><span class="pos">${pos}</span><button type="button" data-go="${i + 1}" aria-label="${esc(label)}">다음 <span class="m ${circ(np.symbol)}">${np.symbol}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></button></div>`;
+}
+
+function slideHTML(s, i) {
+  if (s.kind === "fav") {
+    const id = favorite();
+    if (!id) return `<section class="slide" data-i="${i}" aria-labelledby="sl-${i}"><div class="stage"></div><div class="copy">
+      <div class="p-name"><h2 id="sl-${i}">${C.favoriteTitle}</h2><p class="p-sub">${C.favoriteNone}</p></div>${nextHTML(i)}</div></section>`;
+    const p = P(id), r = resultOf(id);
+    return `<section class="slide fav" data-i="${i}" data-id="fav" aria-labelledby="sl-${i}" style="--lux:${(.5 + .5 * share(r)).toFixed(2)}">
+      <div class="stage"><span class="mark" aria-hidden="true">${p.symbol}</span>${bottleImg(id)}</div>
+      <div class="copy">
+        <div class="p-name">
+          <p class="p-pre">${C.favoriteTitle}</p>
+          <h2 id="sl-${i}"><span class="sr-only">${C.favoriteTitle}, ${p.symbol} </span>${esc(p.nameKo)}</h2>
+          <p class="p-sub">${C.favoriteNote}</p>
+        </div>
+        <div class="fav-stat"><p class="num" aria-hidden="true" data-fav>${r.counts["3"]}</p>
+          <p><span class="sr-only">${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: r.counts["3"] })}, </span><span aria-hidden="true">${FX.ratingLabels["3"]}</span><br>${fmt(C.responses, { count: r.responses })}</p></div>
+        <div class="sec"><p class="sec-h" id="st-h"><span>${C.strip}</span></p>
+          <ol class="strip" aria-labelledby="st-h">${FX.order.map(pid => {
+            const q3 = resultOf(pid).counts["3"], pp = P(pid);
+            return `<li><button type="button" class="${pid === id ? "is-fav" : ""}" data-go="${slideOf(pid)}" aria-label="${esc(pp.symbol + " " + pp.nameKo)}, ${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: q3 })}">
+              <span class="m ${circ(pp.symbol)}" aria-hidden="true">${pp.symbol}</span><span class="en" aria-hidden="true" data-strip="${pid}">${q3}</span></button></li>`;
+          }).join("")}</ol></div>
+        ${nextHTML(i)}
+      </div></section>`;
+  }
+  if (s.kind === "locked") {
+    const g = s.group, cond = g === "oil" ? C.lockedOil : C.lockedBalsamic;
+    const todo = s.ids.find(id => !mineDone.includes(id)) || s.ids[0], tp = P(todo);
+    return `<section class="slide is-locked lock" data-i="${i}" aria-labelledby="sl-${i}">
+      <div class="stage">${s.ids.map(id => bottleImg(id, false, i > 0)).join("")}</div>
+      <div class="copy">
+        <div class="p-name">
+          <h2 id="sl-${i}">${FX.groupLabels[g]} 3종</h2>
+          <p class="names">${s.ids.map(id => `<span>${P(id).symbol} ${esc(P(id).nameKo)}</span>`).join(", ")}</p>
+        </div>
+        <p class="cond">${cond}</p>
+        <a class="go" href="#" data-continue="${todo}" aria-label="${C.lockedAction}, ${esc(tp.symbol + " " + tp.nameKo)}부터"><span class="lbl">${C.lockedAction}</span><span class="m ${circ(tp.symbol)}" aria-hidden="true">${tp.symbol}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+        ${slides[i + 1] ? nextHTML(i) : ""}
+      </div></section>`;
+  }
+  const id = s.id, p = P(id), r = resultOf(id);
+  const body = loading
+    ? `<p class="wait" role="status"><i aria-hidden="true"></i>${C.loading}</p>`
+    : r.responses ? distHTML(id) + tagsHTML(id) + memosHTML(id) : `<p class="wait empty">${C.noResponses}</p>`;
+  return `<section class="slide" data-i="${i}" data-id="${id}" aria-labelledby="sl-${i}" style="--lux:${(.5 + .5 * share(r)).toFixed(2)}">
+    <div class="stage"><span class="mark" aria-hidden="true">${p.symbol}</span>${bottleImg(id, true, i > 2)}</div>
+    <div class="copy">
+      <div class="p-name"><h2 id="sl-${i}"><span class="sr-only">${p.symbol} </span>${esc(p.nameKo)}</h2></div>
+      ${body}
+      ${nextHTML(i)}
+    </div></section>`;
+}
+
+const track = $("#track"), rail = $("#rail");
+track.innerHTML = slides.map(slideHTML).join("");
+
+/* 레일: [최애] ① ② ③ | A B C. 열린 병은 밑선 길이 = 매우 좋음 비율, 잠긴 병은 dim (밑선 없음) */
+function railHTML() {
+  let h = "";
+  if (slides[0] && slides[0].kind === "fav") h += `<button type="button" class="fav" data-go="0" aria-label="${C.favoriteTitle}">최애</button><span class="gap" aria-hidden="true"></span>`;
+  FX.order.forEach((id, k) => {
+    const p = P(id), g = groupOf(id), r = resultOf(id), open = !loading && isOpen(g);
+    if (k === 3) h += '<span class="sep" aria-hidden="true"></span>';
+    const label = open ? `${p.symbol} ${p.nameKo}, ${fmt(C.distributionSr, { label: FX.ratingLabels["3"], count: r.counts["3"] })}` : `${p.symbol} ${p.nameKo}${loading ? "" : ", 잠김"}`;
+    h += `<button type="button" class="${circ(p.symbol)} ${open ? "" : "is-locked"}" data-go="${slideOf(id)}" data-rail="${id}" style="--share:${open ? share(r).toFixed(3) : 0}" aria-label="${esc(label)}">${p.symbol}</button>`;
+  });
+  rail.innerHTML = h;
+}
+railHTML();
+
+/* ---------- 상단 상태, 탭 부제 ---------- */
+function refreshStat() {
+  const st = $("#stat");
+  if (loading) { st.dataset.state = "loading"; $("#stat-t").textContent = ""; return; }
+  st.dataset.state = "ok";
+  $("#stat-t").textContent = `${fmt(C.participants, { count: data.participants })}, ${fmt(C.updatedAt, { time: hhmm(data.updatedAt) })}`;
+}
+refreshStat();
+if (errored) { $("#app").classList.add("is-error"); $("#err span").textContent = C.error; }
+/* 결과 탭 부제 제안: 잠김 "오일 3종 뒤", 오일만 "발사믹 3종 뒤", 모두 열림이면 부제 없음 */
+$("#tab-result-sub").textContent = loading ? "" : !isOpen("oil") ? C.tabLocked : !isOpen("balsamic") ? C.tabPartial : "";
+
+/* ---------- 결과 공개: 병마다 처음 비출 때 한 번 (localStorage, ?replay로 초기화) ---------- */
+const SEEN_KEY = "vp-results-seen-b";
+let seen = [];
+try { if (q.has("replay")) localStorage.removeItem(SEEN_KEY); seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) {}
+function maybeReveal(slide) {
+  const id = slide.dataset.id;
+  if (!id || loading || calm() || seen.includes(id)) return;
+  seen.push(id);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  slide.classList.add("reveal");
+  setTimeout(() => slide.classList.remove("reveal"), 1200);
+}
+
+/* ---------- 병 이동 (시음 순서와 같음, 7.4 스와이프) ---------- */
+let current = -1;
+function goSlide(i, smooth) {
+  const s = track.children[i]; if (!s) return;
+  track.scrollTo({ left: s.offsetLeft, behavior: smooth && !calm() ? "smooth" : "auto" });
+  light(i);
+}
+function light(i) {
+  if (i === current) return;
+  if (current !== -1 && scrollY > 60) scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+  current = i;
+  const el = track.children[i];
+  [...track.children].forEach((s, k) => s.classList.toggle("is-lit", k === i));
+  const s = slides[i];
+  const ids = s.kind === "product" ? [s.id] : s.kind === "locked" ? s.ids : [];
+  rail.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.classList.contains("fav") ? s.kind === "fav" : ids.includes(b.dataset.rail))));
+  const g = s.kind === "fav" ? (favorite() ? groupOf(favorite()) : "oil") : s.kind === "locked" ? s.group : groupOf(s.id);
+  $("#grp").textContent = GROUP_EN[g];
+  maybeReveal(el);
+}
+const io = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting && en.intersectionRatio > .6) light(+en.target.dataset.i);
+}), { root: track, threshold: [.6] });
+[...track.children].forEach(s => io.observe(s));
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) { goSlide(+g.dataset.go, true); return; }
+  const c = e.target.closest("[data-continue]");
+  if (c) { e.preventDefault(); toast(`시음 화면 ${P(c.dataset.continue).symbol}로 이동 (시안)`); }
+});
+
+/* ---------- 20초 갱신 시연 (?tick): 연출 없이 값만 t-fast로 바뀐다 ---------- */
+function swap(el, v) {
+  if (!el || el.textContent === String(v)) return;
+  el.classList.add("is-swap"); el.textContent = v;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("is-swap")));
+}
+function applyValues() {
+  FX.order.forEach(id => {
+    const r = resultOf(id); if (!r) return;
+    const sl = track.querySelector(`.slide[data-id="${id}"]`);
+    if (sl) {
+      const max = Math.max(...RK.map(k => r.counts[k]));
+      RK.forEach(k => {
+        const n = r.counts[k], el = sl.querySelector(`.num[data-k="${k}"]`); if (!el) return;
+        swap(el, n);
+        el.classList.toggle("is-top", n === max && n > 0); el.classList.toggle("is-zero", n === 0);
+        const sr = sl.querySelector(`[data-sr="${k}"]`);
+        sr.textContent = fmt(C.distributionSr, { label: FX.ratingLabels[k], count: n }) + (myPref(id) === k ? ", " + C.mine : "");
+      });
+      sl.querySelector("[data-resp]").textContent = fmt(C.responses, { count: r.responses });
+      sl.style.setProperty("--lux", (.5 + .5 * share(r)).toFixed(2));
+    }
+    const rb = rail.querySelector(`[data-rail="${id}"]`); if (rb) rb.style.setProperty("--share", share(r).toFixed(3));
+    swap(track.querySelector(`[data-strip="${id}"]`), r.counts["3"]);
+  });
+  const fid = favorite(); swap(track.querySelector("[data-fav]"), fid ? resultOf(fid).counts["3"] : 0);
+  refreshStat();
+}
+if (q.has("tick") && data) {
+  const open = FX.order.filter(id => resultOf(id));
+  setInterval(() => {
+    const id = open[Math.floor(Math.random() * open.length)], r = resultOf(id);
+    const k = RK[Math.floor(Math.random() * 3)];
+    r.counts[k]++; r.responses++;
+    const [hh, mm] = hhmm(data.updatedAt).split(":").map(Number), t = hh * 60 + mm + 1;
+    data.updatedAt = data.updatedAt.replace(/T\d\d:\d\d/, `T${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+    applyValues();
+  }, 4000);
+}
+
+/* ---------- 토스트, 탭 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+$("#tab-tasting").addEventListener("click", () => toast("시음 화면은 이 시안에 없어요"));
+$("#tab-mine").addEventListener("click", () => toast("내 기록 화면은 이 시안에 없어요"));
+$("#tab-result").addEventListener("click", () => goSlide(0, true));
+
+/* ---------- 모드 (5.3) ---------- */
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+
+/* ?s=n 시작 슬라이드 (1부터). 기본은 첫 슬라이드(6종 완료면 최애) */
+goSlide(Math.min(slides.length - 1, Math.max(0, +(q.get("s") || 1) - 1)), false);
+</script>
+</body>
+</html>

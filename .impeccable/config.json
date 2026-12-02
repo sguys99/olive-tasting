@@ -20,6 +20,24 @@
         ],
         "createdAt": "2026-12-01T23:28:33.536Z",
         "reason": "DESIGN.md 2.2 확정 라이트 바탕 #f9f1e8 (선택 1, 12/8 포스터 아이보리, decisions 12/1)"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "design/mockups/results/b.html"
+        ],
+        "createdAt": "2026-12-02T09:00:32.899Z",
+        "reason": "DESIGN.md 5.9, 5.14 확정 로딩 표시(5px 점 숨쉬기 + 불러오는 중), 데이터 대기 중에만 표시. 오케스트레이터 판단"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "design/mockups/results/c.html"
+        ],
+        "createdAt": "2026-12-02T09:00:32.903Z",
+        "reason": "DESIGN.md 5.9, 5.14 확정 로딩 표시(5px 점 숨쉬기 + 불러오는 중), 데이터 대기 중에만 표시. 오케스트레이터 판단"
       }
     ]
   }
