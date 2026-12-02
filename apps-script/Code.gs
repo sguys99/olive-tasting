@@ -17,7 +17,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-01.3',
+  VERSION: '2026-12-02.1',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -430,8 +430,8 @@ function handleLogClick_(req, eventId, event) {
   requireParticipantId_(token, eventId);
 
   return withLock_(function () {
-    const sheet = getSheet_('clicks');
-    writeNewRow_(sheet, 'clicks', Math.max(1, sheet.getLastRow()) + 1, {
+    const table = readColumns_('clicks', 'participant_id');
+    writeNewRow_(table.sheet, 'clicks', table.lastRow + 1, {
       participant_id: token,
       event_id: eventId,
       product_id: product.id,
@@ -722,20 +722,30 @@ function getSheet_(name) {
 /**
  * 1열부터 lastKey 열까지만 1행(헤더)과 데이터를 한 번에 읽는다
  * - 헤더 순서는 계약으로 고정되어 있으므로 읽은 열의 헤더가 다르면 오류로 멈춘다 (잘못된 열에 쓰지 않도록)
- * - lastRow는 시트의 마지막 데이터 행 (새 행은 lastRow + 1에 쓴다)
+ * - lastRow는 1열(id, participant_id)이 채워진 마지막 행 (새 행은 lastRow + 1에 쓴다)
+ *   getLastRow()는 아래쪽에 남은 값(지우다 남은 셀, 체크박스 값 등)까지 세므로 새 행이 먼 아래에 쌓일 수 있어 쓰지 않는다
+ * - rows는 lastRow까지만 돌려준다
  */
 function readColumns_(name, lastKey) {
   const sheet = getSheet_(name);
   const headers = HEADERS[name];
   const width = headers.indexOf(lastKey) + 1;
-  const lastRow = Math.max(1, sheet.getLastRow());
-  const values = sheet.getRange(1, 1, lastRow, width).getValues();
+  const values = sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), width).getValues();
   for (let i = 0; i < width; i++) {
     if (String(values[0][i]).trim() !== headers[i]) {
       throw new Error('header_mismatch:' + name + '.' + headers[i] + ' (1행 헤더 이름과 순서 확인)');
     }
   }
-  return { sheet: sheet, lastRow: lastRow, rows: values.slice(1) };
+  const lastRow = lastKeyRow_(values);
+  return { sheet: sheet, lastRow: lastRow, rows: values.slice(1, lastRow) };
+}
+
+/** 읽은 값(1행 헤더 포함)에서 1열이 비어 있지 않은 마지막 행 번호. 데이터가 없으면 1 (헤더) */
+function lastKeyRow_(values) {
+  for (let i = values.length - 1; i >= 1; i--) {
+    if (String(values[i][0]).trim() !== '') return i + 1;
+  }
+  return 1;
 }
 
 /**
