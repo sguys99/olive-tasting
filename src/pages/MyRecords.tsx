@@ -11,6 +11,7 @@ import { EmptyState } from '../components/States.tsx'
 import { PageTopBar } from '../components/TopBars.tsx'
 import { usePendingProductIds, useSaveStatus } from '../components/useTastingRecords.ts'
 import {
+  assetUrl,
   copy,
   fillCopy,
   getEvent,
@@ -39,7 +40,7 @@ import { EventNotFound } from './EventNotFound.tsx'
  * 내 기록 (basic-plan 4.5, DESIGN.md 5.6, 5.11, 5.13, 5.14, decisions.md 2026-12-02)
  * - 순서: 회차 줄 → 제목 → n/6 → 선호 분포 → 매우 좋음을 고른 병(병마다 자사몰 링크) → 전체 기록(시음 순서) → 다른 사람으로 입장
  * - 카드, 배지, 아이콘 없이 위쪽 1px 괘선, 여백, 글자 크기로만 구획한다. 기호 ①②③ A B C가 목록의 왼쪽 리듬
- * - 상세로 갈 때 출처(records)를 넘겨, 상세의 닫기와 뒤로 가기가 여기로 돌아온다. 돌아오면 보던 병의 기록으로 스크롤
+ * - 상세로 갈 때 출처(records)를 넘겨, 상세의 닫기와 뒤로 가기가 여기로 돌아온다. 돌아오면 보던 병의 기록 제목에 포커스
  * - 문자 수신 동의(P1), 취향 카드(P2)는 이 단계에서 만들지 않는다
  */
 
@@ -72,7 +73,9 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
   const unlocked = getUnlockedGroups(event, session.records)
   const failed = session.registration === 'failed'
 
-  // 상세에서 닫기나 뒤로 가기로 돌아오면 보던 병의 기록으로 (PageFrame이 맨 위로 올린 뒤에 실행된다)
+  // 상세에서 닫기나 뒤로 가기로 돌아오면 보던 병의 기록 제목에 포커스
+  // 실측(12/2): 뒤로 가기에서는 브라우저가 떠나기 전 스크롤 위치를 다시 되살려 아래 scrollIntoView가 덮인다.
+  // 떠나기 전 위치라 그 병 기록이 화면 안에 보이므로 그대로 둔다
   useEffect(() => {
     const id = takeRecordsReturn(eventId)
     if (!id) return
@@ -196,7 +199,7 @@ function RatingDistribution({ summary }: { summary: RatingSummary }) {
   )
 }
 
-/** 매우 좋음을 고른 병 하나: 기호 + 제품명, 아래 자사몰 링크(새 탭, 클릭 기록). 용량이 둘이면 링크 둘 */
+/** 매우 좋음을 고른 병 하나: 왼쪽 작은 병, 기호 + 제품명, 아래 자사몰 링크(새 탭, 클릭 기록). 용량이 둘이면 링크 둘 */
 function FavoriteItem({ eventId, event, product }: { eventId: string; event: TastingEvent; product: Product }) {
   const shop = getShopLinks(product.shop, event.utmCampaign)
   const links = [shop.primary, ...shop.extra]
@@ -210,18 +213,33 @@ function FavoriteItem({ eventId, event, product }: { eventId: string; event: Tas
     }
   }
   return (
-    <li className="border-t border-line pt-4 pb-2 first:border-t-0 first:pt-0 last:pb-0">
-      <p className="flex items-baseline gap-3 text-input-lg text-ink">
-        <SymbolMark symbol={product.symbol} recorded size="sm" />
-        {product.nameKo}
-      </p>
-      <div className="flex flex-wrap gap-x-6">
-        {links.map((link) => (
-          <ExternalTextLink key={link.idx} href={link.url} srSuffix={srSuffix} onClick={onShop}>
-            {/* 용량 구분이 있으면 "500ml 구매하기", 없으면 "바나플레이스에서 구매하기" */}
-            {link.label ? fillCopy(copy.detail.buyOption, { label: link.label }) : copy.detail.buy}
-          </ExternalTextLink>
-        ))}
+    <li className="flex items-center gap-4 border-t border-line pt-4 pb-2 first:border-t-0 first:pt-0 last:pb-0">
+      {/* 작은 병 (decisions.md 2026-12-02): 제품명이 바로 옆에 있어 장식으로 두고 읽지 않는다 */}
+      <span aria-hidden="true" className="records-bottle">
+        <img
+          src={assetUrl(product.image.src)}
+          width={product.image.width}
+          height={product.image.height}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="h-bottle-row w-auto max-w-none"
+        />
+      </span>
+      <div className="min-w-0">
+        <p className="flex items-baseline gap-3 text-input-lg text-ink">
+          <SymbolMark symbol={product.symbol} recorded size="sm" />
+          {product.nameKo}
+        </p>
+        <div className="flex flex-wrap gap-x-6">
+          {links.map((link) => (
+            <ExternalTextLink key={link.idx} href={link.url} srSuffix={srSuffix} onClick={onShop}>
+              {/* 용량 구분이 있으면 "500ml 구매하기", 없으면 "바나플레이스에서 구매하기" */}
+              {link.label ? fillCopy(copy.detail.buyOption, { label: link.label }) : copy.detail.buy}
+            </ExternalTextLink>
+          ))}
+        </div>
       </div>
     </li>
   )

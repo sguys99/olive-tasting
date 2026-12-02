@@ -6,3 +6,30 @@
 .records-dist > * + * {
   border-left: 1px solid var(--line);
 }
+
+/* 매우 좋음 행의 작은 병 (6장): 높이 bottle-h-row, width auto. 칸 폭을 가장 넓은 병(472px 높이에 187px, .4배)에 맞춰
+   병 폭이 달라도 제품명이 한 줄로 선다. 병은 칸 가운데
+   바닥에는 무대의 병 접지(5.5, 상세 병 200px에 120x12)를 같은 비율로 줄인 그늘만 둔다. 빛 웅덩이, 띠, 그림자 필터 없음 */
+.records-bottle {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: calc(var(--bottle-h-row) * 0.4);
+}
+
+.records-bottle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottle-h-row) * -0.03);
+  width: calc(var(--bottle-h-row) * 0.6);
+  height: calc(var(--bottle-h-row) * 0.06);
+  margin-left: calc(var(--bottle-h-row) * -0.3);
+  background: var(--contact-pool);
+}
+
+.records-bottle > img {
+  position: relative;
+  z-index: 1;
+}

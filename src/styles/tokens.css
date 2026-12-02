@@ -119,6 +119,7 @@
   --stage-h-detail: 272px;
   --bottle-h: 236px;
   --bottle-h-detail: 200px;
+  --bottle-h-row: 80px; /* 내 기록 매우 좋음 행의 작은 병 (6장) */
   --stage-mark-top-detail: 4px; /* 라이트는 16px */
   --text-off-o: 0.35; /* 현재가 아닌 병 아래 글 영역 */
   /* The Floor Light Rule: 바닥 타원과 병 접지 */
@@ -292,6 +293,7 @@
   --spacing-stage-detail: var(--stage-h-detail);
   --spacing-bottle: var(--bottle-h);
   --spacing-bottle-detail: var(--bottle-h-detail);
+  --spacing-bottle-row: var(--bottle-h-row);
   --spacing-floor-w: var(--floor-w);
   --spacing-floor-h: var(--floor-h);
   --spacing-contact-w: var(--contact-w);

@@ -391,6 +391,7 @@ components:
 
 - 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`
 - 병: 배경 없는 누끼만. 무대에서 같은 높이(시음 236px, 상세 200px)로 맞추고 `width: auto`. 테두리, 그림자 필터, 반사 효과를 더하지 않는다
+  - 내 기록 매우 좋음 행: `bottle-h-row` 80px, 칸 폭은 가장 넓은 병에 맞춘 높이의 .4배(제품명 정렬). 바닥에는 무대 접지를 같은 비율로 줄인 그늘(48x5px)만, 제품명이 옆에 있어 `alt=""`, `loading="lazy"`
   - 파일: `public/images/bottles/<제품 ID>.webp`, 알파 경계에 꼭 맞게 잘라 위아래 여백 0, 높이 472px(236px의 2배), 폭은 병마다 다름(142~187px). 경로, `width`, `height`, `alt`는 제품 JSON의 `image`
   - 여백이 없으므로 위치 보정 없이 아래 정렬만 하면 6병의 위아래 끝이 맞는다
 - 장면: 메인 히어로 한 곳에만. 그 밖의 화면에 장면 사진을 배경으로 깔지 않는다
@@ -449,6 +450,7 @@ components:
 - 결과 공개(선택 3에서 확정, 방향 지침): 잠금이 풀린 첫 열람 한 번만. 제품별 분포 막대가 왼쪽에서 오른쪽으로 빛이 번지듯 드러난다(`clip-path: inset()` 또는 마스크, t-lamp ease-light, 제품 간 80ms 간격, 전체 1.2초 이내). 숫자는 카운트업 없이 처음부터 최종값. 내 선택은 gold 점 하나. 20초 갱신 때는 연출 없이 값만 t-fast로 바뀐다. TODO(확정 필요)
 - 취향 카드(P2, 선택 4에서 확정, 방향 지침): 카드가 한 번 "현상"된다. 입장과 같은 `enter-from` → 원래, 800ms ease-light. 저장 이미지에는 모션이 없다. TODO(확정 필요)
 - 화면 전환: 불투명도만 t-view ease-light. filter는 고정 바의 기준을 바꾸므로 화면 단위에 쓰지 않는다
+  - 목록과 상세 사이(시음 순서, 내 기록 ↔ 상세, 12/2): 들어가는 화면의 본문(main)만 이 페이드, 나가는 화면은 즉시 사라진다. 상단 바와 이전/다음 바는 페이드 없이 바로 바뀐다. 병 공유 요소 전환(View Transitions)과 위치 이동은 쓰지 않는다(노출 성격, iOS 18 미만과 인앱 브라우저 미지원). 상세 이전/다음은 본문 페이드 없이 병 점등(아래)만으로 병이 바뀐 것을 알린다
 - 상세 병 점등: 80ms 지연 후 t-lamp ease-light, `lamp-from`(다크 `brightness(.15)`, 라이트 `brightness(1.18) saturate(.3)`) + 불투명도 .4 → 원래
 - 모드 전환: `<html>`에 `theme-fade` 클래스를 320ms 동안 붙여 background-color, color, border-color, fill, stroke만 t-theme ease-light로 바꾼다. 이미지는 즉시 교체
 - 스와이프: 트랙 `scroll-snap-type: x mandatory`, 슬라이드 100% 폭 `scroll-snap-align: center`, `scroll-snap-stop: always`, `overscroll-behavior-x: contain`, 스크롤바 숨김. 60% 이상 보이는 슬라이드가 현재(IntersectionObserver). 다른 병으로 바뀌고 세로로 60px 넘게 내려가 있으면 맨 위로 부드럽게 올린다. 레일 탭은 smooth 스크롤
