@@ -190,7 +190,7 @@ describe('낙관적 입장', () => {
     client.saveRating(EVENT, 'trofico-4drops', { rating: 2 })
     await clock.advance(0)
     expect(client.getSession(EVENT)?.registration).toBe('pending')
-    expect(client.getSaveStatus()).toMatchObject({ state: 'offline', error: 'timeout' })
+    expect(client.getSaveStatus()).toMatchObject({ state: 'saving', error: 'timeout' })
 
     await clock.advance(2_000) // 첫 백오프
     expect(actions(sent)).toEqual(['join', 'join', 'saveRating'])

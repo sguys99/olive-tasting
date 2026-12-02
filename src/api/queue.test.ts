@@ -116,6 +116,16 @@ describe('재전송 큐', () => {
     expect(queue.getStatus().pending).toBe(0)
   })
 
+  it('서버가 바빠 재시도를 기다리는 동안은 offline이 아니라 saving', async () => {
+    const { send } = scriptedSend((_req, n) => (n === 1 ? failWith('busy') : OK))
+    const { queue, clock } = setup(send)
+    queue.enqueue(rating('trofico-4drops', 3))
+    await clock.advance(0)
+    expect(queue.getStatus()).toMatchObject({ state: 'saving', pending: 1, error: 'busy' })
+    await clock.advance(2_000)
+    expect(queue.getStatus().state).toBe('saved')
+  })
+
   it('다른 제품은 각각 보낸다', async () => {
     const { calls, send } = scriptedSend(() => OK)
     const { queue, clock } = setup(send)

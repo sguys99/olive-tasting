@@ -235,7 +235,11 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     // 남은 요청이 모두 보류: 등록 실패로 막혀 있다 (다시 입장해야 풀림)
     if (active.length === 0) return { state: 'error', pending, error: lastRejected, lastSavedAt }
     const waitingRetry = active.every((e) => e.attempts > 0 && !inFlight.has(e.key))
-    if (!env.isOnline() || waitingRetry) return { state: 'offline', pending, error: lastRetryable, lastSavedAt }
+    // 서버가 바쁘거나 늦은 재시도(busy, server_error, timeout)는 저장 중으로 보인다. 오프라인 문구는 연결이 끊겼을 때만 (12/2 사용자 선택)
+    if (!env.isOnline() || (waitingRetry && lastRetryable === 'network')) {
+      return { state: 'offline', pending, error: lastRetryable, lastSavedAt }
+    }
+    if (waitingRetry) return { state: 'saving', pending, error: lastRetryable, lastSavedAt }
     return { state: 'saving', pending, lastSavedAt }
   }
 
