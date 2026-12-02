@@ -38,7 +38,9 @@ export const MOCK_KEYS = {
 
 /** Code.gs CONFIG.LIMITS.BODY_MAX */
 const BODY_MAX = 4000
-const CLICK_TYPES = ['shop', 'share']
+/** Code.gs CLICK_TYPES, CARD_CLICK_TYPES (2026-12-02.6) */
+const CLICK_TYPES = ['shop', 'share', 'card_save', 'card_share']
+const CARD_CLICK_TYPES = ['card_save', 'card_share']
 const DB_VERSION = 1
 
 interface MockParticipant {
@@ -47,6 +49,8 @@ interface MockParticipant {
   /** 이름 + 전화번호 숫자의 해시. 시드 참석자는 빈 문자열 (복원 불가) */
   identity: string
   consentSms: boolean
+  /** 집에서도 즐기고 싶은 한 병 (Code.gs participants.home_pick). 없으면 null 또는 필드 없음 */
+  homePick?: ProductId | null
   createdAt: string
 }
 
@@ -57,6 +61,7 @@ interface MockRating extends ResultRow {
 interface MockClick {
   participantId: string
   eventId: string
+  /** 취향 카드 클릭은 빈 문자열 */
   productId: ProductId
   type: string
   createdAt: string
@@ -248,7 +253,8 @@ export function createMockServer(options: MockServerOptions): MockServer {
       .filter((r) => r.participantId === p.id && r.eventId === event.eventId && event.order.includes(r.productId))
       .sort((a, b) => event.order.indexOf(a.productId) - event.order.indexOf(b.productId))
       .map((r) => ({ productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, updatedAt: r.updatedAt }))
-    return { ok: true, token: p.id, consentSms: p.consentSms, restored: true, ratings }
+    const homePick = p.homePick && event.order.includes(p.homePick) ? p.homePick : null
+    return { ok: true, token: p.id, consentSms: p.consentSms, homePick, restored: true, ratings }
   }
 
   function checkRatingFields(event: TastingEvent, raw: Record<string, unknown>): RatingFields {
@@ -287,7 +293,7 @@ export function createMockServer(options: MockServerOptions): MockServer {
         consentSms: req.consentSms,
         createdAt: new Date(clock.now()).toISOString(),
       })
-      return { ok: true, token: id, consentSms: req.consentSms, restored: false, ratings: [] }
+      return { ok: true, token: id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [] }
     },
 
     saveRating(db, req, event) {
@@ -322,25 +328,40 @@ export function createMockServer(options: MockServerOptions): MockServer {
       return { ...buildResults(event, rows, { viewerId: id, participants, updatedAt: new Date(clock.now()).toISOString() }) }
     },
 
+    // Code.gs handleUpdateProfile_와 같은 규칙: consentSms, homePick 각각 선택, 둘 중 하나는 필수. 없는 필드는 그대로
     updateProfile(db, req, event) {
       checkToken(req.token)
-      if (typeof req.consentSms !== 'boolean') fail('invalid_input')
+      const hasConsent = req.consentSms !== undefined
+      const hasPick = req.homePick !== undefined
+      if (!hasConsent && !hasPick) fail('invalid_input')
+      if (hasConsent && typeof req.consentSms !== 'boolean') fail('invalid_input')
+      if (hasPick && req.homePick !== null && (typeof req.homePick !== 'string' || !event.order.includes(req.homePick))) {
+        fail('invalid_input')
+      }
       if (writeLocked(event)) fail('write_locked')
       const id = requireParticipant(db, req.token, event.eventId)
       const p = db.participants.find((x) => x.id === id && x.eventId === event.eventId)
-      if (p) p.consentSms = req.consentSms
+      if (p && typeof req.consentSms === 'boolean') p.consentSms = req.consentSms
+      if (p && hasPick) p.homePick = typeof req.homePick === 'string' ? req.homePick : null
       return { ok: true }
     },
 
+    // Code.gs handleLogClick_와 같은 규칙: 카드 클릭은 제품 ID 없음(보내면 invalid_input), 그 밖은 회차 제품 필수
     logClick(db, req, event) {
       checkToken(req.token)
-      if (typeof req.productId !== 'string' || !event.order.includes(req.productId)) fail('invalid_input')
       if (typeof req.type !== 'string' || !CLICK_TYPES.includes(req.type)) fail('invalid_input')
+      let productId = ''
+      if (CARD_CLICK_TYPES.includes(req.type)) {
+        if (req.productId !== undefined && req.productId !== null && req.productId !== '') fail('invalid_input')
+      } else {
+        if (typeof req.productId !== 'string' || !event.order.includes(req.productId)) fail('invalid_input')
+        productId = req.productId
+      }
       const id = requireParticipant(db, req.token, event.eventId)
       db.clicks.push({
         participantId: id,
         eventId: event.eventId,
-        productId: req.productId,
+        productId,
         type: req.type,
         createdAt: new Date(clock.now()).toISOString(),
       })

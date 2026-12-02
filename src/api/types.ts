@@ -38,7 +38,17 @@ export function isApiErrorCode(value: unknown): value is ApiErrorCode {
   return typeof value === 'string' && (API_ERROR_CODES as readonly string[]).includes(value)
 }
 
-export type ClickType = 'shop' | 'share'
+/** 제품 링크 클릭: 자사몰(shop), 제품 공유(share). 제품 ID 필수 */
+export type ProductClickType = 'shop' | 'share'
+/** 취향 카드 저장(card_save), 공유(card_share). 제품 ID 없음 (Code.gs 2026-12-02.6부터) */
+export type CardClickType = 'card_save' | 'card_share'
+export type ClickType = ProductClickType | CardClickType
+
+export const CARD_CLICK_TYPES: readonly CardClickType[] = ['card_save', 'card_share']
+
+export function isCardClickType(type: ClickType): type is CardClickType {
+  return (CARD_CLICK_TYPES as readonly string[]).includes(type)
+}
 
 export interface JoinRequest {
   action: 'join'
@@ -88,20 +98,39 @@ export interface ResultsRequest {
   eventId: string
 }
 
+/**
+ * 참석자 정보 변경. consentSms, homePick은 각각 선택이고 둘 중 하나는 있어야 한다 (Code.gs 2026-12-02.6부터)
+ * 없는 필드는 서버 값을 건드리지 않는다. 큐는 같은 참석자의 변경을 필드 단위로 합쳐 한 요청으로 보낸다
+ */
 export interface UpdateProfileRequest {
   action: 'updateProfile'
   token: string
   eventId: string
-  consentSms: boolean
+  /** 문자 수신 동의 */
+  consentSms?: boolean
+  /** 집에서도 즐기고 싶은 한 병 (회차 제품 ID). null이면 지운다 */
+  homePick?: ProductId | null
 }
 
-export interface LogClickRequest {
+/** 제품 링크 클릭 기록 */
+export interface LogProductClickRequest {
   action: 'logClick'
   token: string
   eventId: string
   productId: ProductId
-  type: ClickType
+  type: ProductClickType
 }
+
+/** 취향 카드 저장, 공유 기록. 제품 ID를 보내지 않는다 (서버는 빈 칸으로 기록) */
+export interface LogCardClickRequest {
+  action: 'logClick'
+  token: string
+  eventId: string
+  type: CardClickType
+  productId?: never
+}
+
+export type LogClickRequest = LogProductClickRequest | LogCardClickRequest
 
 export type ApiRequest =
   | JoinRequest
@@ -132,6 +161,11 @@ export interface JoinData {
   token: string
   /** 복원이면 기존 값 */
   consentSms: boolean
+  /**
+   * 집에서도 즐기고 싶은 한 병 (복원이면 서버 값, 신규면 null)
+   * 구버전 서버(2026-12-02.5 이하)는 보내지 않는다 (undefined: 서버 값을 모름)
+   */
+  homePick?: ProductId | null
   restored: boolean
   ratings: JoinRating[]
 }

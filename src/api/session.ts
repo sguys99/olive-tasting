@@ -1,10 +1,12 @@
 // 회차별 세션 (localStorage `vp-session:<eventId>`)
-// 토큰, 등록 상태, 문자 수신 동의, 내 기록만 둔다. 이름과 전화번호는 저장하지 않는다 (다시 입장하면 서버 join으로 복원)
+// 토큰, 등록 상태, 문자 수신 동의, 집에서도 즐기고 싶은 한 병, 내 기록만 둔다. 이름과 전화번호는 저장하지 않는다 (다시 입장하면 서버 join으로 복원)
 // 저장 형식: v2 (registration 추가). v1은 서버 응답을 받은 뒤에만 만들었으므로 registered로 읽는다
+// homePick 필드(12/2)는 선택이라 형식 번호를 올리지 않는다. 없는 옛 세션은 "고른 병 없음, 서버 값 모름"으로 읽는다
 
 import { getEvent } from '../content/index.ts'
 import type { FlavorTag, ProductId } from '../content/index.ts'
 import type { TastingRecord, TastingRecords } from '../lib/record.ts'
+import { isHomePickCandidate } from '../lib/homePick.ts'
 import { isRating } from '../lib/validate.ts'
 import { isObject, readJson, removeKey, writeJson, type KeyValueStorage } from './storage.ts'
 import { isApiErrorCode, type ApiFailure, type SaveRatingRequest } from './types.ts'
@@ -38,6 +40,18 @@ export interface Session {
   consentSmsSynced?: boolean
   /** 수신 동의 변경이 서버에서 거부된 사유 (write_locked 등). 다시 바꾸거나 반영되면 지운다 */
   consentError?: ApiFailure
+  /**
+   * 집에서도 즐기고 싶은 한 병 (회차 제품 ID). 화면에 보이는 값, 없으면 고르지 않음
+   * 고르기 규칙과 화면 상태는 src/lib/homePick.ts
+   */
+  homePick?: ProductId
+  /**
+   * 서버에 있다고 확인된 한 병 (join 응답, updateProfile 성공). null은 서버에도 없음, undefined는 모름(옛 세션, 구버전 서버)
+   * 서버가 변경을 거부하면 이 값으로 되돌린다
+   */
+  homePickSynced?: ProductId | null
+  /** 한 병 변경이 서버에서 거부된 사유. 다시 고르거나 반영되면 지운다 */
+  homePickError?: ApiFailure
   records: TastingRecords
   /** 마지막으로 세션을 쓴 시각 (ISO 8601) */
   savedAt: string
@@ -70,7 +84,8 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
   if (!isObject(raw) || (raw.v !== 1 && raw.v !== SESSION_VERSION) || raw.eventId !== eventId) return null
   if (typeof raw.token !== 'string' || !raw.token) return null
   if (typeof raw.consentSms !== 'boolean') return null
-  const allowed = new Set<ProductId>(getEvent(eventId)?.order ?? [])
+  const order = getEvent(eventId)?.order ?? []
+  const allowed = new Set<ProductId>(order)
   const records: TastingRecords = {}
   if (isObject(raw.records)) {
     for (const [productId, value] of Object.entries(raw.records)) {
@@ -96,6 +111,10 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
   if (registration === 'failed' && isFailure(joinError)) session.joinError = joinError
   if (typeof raw.consentSmsSynced === 'boolean') session.consentSmsSynced = raw.consentSmsSynced
   if (isFailure(raw.consentError)) session.consentError = raw.consentError
+  // 회차 밖의 값(손상, 회차 교체)은 버린다
+  if (isHomePickCandidate(order, raw.homePick)) session.homePick = raw.homePick
+  if (raw.homePickSynced === null || isHomePickCandidate(order, raw.homePickSynced)) session.homePickSynced = raw.homePickSynced
+  if (isFailure(raw.homePickError)) session.homePickError = raw.homePickError
   return session
 }
 

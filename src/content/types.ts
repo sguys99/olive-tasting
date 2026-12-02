@@ -84,6 +84,19 @@ export interface EventProductPairing {
   recipe: string | null
 }
 
+/**
+ * 취향 카드의 다음 시음회 안내 링크 (decisions.md 2026-12-02)
+ * 링크는 buildNextEventUrl로 UTM을 붙여 쓴다: url?utm_source=tasting&utm_medium=<utmMedium>&utm_campaign=<회차 utmCampaign>
+ */
+export interface NextEventLink {
+  /** UTM을 붙이기 전 주소 (vanaplace.com 메인) */
+  url: string
+  /** utm_medium 값 (취향 카드: card) */
+  utmMedium: string
+  /** 링크 글자 */
+  label: string
+}
+
 /** 회차 JSON 원본 형태 */
 export interface EventData {
   /** 회차 코드. QR 주소 #/e/<eventId> */
@@ -106,6 +119,8 @@ export interface EventData {
   resultUnlock: ResultUnlock
   /** 자사몰 링크 utm_campaign 값 */
   utmCampaign: string
+  /** 취향 카드의 다음 시음회 안내 링크 */
+  nextEvent: NextEventLink
   /** 운영팀 제공 전이면 null */
   pairing: Record<ProductId, EventProductPairing> | null
   meta: ContentMeta

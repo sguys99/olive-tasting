@@ -2,6 +2,7 @@
 // - join(낙관적 입장의 등록)이 큐에 있는 동안 그 clientToken을 쓰는 요청은 보류한다 (등록 전에 보내면 invalid_token)
 //   등록이 끝나면 보류가 풀리고, 서버가 다른 토큰을 주면(복원) retoken으로 보류 요청의 토큰을 바꾼다
 // - 같은 키(같은 참석자, 같은 제품의 saveRating 등)는 마지막 값 하나로 합친다
+//   updateProfile은 필드 단위로 합친다 (수신 동의 변경과 한 병 변경이 겹쳐도 서로의 필드를 지우지 않는다)
 // - 같은 키가 전송 중이면 끝난 뒤 최신 값으로 한 번만 다시 보낸다 (연속 탭 중복 전송 방지)
 // - 모아 보내기 창: debounceMs 동안 같은 키 입력이 멈추면 보낸다 (선호와 태그 1초, 메모 1.5초)
 //   창이 겹치면 더 늦게 끝나는 쪽 기준으로 한 건, maxWaitMs를 주면 계속 바뀌어도 그 안에는 보낸다
@@ -15,7 +16,15 @@
 import { browserEnv, systemClock, type Clock, type PageEnv, type TimerHandle } from './env.ts'
 import { isObject, readJson, writeJson, type KeyValueStorage } from './storage.ts'
 import { isUuid } from '../lib/validate.ts'
-import { isRetryable, type ApiFailure, type ApiResult, type QueuedRequest, type SendOptions, type TokenRequest } from './types.ts'
+import {
+  isRetryable,
+  type ApiFailure,
+  type ApiResult,
+  type QueuedRequest,
+  type SendOptions,
+  type TokenRequest,
+  type UpdateProfileRequest,
+} from './types.ts'
 
 export const QUEUE_STORAGE_KEY = 'vp-queue'
 const QUEUE_VERSION = 1
@@ -97,9 +106,28 @@ export function joinKey(eventId: string, clientToken: string): string {
   return `join|${eventId}|${clientToken}`
 }
 
+/**
+ * 같은 참석자의 updateProfile 두 건을 필드 단위로 합친다. next에 있는 필드가 이기고, 없는 필드는 prev 값을 남긴다
+ * (예: 수신 동의 변경이 큐에 있는 동안 한 병을 고르면 두 값을 함께 보낸다)
+ */
+export function mergeProfileRequests(prev: UpdateProfileRequest, next: UpdateProfileRequest): UpdateProfileRequest {
+  const merged: UpdateProfileRequest = { action: 'updateProfile', token: next.token, eventId: next.eventId }
+  const consentSms = next.consentSms !== undefined ? next.consentSms : prev.consentSms
+  if (consentSms !== undefined) merged.consentSms = consentSms
+  const homePick = next.homePick !== undefined ? next.homePick : prev.homePick
+  if (homePick !== undefined) merged.homePick = homePick
+  return merged
+}
+
+/** 같은 키의 새 요청이 들어올 때 남길 값. updateProfile만 필드 단위로 합치고 나머지는 새 값 */
+function mergeQueued(prev: QueuedRequest, next: QueuedRequest): QueuedRequest {
+  if (prev.action === 'updateProfile' && next.action === 'updateProfile') return mergeProfileRequests(prev, next)
+  return next
+}
+
 let clickSeq = 0
 
-/** 요청의 합치기 키. logClick은 클릭마다 따로 */
+/** 요청의 합치기 키. logClick은 클릭마다 따로 (취향 카드 클릭은 제품 ID 자리가 빈 칸) */
 export function queueKey(req: QueuedRequest): string {
   switch (req.action) {
     case 'join':
@@ -109,7 +137,7 @@ export function queueKey(req: QueuedRequest): string {
     case 'updateProfile':
       return profileKey(req.eventId, req.token)
     case 'logClick':
-      return `logClick|${req.eventId}|${req.token}|${req.productId}|${req.type}|${Date.now()}-${++clickSeq}`
+      return `logClick|${req.eventId}|${req.token}|${req.productId ?? ''}|${req.type}|${Date.now()}-${++clickSeq}`
   }
 }
 
@@ -501,7 +529,7 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
     const maxWaitUntil = windowed && opts.maxWaitMs !== undefined && opts.maxWaitMs > 0 ? now + opts.maxWaitMs : 0
     const current = entries.get(key)
     if (current) {
-      current.req = req
+      current.req = mergeQueued(current.req, req)
       current.version += 1
       if (windowed) {
         // 열린 창에 섞이면 더 늦게 끝나는 쪽 기준 (선호 1초 창에 메모 1.5초가 들어오는 경우 등)
@@ -563,7 +591,8 @@ export function createSyncQueue(options: SyncQueueOptions): SyncQueue {
       entries.delete(entry.key)
       const existing = entries.get(key)
       if (existing) {
-        existing.req = next
+        // 옮겨 온 요청이 최신 값 (updateProfile은 필드 단위로)
+        existing.req = mergeQueued(existing.req, next)
         existing.version += 1
         existing.attempts = 0
         existing.retryAt = 0

@@ -21,6 +21,8 @@ export const clearSession: ApiClient['clearSession'] = (...args) => getApiClient
 export const saveRating: ApiClient['saveRating'] = (...args) => getApiClient().saveRating(...args)
 export const updateConsentSms: ApiClient['updateConsentSms'] = (...args) => getApiClient().updateConsentSms(...args)
 export const logClick: ApiClient['logClick'] = (...args) => getApiClient().logClick(...args)
+export const updateHomePick: ApiClient['updateHomePick'] = (...args) => getApiClient().updateHomePick(...args)
+export const logCardClick: ApiClient['logCardClick'] = (...args) => getApiClient().logCardClick(...args)
 export const fetchResults: ApiClient['fetchResults'] = (...args) => getApiClient().fetchResults(...args)
 export const createResultsPoller: ApiClient['createResultsPoller'] = (...args) =>
   getApiClient().createResultsPoller(...args)
@@ -73,4 +75,4 @@ export { getApiMode, getApiUrl, type ApiMode } from './transport.ts'
 export { createMemoryStorage, type KeyValueStorage } from './storage.ts'
 export { MOCK_KEYS, type MockControls } from './mock.ts'
 export { isRetryable } from './types.ts'
-export type { ApiErrorCode, ApiFailure, ApiResult, ClickType } from './types.ts'
+export type { ApiErrorCode, ApiFailure, ApiResult, CardClickType, ClickType, ProductClickType } from './types.ts'

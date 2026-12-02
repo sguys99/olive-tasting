@@ -18,7 +18,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-02.5',
+  VERSION: '2026-12-02.6',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -32,7 +32,7 @@ const CONFIG = {
     balsamic: ['단맛', '산미', '과일향', '숙성향', '진한 점도', '산뜻함']
   },
 
-  // 회차 코드별 설정. writeLockAt 이후 join(신규), saveRating, updateProfile 거부
+  // 회차 코드별 설정. writeLockAt 이후 join(신규), saveRating, updateProfile(수신 동의, 집에서도 즐기고 싶은 한 병) 거부
   EVENTS: {
     '20261208-picb': {
       writeLockAt: '2026-12-15T23:59:59+09:00',
@@ -63,9 +63,13 @@ const CONFIG = {
   DATE_FORMAT: 'yyyy-mm-dd hh:mm:ss'
 };
 
-/** 시트 헤더 (순서 고정, API 계약 기준) */
+/**
+ * 시트 헤더 (순서 고정, API 계약 기준)
+ * - 새 열은 맨 뒤에만 덧붙인다. setup이 기존 시트의 1행 끝에 빠진 헤더를 채운다 (기존 열과 행은 그대로)
+ * - participants.home_pick: 집에서도 즐기고 싶은 한 병 (회차 제품 ID, 없으면 빈 칸. 2026-12-02.6)
+ */
 const HEADERS = {
-  participants: ['id', 'event_id', 'name', 'phone', 'consent_privacy_at', 'consent_sms', 'created_at'],
+  participants: ['id', 'event_id', 'name', 'phone', 'consent_privacy_at', 'consent_sms', 'created_at', 'home_pick'],
   ratings: ['participant_id', 'event_id', 'product_id', 'rating', 'tags', 'memo', 'hidden', 'updated_at'],
   clicks: ['participant_id', 'event_id', 'product_id', 'type', 'created_at']
 };
@@ -78,7 +82,8 @@ const COLUMN_FORMATS = {
     name: '@',
     phone: '@',
     consent_privacy_at: CONFIG.DATE_FORMAT,
-    created_at: CONFIG.DATE_FORMAT
+    created_at: CONFIG.DATE_FORMAT,
+    home_pick: '@'
   },
   ratings: {
     participant_id: '@',
@@ -107,7 +112,13 @@ const COL = Object.keys(HEADERS).reduce(function (acc, name) {
 }, {});
 
 const TAG_SEPARATOR = ', ';
-const CLICK_TYPES = ['shop', 'share'];
+/**
+ * clicks.type 허용 목록
+ * - shop: 자사몰 링크, share: 제품 공유 (제품 ID 필수)
+ * - card_save: 취향 카드 저장, card_share: 취향 카드 공유 (제품 ID 없음, 빈 칸으로 기록. 2026-12-02.6)
+ */
+const CLICK_TYPES = ['shop', 'share', 'card_save', 'card_share'];
+const CARD_CLICK_TYPES = ['card_save', 'card_share'];
 const TEST_NAME_MARK = '테스트'; // deleteTestData 대상: 이름에 이 문자열이 들어간 참석자
 const CACHE_VALUE_MAX = 90000; // CacheService 값 한도(100KB) 아래로 유지
 const ROW_GROWTH = 100; // 미리 확보한 행을 다 쓴 경우 한 번에 늘리는 행 수
@@ -149,6 +160,9 @@ function setupSheets_() {
   Object.keys(HEADERS).forEach(function (name) {
     const headers = HEADERS[name];
     const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+    // 새 열을 덧붙일 자리가 없으면 오른쪽에 열을 늘린다 (기존 열은 그대로)
+    const maxColumns = sheet.getMaxColumns();
+    if (maxColumns < headers.length) sheet.insertColumnsAfter(maxColumns, headers.length - maxColumns);
 
     const headerRange = sheet.getRange(1, 1, 1, headers.length);
     const current = headerRange.getValues()[0].map(function (v) {
@@ -160,10 +174,14 @@ function setupSheets_() {
     const isSame = current.join('|') === headers.join('|');
 
     if (!isSame) {
-      if (!isBlank && sheet.getLastRow() > 1) {
+      // 앞쪽 헤더가 계약과 같고 뒤쪽 새 열만 비어 있으면(이전 버전 시트) 헤더만 덧붙인다. 새 열에 값이 있으면 멈춘다
+      const appended = appendedHeaderCount_(current, headers);
+      const canAppend = appended > 0 && isColumnBlockEmpty_(sheet, headers.length - appended + 1, appended);
+      if (!canAppend && !isBlank && sheet.getLastRow() > 1) {
         throw new Error(name + ' 시트의 1행 헤더가 계약과 다릅니다. 데이터를 보존하기 위해 멈춥니다. 헤더를 확인해 주세요.');
       }
       headerRange.setValues([headers]);
+      if (canAppend) Logger.log(name + ' 시트에 새 열 ' + headers.slice(headers.length - appended).join(', ') + ' 추가');
     }
     headerRange.setFontWeight('bold');
     sheet.setFrozenRows(1);
@@ -184,6 +202,34 @@ function setupSheets_() {
       ss.deleteSheet(sheet);
     }
   });
+}
+
+/**
+ * 1행 헤더가 계약의 앞부분과 같고 그 뒤 칸이 모두 비어 있으면 비어 있는 뒤쪽 칸 수(덧붙일 새 열 수), 아니면 0
+ * 예: 이전 버전 participants(7열) → home_pick 1개
+ */
+function appendedHeaderCount_(current, headers) {
+  let k = 0;
+  while (k < headers.length && current[k] === headers[k]) k++;
+  if (k === 0 || k === headers.length) return 0;
+  for (let i = k; i < headers.length; i++) {
+    if (current[i] !== '') return 0;
+  }
+  return headers.length - k;
+}
+
+/** 2행부터 마지막 행까지 startCol부터 count개 열이 모두 비어 있는지 (새 열을 덧붙여도 기존 값과 섞이지 않는지) */
+function isColumnBlockEmpty_(sheet, startCol, count) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return true;
+  return sheet
+    .getRange(2, startCol, lastRow - 1, count)
+    .getValues()
+    .every(function (row) {
+      return row.every(function (v) {
+        return String(v).trim() === '';
+      });
+    });
 }
 
 /**
@@ -325,6 +371,7 @@ const HANDLERS = {
  * - 잠금 안에서 한 번만 읽는다 (복원도 잠금을 거치지만 입장은 회차당 수십 건이라 대기 영향이 작다)
  * - 새 행은 할당기가 준 행에 쓰고, 같은 잠금 안에서 참석자 id 목록(ids:회차)에 보탠다. 토큰 확인은 이 목록을 먼저 본다
  * - 시트 읽기가 직전 입장을 놓친 상태에서 같은 clientToken이 다시 오면(재전송) 목록에 있으므로 이미 등록된 것으로 보고 복원으로 응답한다
+ * - 응답의 homePick: 집에서도 즐기고 싶은 한 병 (회차 제품 ID 또는 null. 2026-12-02.6)
  */
 function handleJoin_(req, eventId, event) {
   const name = cleanName_(req.name);
@@ -335,15 +382,15 @@ function handleJoin_(req, eventId, event) {
 
   if (isWriteLocked_(event)) {
     // 쓰기 잠금 이후에는 복원만 한다 (쓰기가 없으므로 잠금 없이 읽음)
-    const found = findParticipantByIdentity_(readColumns_('participants', 'consent_sms').rows, eventId, name, phone);
+    const found = findParticipantByIdentity_(readParticipants_().rows, event, eventId, name, phone);
     if (!found) fail_('write_locked');
     return restoreResponse_(found, eventId, event);
   }
 
   const outcome = withLock_(function () {
     // 연속 탭, 재전송, 다른 기기 입장으로 같은 사람이 두 번 등록되지 않도록 잠금 안에서 확인
-    const table = readColumns_('participants', 'consent_sms');
-    const found = findParticipantByIdentity_(table.rows, eventId, name, phone);
+    const table = readParticipants_();
+    const found = findParticipantByIdentity_(table.rows, event, eventId, name, phone);
     if (found) return { found: found };
 
     const props = PropertiesService.getScriptProperties();
@@ -351,7 +398,7 @@ function handleJoin_(req, eventId, event) {
     const tokenOnSheet = clientToken !== null && hasParticipantId_(table.rows, clientToken);
     if (clientToken && !tokenOnSheet && known.indexOf(clientToken) >= 0) {
       // 목록에는 있는데 시트 읽기에 아직 안 보이는 경우: 같은 기기의 재전송으로 보고 복원 응답 (UUID라 다른 사람과 겹칠 일은 사실상 없음)
-      return { found: { id: clientToken, consentSms: req.consentSms } };
+      return { found: { id: clientToken, consentSms: req.consentSms, homePick: null } };
     }
 
     // 시트에서 다른 사람(이름, 번호가 다름)이 이미 쓴 clientToken이면 서버 UUID (id는 회차와 무관하게 유일)
@@ -376,7 +423,7 @@ function handleJoin_(req, eventId, event) {
   // 복원 응답 조립(ratings 읽기)과 캐시 무효화는 잠금을 푼 뒤에 한다
   if (outcome.found) return restoreResponse_(outcome.found, eventId, event);
   invalidateResults_(eventId);
-  return { ok: true, token: outcome.id, consentSms: req.consentSms, restored: false, ratings: [] };
+  return { ok: true, token: outcome.id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [] };
 }
 
 /** saveRating: 참석자 x 제품당 1행 upsert. hidden은 기존 값 유지(신규 false) */
@@ -529,16 +576,26 @@ function handleResults_(req, eventId, event) {
   return { ok: true, participants: snapshot.participants, updatedAt: snapshot.generatedAt, groups: groups };
 }
 
-/** updateProfile: 문자 수신 동의 변경 */
+/**
+ * updateProfile: 문자 수신 동의, 집에서도 즐기고 싶은 한 병 변경
+ * - consentSms(boolean), homePick(회차 제품 ID 또는 null = 지우기)은 각각 선택이고 둘 중 하나는 있어야 한다
+ *   (휴대폰 큐가 두 변경을 한 요청으로 합쳐 보낼 수 있다. 없는 필드는 시트 값을 건드리지 않는다)
+ * - 한 병은 6종 기록 뒤에 고르는 화면 규칙이지만 서버는 기록 수를 확인하지 않는다 (ratings 읽기를 더하지 않음, 값은 제품 ID 검증만)
+ * - 쓰기 잠금 이후 거부
+ */
 function handleUpdateProfile_(req, eventId, event) {
   const token = cleanToken_(req.token);
-  if (typeof req.consentSms !== 'boolean') fail_('invalid_input');
+  const hasConsent = req.consentSms !== undefined;
+  const hasPick = req.homePick !== undefined;
+  if (!hasConsent && !hasPick) fail_('invalid_input');
+  if (hasConsent && typeof req.consentSms !== 'boolean') fail_('invalid_input');
+  const pick = hasPick && req.homePick !== null ? findProduct_(event, req.homePick).id : '';
   if (isWriteLocked_(event)) fail_('write_locked');
 
   return withLock_(function () {
-    // 행 번호가 필요하므로 잠금 안에서 id, event_id 두 열만 읽는다
+    // 행 번호가 필요하므로 잠금 안에서 읽는다 (한 병을 쓸 때만 home_pick까지: 헤더 확인으로 잘못된 열에 쓰지 않게)
     // 같은 id 행이 여러 개면(재전송이 겹쳐 생긴 중복) 모두 고쳐 어느 행을 봐도 같은 값이 되게 한다
-    const table = readColumns_('participants', 'event_id');
+    const table = readColumns_('participants', hasPick ? 'home_pick' : 'event_id');
     const rowIndexes = findParticipantRows_(table.rows, token, eventId);
     if (!rowIndexes.length) {
       // 참석자 목록에는 있는데 시트 읽기가 아직 그 행을 못 보면 busy로 돌려 휴대폰이 잠시 뒤 다시 보내게 한다
@@ -546,17 +603,27 @@ function handleUpdateProfile_(req, eventId, event) {
       fail_('invalid_token');
     }
     rowIndexes.forEach(function (i) {
-      table.sheet.getRange(i + 2, COL.participants.consent_sms + 1).setValue(req.consentSms);
+      if (hasConsent) table.sheet.getRange(i + 2, COL.participants.consent_sms + 1).setValue(req.consentSms);
+      if (hasPick) table.sheet.getRange(i + 2, COL.participants.home_pick + 1).setValue(pick);
     });
     return { ok: true };
   });
 }
 
-/** logClick: 자사몰 링크 클릭, 공유 기록 (쓰기 잠금 이후에도 허용) */
+/**
+ * logClick: 자사몰 링크 클릭, 공유, 취향 카드 저장과 공유 기록 (쓰기 잠금 이후에도 허용)
+ * - shop, share: 회차 제품 ID 필수
+ * - card_save, card_share: 제품 ID 없음 (빈 칸으로 기록). productId를 보내면 invalid_input
+ */
 function handleLogClick_(req, eventId, event) {
   const token = cleanToken_(req.token);
-  const product = findProduct_(event, req.productId);
   if (CLICK_TYPES.indexOf(req.type) < 0) fail_('invalid_input');
+  let productId = '';
+  if (CARD_CLICK_TYPES.indexOf(req.type) >= 0) {
+    if (req.productId !== undefined && req.productId !== null && req.productId !== '') fail_('invalid_input');
+  } else {
+    productId = findProduct_(event, req.productId).id;
+  }
   requireParticipantId_(token, eventId);
 
   return withLock_(function () {
@@ -566,7 +633,7 @@ function handleLogClick_(req, eventId, event) {
       {
         participant_id: token,
         event_id: eventId,
-        product_id: product.id,
+        product_id: productId,
         type: req.type,
         created_at: new Date()
       }
@@ -807,7 +874,11 @@ function participantIdsOf_(rows, eventId) {
   return ids;
 }
 
-function findParticipantByIdentity_(rows, eventId, name, phone) {
+/**
+ * 같은 회차 + 이름 + 전화번호의 첫 참석자: { id, consentSms, homePick }
+ * rows는 readParticipants_ 결과 (home_pick 열이 없는 시트면 homePick은 null)
+ */
+function findParticipantByIdentity_(rows, event, eventId, name, phone) {
   const c = COL.participants;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -817,8 +888,18 @@ function findParticipantByIdentity_(rows, eventId, name, phone) {
       normalizeStoredPhone_(r[c.phone]) === phone &&
       String(r[c.id]).trim()
     ) {
-      return { id: String(r[c.id]).trim(), consentSms: toBool_(r[c.consent_sms]) };
+      return { id: String(r[c.id]).trim(), consentSms: toBool_(r[c.consent_sms]), homePick: storedHomePick_(r[c.home_pick], event) };
     }
+  }
+  return null;
+}
+
+/** 시트의 home_pick 값 → 회차 제품 ID 또는 null (빈 칸, 운영팀이 고친 모르는 값은 null) */
+function storedHomePick_(value, event) {
+  const id = value === null || value === undefined ? '' : String(value).trim();
+  if (!id) return null;
+  for (let i = 0; i < event.products.length; i++) {
+    if (event.products[i].id === id) return id;
   }
   return null;
 }
@@ -901,7 +982,14 @@ function restoreResponse_(participant, eventId, event) {
       return order[a.productId] - order[b.productId];
     });
 
-  return { ok: true, token: participant.id, consentSms: participant.consentSms, restored: true, ratings: ratings };
+  return {
+    ok: true,
+    token: participant.id,
+    consentSms: participant.consentSms,
+    homePick: participant.homePick || null,
+    restored: true,
+    ratings: ratings
+  };
 }
 
 /** 데이터 행 중 참석자 id가 ids에 있는 행의 시트 행 번호 목록 */
@@ -952,11 +1040,27 @@ function readColumns_(name, lastKey) {
   const values = sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), width).getValues();
   for (let i = 0; i < width; i++) {
     if (String(values[0][i]).trim() !== headers[i]) {
-      throw new Error('header_mismatch:' + name + '.' + headers[i] + ' (1행 헤더 이름과 순서 확인)');
+      const err = new Error('header_mismatch:' + name + '.' + headers[i] + ' (1행 헤더 이름과 순서 확인)');
+      err.column = headers[i];
+      throw err;
     }
   }
   const lastDataRow = lastKeyRow_(values);
   return { sheet: sheet, lastDataRow: lastDataRow, rows: values.slice(1, lastDataRow) };
+}
+
+/**
+ * join용 participants 읽기: home_pick 열까지. 새 버전을 배포하고 setup을 아직 안 돌려 home_pick 헤더가 없으면
+ * created_at까지만 읽는다 (입장이 막히지 않게. 그때 homePick은 null). 다른 열이 어긋나면 그대로 오류
+ */
+function readParticipants_() {
+  try {
+    return readColumns_('participants', 'home_pick');
+  } catch (err) {
+    if (!err || err.column !== 'home_pick') throw err;
+    console.warn('home_pick 열 없음: setup을 실행해 주세요');
+    return readColumns_('participants', 'created_at');
+  }
 }
 
 /** 읽은 값(1행 헤더 포함)에서 1열이 비어 있지 않은 마지막 행 번호. 데이터가 없으면 1 (헤더) */

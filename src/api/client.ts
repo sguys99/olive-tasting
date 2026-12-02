@@ -4,6 +4,7 @@
 
 import { getEvent } from '../content/index.ts'
 import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
+import { isAllRated, resolveHomePick } from '../lib/homePick.ts'
 import { isWriteLocked } from '../lib/lock.ts'
 import { createEmptyRecord, getProductGroup, type TastingRecord, type TastingRecords } from '../lib/record.ts'
 import type { ResultsData } from '../lib/results.ts'
@@ -27,8 +28,9 @@ import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './tran
 import type {
   ApiFailure,
   ApiResult,
-  ClickType,
+  CardClickType,
   JoinData,
+  ProductClickType,
   QueuedJoinRequest,
   QueuedRequest,
   SaveRatingData,
@@ -120,8 +122,19 @@ export interface ApiClient {
    */
   saveRating(eventId: string, productId: ProductId, patch: RatingPatch, options?: { debounce?: boolean }): SaveOutcome
   updateConsentSms(eventId: string, consentSms: boolean): ActionOutcome
-  /** 자사몰 링크, 공유 클릭 기록 (쓰기 잠금 이후에도 허용) */
-  logClick(eventId: string, productId: ProductId, type: ClickType): ActionOutcome
+  /**
+   * 집에서도 즐기고 싶은 한 병 고르기 (null이면 지우기). 세션에 바로 반영하고 updateProfile로 백그라운드 전송
+   * - 고르기는 6종 모두 선호를 기록한 뒤에만 (아니면 invalid_input). 회차 밖의 제품도 invalid_input. 지우기는 언제나
+   * - 같은 값이고 보낼 것도 없으면 아무것도 하지 않는다
+   * - 서버가 재시도 불가 오류로 거부하면 서버에 있는 값(homePickSynced)으로 되돌리고 homePickError를 남긴다
+   *   (수신 동의와 같은 방식. 화면 상태는 src/lib/homePick.ts getHomePickState)
+   * - 수신 동의 변경과 큐에서 겹치면 필드 단위로 합쳐 한 요청으로 보낸다
+   */
+  updateHomePick(eventId: string, productId: ProductId | null): ActionOutcome
+  /** 자사몰 링크, 제품 공유 클릭 기록 (쓰기 잠금 이후에도 허용) */
+  logClick(eventId: string, productId: ProductId, type: ProductClickType): ActionOutcome
+  /** 취향 카드 저장(card_save), 공유(card_share) 기록. 제품 ID 없이 보낸다 (쓰기 잠금 이후에도 허용) */
+  logCardClick(eventId: string, type: CardClickType): ActionOutcome
   /**
    * 결과 조회. 기본으로 모아 보내기 창에서 기다리는 저장을 바로 보내고, 끝나길 잠깐 기다린 뒤 조회한다
    * (3종째 선호 직후 결과를 열어도 서버 잠금이 풀린 상태로 조회되게)
@@ -177,6 +190,21 @@ function withoutConsentError(session: Session): Session {
   if (session.consentError === undefined) return session
   const next = { ...session }
   delete next.consentError
+  return next
+}
+
+function withoutHomePickError(session: Session): Session {
+  if (session.homePickError === undefined) return session
+  const next = { ...session }
+  delete next.homePickError
+  return next
+}
+
+/** 세션의 한 병을 바꾼다 (null이면 필드를 지운다) */
+function withHomePick(session: Session, homePick: ProductId | null): Session {
+  const next = { ...session }
+  if (homePick === null) delete next.homePick
+  else next.homePick = homePick
   return next
 }
 
@@ -298,22 +326,46 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   })
   queueReady = true
 
-  /** 수신 동의가 서버에 반영됨: 확인된 값을 갱신하고 지난 거부 사유를 지운다 */
+  /** 수신 동의, 한 병이 서버에 반영됨: 요청에 든 필드만 확인된 값을 갱신하고 그 필드의 지난 거부 사유를 지운다 */
   function onProfileSaved(req: UpdateProfileRequest): void {
     const s = peekSession(req.eventId)
     if (!s || s.token !== req.token) return
-    if (s.consentSmsSynced === req.consentSms && s.consentError === undefined) return
-    updateSession(req.eventId, (cur) => withoutConsentError({ ...cur, consentSmsSynced: req.consentSms }))
+    const consent = req.consentSms !== undefined && (s.consentSmsSynced !== req.consentSms || s.consentError !== undefined)
+    const pick = req.homePick !== undefined && (s.homePickSynced !== req.homePick || s.homePickError !== undefined)
+    if (!consent && !pick) return
+    updateSession(req.eventId, (cur) => {
+      let next = cur
+      if (consent && req.consentSms !== undefined) next = withoutConsentError({ ...next, consentSmsSynced: req.consentSms })
+      if (pick && req.homePick !== undefined) next = withoutHomePickError({ ...next, homePickSynced: req.homePick })
+      return next
+    })
   }
 
   /**
-   * 수신 동의 변경이 재시도 불가 오류(서버 시계 기준 write_locked 등)로 거부됨: 화면 값을 서버에 있는 값으로 되돌리고 사유를 남긴다
-   * 그 사이 다시 바꿔 큐에 새 값이 있으면 그 결과를 기다린다. 서버 값을 모르면(옛 세션) 화면 값을 그대로 둔다
+   * 수신 동의, 한 병 변경이 재시도 불가 오류(서버 시계 기준 write_locked 등)로 거부됨: 요청에 든 필드만 화면 값을
+   * 서버에 있는 값으로 되돌리고 사유를 남긴다. 그 사이 다시 바꿔 큐에 새 값이 있으면 그 결과를 기다린다
+   * (큐가 필드 단위로 합치므로 새 요청에도 거부된 필드가 들어 있다). 서버 값을 모르면(옛 세션) 화면 값을 그대로 둔다
    */
   function onProfileRejected(req: UpdateProfileRequest, error: ApiFailure): void {
     const s = peekSession(req.eventId)
     if (!s || s.token !== req.token || queue.hasPending(profileKey(req.eventId, req.token))) return
-    updateSession(req.eventId, (cur) => ({ ...cur, consentSms: cur.consentSmsSynced ?? cur.consentSms, consentError: error }))
+    updateSession(req.eventId, (cur) => {
+      let next = cur
+      if (req.consentSms !== undefined) next = { ...next, consentSms: next.consentSmsSynced ?? next.consentSms, consentError: error }
+      if (req.homePick !== undefined) {
+        const synced = next.homePickSynced
+        next = { ...(synced === undefined ? next : withHomePick(next, synced)), homePickError: error }
+      }
+      return next
+    })
+  }
+
+  /** 큐에 남은 (아직 서버에 반영되지 않은) 이 참석자의 updateProfile. 필드 단위로 합쳐져 있다 */
+  function pendingProfile(eventId: string, token: string): UpdateProfileRequest | undefined {
+    for (const req of queue.list()) {
+      if (req.action === 'updateProfile' && req.eventId === eventId && req.token === token) return req
+    }
+    return undefined
   }
 
   /** 큐에 남은 (아직 서버에 반영되지 않은) 제품별 saveRating */
@@ -343,8 +395,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
     const pending = pendingRatings(eventId, token)
     const records = mergeJoinRecords(fromServer, s.records, pending)
-    // 수신 동의는 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값)
-    const consentSms = queue.hasPending(profileKey(eventId, token)) ? s.consentSms : data.consentSms
+    // 수신 동의와 한 병은 서버 값 (등록 전에 바꾼 값이 큐에 남아 있으면 그 값이 곧 반영되므로 기기 값. 필드 단위)
+    const profile = pendingProfile(eventId, token)
+    const consentSms = profile?.consentSms !== undefined ? s.consentSms : data.consentSms
     const next: Session = {
       eventId,
       token,
@@ -354,6 +407,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       records,
       savedAt: new Date(clock.now()).toISOString(),
     }
+    const order = getEvent(eventId)?.order ?? []
+    // 구버전 서버(homePick 없음)면 서버 값을 모르므로 기기 값을 그대로 둔다
+    const serverPick = data.homePick === undefined ? undefined : resolveHomePick(order, data.homePick)
+    const homePick = profile?.homePick !== undefined || serverPick === undefined ? (s.homePick ?? null) : serverPick
+    if (homePick !== null) next.homePick = homePick
+    if (serverPick !== undefined) next.homePickSynced = serverPick
     joinedCount.set(eventId, (joinedCount.get(eventId) ?? 0) + 1)
     setSession(eventId, next)
     resendLocalRecords(eventId, token, records, fromServer, pending)
@@ -406,6 +465,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       records: reuse?.records ?? {},
       savedAt: new Date(clock.now()).toISOString(),
     }
+    // 등록 전에 고른 한 병도 이어 쓴다 (보낼 값은 큐에 보류돼 있다)
+    if (reuse?.homePick !== undefined) session.homePick = reuse.homePick
     // 등록 요청을 먼저 큐에 넣고 세션을 연다. 구독자가 알림 안에서 getSession을 부르면
     // 큐에 등록 요청이 없는 pending 세션을 "요청이 사라짐"으로 보고 failed로 바꾸기 때문
     queue.enqueue({
@@ -479,8 +540,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
     if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
-    const key = profileKey(eventId, session.token)
-    const waiting = queue.hasPending(key)
+    // 큐에 보낼 수신 동의가 있는지 (한 병만 기다리는 요청은 수신 동의의 서버 값을 바꾸지 않는다)
+    const waiting = pendingProfile(eventId, session.token)?.consentSms !== undefined
     // 이미 그 값이고 보낼 것도 없으면 아무것도 하지 않는다
     if (consentSms === session.consentSms && !waiting && session.consentError === undefined) return { ok: true }
     updateSession(eventId, (s) => {
@@ -493,13 +554,43 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return { ok: true }
   }
 
-  function logClick(eventId: string, productId: ProductId, type: ClickType): ActionOutcome {
+  function updateHomePick(eventId: string, productId: ProductId | null): ActionOutcome {
+    const event = getEvent(eventId)
+    if (!event) return { ok: false, error: 'unknown_event' }
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session' }
+    if (isWriteLocked(event, clock.now())) return { ok: false, error: 'write_locked' }
+    if (productId !== null && (!event.order.includes(productId) || !isAllRated(event.order, session.records))) {
+      return { ok: false, error: 'invalid_input' }
+    }
+    // 큐에 보낼 한 병이 있는지 (수신 동의만 기다리는 요청은 한 병의 서버 값을 바꾸지 않는다)
+    const waiting = pendingProfile(eventId, session.token)?.homePick !== undefined
+    if (productId === (session.homePick ?? null) && !waiting && session.homePickError === undefined) return { ok: true }
+    updateSession(eventId, (s) => {
+      const next = withHomePick(withoutHomePickError(s), productId)
+      // 서버 값을 모르는 옛 세션: 등록됐고 보낼 것이 없으면 바꾸기 전 값이 서버 값이다 (거부되면 되돌릴 기준)
+      if (next.homePickSynced === undefined && s.registration === 'registered' && !waiting) next.homePickSynced = s.homePick ?? null
+      return next
+    })
+    queue.enqueue({ action: 'updateProfile', token: session.token, eventId, homePick: productId })
+    return { ok: true }
+  }
+
+  function logClick(eventId: string, productId: ProductId, type: ProductClickType): ActionOutcome {
     const event = getEvent(eventId)
     if (!event) return { ok: false, error: 'unknown_event' }
     if (!event.order.includes(productId)) return { ok: false, error: 'invalid_input' }
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session' }
     queue.enqueue({ action: 'logClick', token: session.token, eventId, productId, type })
+    return { ok: true }
+  }
+
+  function logCardClick(eventId: string, type: CardClickType): ActionOutcome {
+    if (!getEvent(eventId)) return { ok: false, error: 'unknown_event' }
+    const session = getSession(eventId)
+    if (!session) return { ok: false, error: 'no_session' }
+    queue.enqueue({ action: 'logClick', token: session.token, eventId, type })
     return { ok: true }
   }
 
@@ -619,7 +710,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     clearSession: (eventId) => setSession(eventId, null),
     saveRating,
     updateConsentSms,
+    updateHomePick,
     logClick,
+    logCardClick,
     fetchResults,
     createResultsPoller: (eventId, onResult, opts = {}) =>
       createPoller({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   RATING_OPTIONS,
+  buildNextEventUrl,
   buildShopUrl,
   copy,
   fillCopy,
@@ -137,6 +138,26 @@ describe('buildShopUrl', () => {
       'castelli-white': [27],
       'castelli-dark': [26],
     })
+  })
+})
+
+describe('buildNextEventUrl', () => {
+  it('12/8 회차: vanaplace.com 메인 + 취향 카드 UTM', () => {
+    const event = getEvent(CONTRACT.eventId)
+    expect(event && buildNextEventUrl(event)).toBe(
+      'https://vanaplace.com/?utm_source=tasting&utm_medium=card&utm_campaign=20261208_picb',
+    )
+    expect(event?.nextEvent.label).toBe('다음 시음회 안내 보기')
+  })
+
+  it.each(listEventIds())('%s: 안내 링크는 https 주소, utm_medium은 card, 캠페인은 회차 값', (eventId) => {
+    const event = getEvent(eventId)
+    expect(event?.nextEvent.url).toMatch(/^https:\/\/[^?#]+\/$/)
+    expect(event?.nextEvent.utmMedium).toBe('card')
+    expect(event?.nextEvent.label.trim()).not.toBe('')
+    const url = new URL(event ? buildNextEventUrl(event) : '')
+    expect(url.searchParams.get('utm_source')).toBe('tasting')
+    expect(url.searchParams.get('utm_campaign')).toBe(event?.utmCampaign)
   })
 })
 

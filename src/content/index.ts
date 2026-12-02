@@ -116,6 +116,20 @@ export function buildShopUrl(idx: number, campaign: string): string {
   return `${baseUrl}?${query}`
 }
 
+/**
+ * 취향 카드의 다음 시음회 안내 링크 (UTM 포함, decisions.md 2026-12-02)
+ * 형식: https://vanaplace.com/?utm_source=tasting&utm_medium=card&utm_campaign=<회차>
+ */
+export function buildNextEventUrl(event: Pick<EventData, 'nextEvent' | 'utmCampaign'>): string {
+  const { url, utmMedium } = event.nextEvent
+  const query = [
+    `utm_source=${encodeURIComponent(tasting.shop.utmSource)}`,
+    `utm_medium=${encodeURIComponent(utmMedium)}`,
+    `utm_campaign=${encodeURIComponent(event.utmCampaign)}`,
+  ].join('&')
+  return `${url}?${query}`
+}
+
 /** public/ 기준 상대 경로에 배포 base를 붙인다 (예: images/bottles/x.webp → /olive-tasting/images/bottles/x.webp) */
 export function assetUrl(path: string): string {
   return `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
