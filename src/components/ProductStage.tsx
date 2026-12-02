@@ -18,18 +18,24 @@ export interface ProductStageProps {
   lampRef?: Ref<HTMLSpanElement>
   /** 처음 보이는 병과 이웃만 바로 받고, 나머지는 lazy */
   eager?: boolean
+  /**
+   * tasting: 시음 순서 슬라이드 (288px, 병 236px, 현재 병만 빛)
+   * detail: 제품 상세 (272px, 병 200px, 늘 켜진 병 + 80ms 뒤 점등 fx-lamp). 병이 바뀌면 key로 다시 그려 점등을 다시 재생한다 (detail.css)
+   */
+  variant?: 'tasting' | 'detail'
 }
 
-export function ProductStage({ product, rating, lampRef, eager = false }: ProductStageProps) {
+export function ProductStage({ product, rating, lampRef, eager = false, variant = 'tasting' }: ProductStageProps) {
   const style = { '--floor-o': `var(--floor-o-${rating ?? 0})` } as CSSProperties
+  const detail = variant === 'detail'
   return (
-    <div className="stage" style={style}>
+    <div className="stage" data-variant={detail ? 'detail' : undefined} style={style}>
       <span aria-hidden="true" className="stage-floor" />
       <span aria-hidden="true" className="stage-contact" />
       <span aria-hidden="true" className="stage-mark font-mark text-mark-xl text-ink tabular-nums">
         {product.symbol}
       </span>
-      <span ref={lampRef} className="stage-lamp">
+      <span ref={lampRef} className={detail ? 'stage-lamp fx-lamp' : 'stage-lamp'}>
         <img
           className="stage-bottle"
           src={assetUrl(product.image.src)}
@@ -37,6 +43,7 @@ export function ProductStage({ product, rating, lampRef, eager = false }: Produc
           height={product.image.height}
           alt={product.image.alt}
           loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={detail ? 'high' : undefined}
           decoding="async"
           draggable={false}
         />

@@ -30,6 +30,7 @@ import {
   type TastingEvent,
 } from '../content/index.ts'
 import { getNewlyUnlocked, getUnlockedGroups } from '../lib/lock.ts'
+import { clearDetailReturn, DETAIL_FROM_TASTING, peekDetailReturn } from '../lib/detail.ts'
 import { isMotionReduced, readTimeToken, scrollBehavior } from '../lib/motion.ts'
 import { eventPath, productPath, TASTING_PRODUCT_PARAM } from '../lib/paths.ts'
 import { getProgress, type TastingRecord } from '../lib/record.ts'
@@ -108,7 +109,11 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
   }, [keyboard.open])
 
   const [params, setParams] = useSearchParams()
-  const [start] = useState(() => pickStartIndex(event.order, r.checked, params.get(TASTING_PRODUCT_PARAM)))
+  // 상세에서 돌아왔으면 상세에서 마지막으로 본 병(이전/다음으로 바꾼 병)을 ?p보다 먼저 연다 (lib/detail.ts)
+  const [start] = useState(() =>
+    pickStartIndex(event.order, r.checked, peekDetailReturn(eventId) ?? params.get(TASTING_PRODUCT_PARAM)),
+  )
+  useEffect(() => clearDetailReturn(eventId), [eventId])
   const [current, setCurrent] = useState(start)
   const currentRef = useRef(start)
   const trackRef = useRef<HTMLDivElement>(null)
@@ -438,7 +443,7 @@ function TastingSlide({
             </h2>
             <p className="mt-2 text-body-sm text-muted">{product.tagline}</p>
           </div>
-          <TextLink to={productPath(eventId, product.id)}>
+          <TextLink to={productPath(eventId, product.id)} state={DETAIL_FROM_TASTING}>
             {t.viewProduct}
             <span className="sr-only">{fillCopy(t.viewProductSr, { symbol: product.symbol, name: product.nameKo })}</span>
           </TextLink>

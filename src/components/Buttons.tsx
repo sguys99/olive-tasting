@@ -62,15 +62,20 @@ export function LineButton({
   )
 }
 
-/** 앱 안 이동(to) 또는 같은 화면의 동작(onClick). to와 함께 준 onClick은 이동을 막지 않는다 (떠나기 전 남은 기록 보내기 등) */
-type LinkTarget = { to: string; onClick?: () => void } | { to?: never; onClick: () => void }
+/**
+ * 앱 안 이동(to) 또는 같은 화면의 동작(onClick). to와 함께 준 onClick은 이동을 막지 않는다 (떠나기 전 남은 기록 보내기 등)
+ * 이동 방식을 바꿀 때만(상세 닫기를 뒤로 가기로) onClick에서 event.preventDefault()를 부른다. state는 이동 상태
+ */
+type LinkTarget =
+  | { to: string; state?: unknown; onClick?: MouseEventHandler<HTMLElement> }
+  | { to?: never; state?: never; onClick: MouseEventHandler<HTMLElement> }
 
 type LinkProps = LinkTarget & { children: ReactNode; className?: string }
 
-function LinkOrButton({ to, onClick, className, children }: LinkProps & { className: string }) {
+function LinkOrButton({ to, state, onClick, className, children }: LinkProps & { className: string }) {
   if (to !== undefined) {
     return (
-      <Link to={to} onClick={onClick} className={className}>
+      <Link to={to} state={state} onClick={onClick} className={className}>
         {children}
       </Link>
     )

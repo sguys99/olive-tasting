@@ -94,7 +94,9 @@
   - 비움: 트로피코 폴리페놀(자료에 수치 없음). 운영팀 확인: 발레리 1.35(점도/밀도)와 품종 2종/3종, 발사믹 "보존료 없음"과 무수아황산 표기, 바실라키스 과산화물가 단위
   - 자사몰 오기(운영팀 전달): "Vassilakis Esstate", 카스텔리 제조사 "AZENDA AGRICOLA LOTTI ANDREA"(소개서는 AZIENDA AGRICOLA IOTTI ANDREA), 발레리 제조사도 같은 표기(상세페이지는 MUSSINI SRL)
 - [ ] (사용자) 제품 문구 운영팀 검수
-- [ ] 제품 상세: 병 이미지, 산지와 생산자 이야기, 핵심 지표, 내 기록 요약, 자사몰 버튼(UTM, logClick), 이전/다음 이동
+- [x] 제품 상세: 병 이미지, 산지와 생산자 이야기, 핵심 지표, 내 기록 요약, 자사몰 버튼(UTM, logClick), 이전/다음 이동 (12/2)
+  - `ProductDetail`, `lib/detail.ts`(이웃 병, 페어링 선택, 구매 링크, 닫기 동작), `styles/detail.css`, ProductStage `variant="detail"`. 히스토리 규칙은 decisions.md 12/2
+  - 검수: impeccable critique(끝 병 포커스 수정), hallmark audit(DESIGN.md 충돌 7건 기각). 390x844 다크/라이트/static, 콘솔 오류 0
 - [ ] 내 기록: 선호 요약, 제품별 태그와 메모, 수정 진입, "매우 좋음" 제품의 자사몰 바로가기
 - [ ] 목록 ↔ 상세 전환 (절제된 전환)
 - [ ] 검증: `npm run check`, 390x844 스크린샷

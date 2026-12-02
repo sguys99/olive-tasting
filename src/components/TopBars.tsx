@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { copy, fillCopy } from '../content/index.ts'
 import { SaveStatus } from './SaveStatus.tsx'
@@ -55,8 +55,10 @@ export function TastingTopBar({ groupLabel, rail, progress, status = <SaveStatus
 }
 
 export interface DetailTopBarProps {
-  /** 닫기가 돌아갈 경로 (시음 순서) */
+  /** 닫기가 돌아갈 경로 (시음 순서). 링크 주소이자 onClose가 없을 때의 이동 */
   closeTo: string
+  /** 닫기 동작. 주면 링크 이동 대신 이것을 부른다 (시음 순서에서 왔으면 뒤로 가기). 새 탭 열기(보조 키)는 막지 않는다 */
+  onClose?: () => void
   /** 영문 그룹명 */
   groupLabel: string
   /** 1부터 */
@@ -65,13 +67,21 @@ export interface DetailTopBarProps {
 }
 
 /** 상세 상단 바 56px: 왼쪽 닫기("시음 순서로", X 16px), 오른쪽 그룹명 + "4 / 6" + 모드 버튼 */
-export function DetailTopBar({ closeTo, groupLabel, index, total }: DetailTopBarProps) {
+export function DetailTopBar({ closeTo, onClose, groupLabel, index, total }: DetailTopBarProps) {
   const t = copy.ui.detailBar
+  const onClick = onClose
+    ? (e: MouseEvent<HTMLAnchorElement>) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        onClose()
+      }
+    : undefined
   return (
     <header className="sticky top-0 z-20 bg-bg px-gutter pt-(--safe-t)">
       <div className="flex h-bar-h items-center justify-between gap-4">
         <Link
           to={closeTo}
+          onClick={onClick}
           className="-ml-1 inline-flex min-h-touch min-w-touch items-center gap-3 px-1 text-body-sm text-text no-underline fx-state hover:text-ink"
         >
           <svg

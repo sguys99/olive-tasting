@@ -1,0 +1,42 @@
+/* =========================================================
+   제품 상세 (DESIGN.md 5.5, 5.13, 7.4): 확정 시안 b.html #v-detail을 옮긴다. 값은 tokens.css만
+   - 무대는 시음 순서와 같은 .stage에 data-variant="detail"을 붙여 치수만 바꾼다 (ProductStage)
+   - 상세의 병은 늘 현재 병: 밝기를 끄지 않고, 바닥 빛은 선호 세기만큼. 점등(fx-lamp)은 병이 바뀔 때마다
+   ========================================================= */
+
+/* 무대 272px, 병 200px, 기호 위 4px(라이트 16px). 다크는 gutter 안, 라이트는 화면 폭 띠(아래 여백 없음) */
+.stage[data-variant="detail"] {
+  height: var(--stage-h-detail);
+}
+
+:root[data-theme="light"] .stage[data-variant="detail"] {
+  margin: 0 calc(var(--gutter) * -1);
+}
+
+.stage[data-variant="detail"] .stage-mark {
+  top: var(--stage-mark-top-detail);
+}
+
+.stage[data-variant="detail"] .stage-floor {
+  opacity: var(--floor-o, var(--floor-o-0));
+}
+
+.stage[data-variant="detail"] .stage-bottle {
+  height: var(--bottle-h-detail);
+  filter: none;
+  opacity: 1;
+}
+
+/* 무대 아래 제품명까지: 다크 12px(b.html 본문 위 8 + 제목 위 4), 라이트는 띠와 떨어지게 32px(b.html 28 + 4 → 32) */
+.detail-head {
+  padding-top: 12px;
+}
+
+:root[data-theme="light"] .detail-head {
+  padding-top: 32px;
+}
+
+/* 이전/다음 바 (5.13): 칸 사이 1px line. 눌림 bg-2 */
+.detail-pager > * + * {
+  border-left: 1px solid var(--line);
+}
