@@ -17,7 +17,7 @@
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
  */
 const CONFIG = {
-  VERSION: '2026-12-02.1',
+  VERSION: '2026-12-02.2',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -50,7 +50,8 @@ const CONFIG = {
     NAME_MAX: 20,
     MEMO_MAX: 60,
     TAGS_MAX: 3,
-    BODY_MAX: 4000 // 요청 본문 최대 길이 (문자)
+    BATCH_MAX: 6, // saveRatings 한 요청의 최대 항목 수 (한 회차 제품 수)
+    BODY_MAX: 4000 // 요청 본문 최대 길이 (문자). saveRatings 6건 최대 약 3000자
   },
 
   LOCK_WAIT_MS: 13000, // 쓰기 잠금 획득 대기 시간 (12명 동시 저장 실측 최대 13초. 클라이언트 응답 대기 20초보다 짧게)
@@ -246,7 +247,8 @@ function doPost(e) {
 
 const HANDLERS = {
   join: handleJoin_,
-  saveRating: handleSaveRating_,
+  saveRating: handleSaveRating_, // 하위 호환: 2026-12-02.2 이전 휴대폰 캐시와 1건 전송
+  saveRatings: handleSaveRatings_,
   results: handleResults_,
   updateProfile: handleUpdateProfile_,
   logClick: handleLogClick_
@@ -309,53 +311,105 @@ function handleJoin_(req, eventId, event) {
 /** saveRating: 참석자 x 제품당 1행 upsert. hidden은 기존 값 유지(신규 false) */
 function handleSaveRating_(req, eventId, event) {
   const token = cleanToken_(req.token);
-  const product = findProduct_(event, req.productId);
-  const rating = req.rating;
-  if (rating !== 1 && rating !== 2 && rating !== 3) fail_('invalid_input');
-  const tags = cleanTags_(req.tags, product.group);
-  const memo = cleanMemo_(req.memo);
-  const tagText = tags.join(TAG_SEPARATOR);
-  const memoText = escapeCell_(memo);
+  const item = cleanRatingItem_(req, event);
 
   if (isWriteLocked_(event)) fail_('write_locked');
   requireParticipantId_(token, eventId);
 
-  const updatedAt = withLock_(function () {
-    // 같은 참석자 x 제품의 중복 행을 막기 위해 ratings는 잠금 안에서 읽는다
+  const updatedAt = upsertRatings_(token, eventId, [item]);
+  invalidateResults_(eventId);
+  return { ok: true, updatedAt: updatedAt.toISOString() };
+}
+
+/**
+ * saveRatings: 여러 제품을 한 요청으로 upsert (휴대폰이 쌓인 기록을 묶어 보낸다. 2026-12-02.2부터)
+ * - 본문: { action, token, eventId, items: [{ productId, rating, tags, memo }] } 1~BATCH_MAX건
+ * - 같은 제품이 여러 번이면 마지막 값
+ * - 검증은 saveRating과 같고, 하나라도 잘못되면 아무것도 쓰지 않고 전체 invalid_input
+ *   (휴대폰이 입력 규칙으로 미리 걸러 거의 생기지 않는다. 생기면 휴대폰이 한 건씩 saveRating으로 다시 보내 가려낸다)
+ * - 잠금 한 번, 읽기 한 번, 새 행은 한 번의 setValues. 응답의 updatedAt은 모든 항목에 같다
+ */
+function handleSaveRatings_(req, eventId, event) {
+  const token = cleanToken_(req.token);
+  const raw = req.items;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > CONFIG.LIMITS.BATCH_MAX) fail_('invalid_input');
+  const byProduct = {};
+  const order = [];
+  raw.forEach(function (value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) fail_('invalid_input');
+    const item = cleanRatingItem_(value, event);
+    if (!Object.prototype.hasOwnProperty.call(byProduct, item.productId)) order.push(item.productId);
+    byProduct[item.productId] = item;
+  });
+
+  if (isWriteLocked_(event)) fail_('write_locked');
+  requireParticipantId_(token, eventId);
+
+  const updatedAt = upsertRatings_(
+    token,
+    eventId,
+    order.map(function (id) {
+      return byProduct[id];
+    })
+  );
+  invalidateResults_(eventId);
+  return { ok: true, updatedAt: updatedAt.toISOString() };
+}
+
+/** saveRating 항목 검증과 시트 값 변환: 제품, 선호, 태그, 메모 순서 */
+function cleanRatingItem_(value, event) {
+  const product = findProduct_(event, value.productId);
+  const rating = value.rating;
+  if (rating !== 1 && rating !== 2 && rating !== 3) fail_('invalid_input');
+  const tags = cleanTags_(value.tags, product.group);
+  const memo = cleanMemo_(value.memo);
+  return { productId: product.id, rating: rating, tagText: tags.join(TAG_SEPARATOR), memoText: escapeCell_(memo) };
+}
+
+/**
+ * 참석자 x 제품당 1행 upsert (잠금 한 번). 기존 행은 rating~updated_at만 고치고 hidden은 그대로, 새 행은 마지막 행 아래에 이어서 한 번에
+ * 같은 참석자 x 제품의 중복 행을 막기 위해 ratings는 잠금 안에서 읽는다
+ */
+function upsertRatings_(token, eventId, items) {
+  return withLock_(function () {
     const table = readColumns_('ratings', 'updated_at');
     const c = COL.ratings;
     const now = new Date();
 
-    let rowIndex = -1;
+    // 제품별 기존 행 (위에서 처음 만난 행)
+    const rowOf = {};
     for (let i = 0; i < table.rows.length; i++) {
       const r = table.rows[i];
-      if (String(r[c.participant_id]) === token && String(r[c.event_id]) === eventId && String(r[c.product_id]) === product.id) {
-        rowIndex = i;
-        break;
-      }
+      if (String(r[c.participant_id]) !== token || String(r[c.event_id]) !== eventId) continue;
+      const productId = String(r[c.product_id]);
+      if (!Object.prototype.hasOwnProperty.call(rowOf, productId)) rowOf[productId] = i;
     }
 
-    if (rowIndex >= 0) {
-      // rating부터 updated_at까지 연속 열을 한 번에 쓴다. hidden은 방금 읽은 값을 그대로 다시 쓴다
-      const hidden = table.rows[rowIndex][c.hidden];
-      table.sheet.getRange(rowIndex + 2, c.rating + 1, 1, c.updated_at - c.rating + 1).setValues([[rating, tagText, memoText, hidden, now]]);
-    } else {
-      writeNewRow_(table.sheet, 'ratings', table.lastRow + 1, {
-        participant_id: token,
-        event_id: eventId,
-        product_id: product.id,
-        rating: rating,
-        tags: tagText,
-        memo: memoText,
-        hidden: false,
-        updated_at: now
-      });
-    }
+    const fresh = [];
+    items.forEach(function (item) {
+      const i = rowOf[item.productId];
+      if (i !== undefined) {
+        // rating부터 updated_at까지 연속 열을 한 번에 쓴다. hidden은 방금 읽은 값을 그대로 다시 쓴다
+        const hidden = table.rows[i][c.hidden];
+        table.sheet
+          .getRange(i + 2, c.rating + 1, 1, c.updated_at - c.rating + 1)
+          .setValues([[item.rating, item.tagText, item.memoText, hidden, now]]);
+      } else {
+        fresh.push({
+          participant_id: token,
+          event_id: eventId,
+          product_id: item.productId,
+          rating: item.rating,
+          tags: item.tagText,
+          memo: item.memoText,
+          hidden: false,
+          updated_at: now
+        });
+      }
+    });
+    if (fresh.length) writeNewRows_(table.sheet, 'ratings', table.lastRow + 1, fresh);
     return now;
   });
-
-  invalidateResults_(eventId);
-  return { ok: true, updatedAt: updatedAt.toISOString() };
 }
 
 /** results: 열람 가능한 묶음의 집계와 익명 메모 */
@@ -753,11 +807,20 @@ function lastKeyRow_(values) {
  * - 서식(텍스트 '@', 일시)과 체크박스는 setup에서 미리 적용되어 있다
  */
 function writeNewRow_(sheet, name, rowNumber, obj) {
-  ensureRowCapacity_(sheet, name, rowNumber);
-  const values = HEADERS[name].map(function (key) {
-    return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : '';
+  writeNewRows_(sheet, name, rowNumber, [obj]);
+}
+
+/** startRow부터 여러 행을 이어서 한 번의 setValues로 쓴다. 쓰기 잠금 안에서만 호출한다 */
+function writeNewRows_(sheet, name, startRow, objs) {
+  if (!objs.length) return;
+  ensureRowCapacity_(sheet, name, startRow + objs.length - 1);
+  const headers = HEADERS[name];
+  const values = objs.map(function (obj) {
+    return headers.map(function (key) {
+      return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : '';
+    });
   });
-  sheet.getRange(rowNumber, 1, 1, values.length).setValues([values]);
+  sheet.getRange(startRow, 1, values.length, headers.length).setValues(values);
 }
 
 /**

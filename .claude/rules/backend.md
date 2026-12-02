@@ -18,7 +18,7 @@ paths:
 - 결과 갱신은 화면이 열려 있을 때만 20초 간격
 
 ## 2. Apps Script (apps-script/Code.gs)
-- 동작: join, saveRating, results, updateProfile(토큰, 수신 동의), logClick
+- 동작: join, saveRating, saveRatings(같은 참석자의 기록 최대 6건 묶음, 12/2), results, updateProfile(토큰, 수신 동의), logClick
 - 쓰기는 LockService로 직렬화. 입력 길이, 회차 코드, 제품 ID 검증. 전화번호는 숫자만 저장
 - 결과 잠금과 D+7 쓰기 잠금은 서버에서도 확인
 - 응답에 이름과 전화번호를 넣지 않는다. 집계와 익명 메모(hidden 제외)만 반환
