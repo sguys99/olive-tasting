@@ -65,6 +65,9 @@ export function Admin() {
   return <AdminScreen eventId={eventId} session={session} />
 }
 
+/** 회차별 마지막 조회 (이번 페이지 로드 안). 탭을 오가도 응답을 기다리지 않고 먼저 그린다 (decisions.md 2026-12-03 응답 지연) */
+const lastOverview = new Map<string, AdminOverviewData>()
+
 type PinError = { kind: 'wrong'; remaining: number } | { kind: 'locked'; minutes: number } | { kind: 'forbidden' } | { kind: 'network' }
 
 function AdminScreen({ eventId, session }: { eventId: string; session: Session }) {
@@ -74,7 +77,7 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
   const [pin, setPin] = useState<string | null>(readPin)
   const [pinError, setPinError] = useState<PinError | null>(null)
   const [target, setTarget] = useState(eventId)
-  const [data, setData] = useState<AdminOverviewData | null>(null)
+  const [data, setData] = useState<AdminOverviewData | null>(() => (pin ? (lastOverview.get(eventId) ?? null) : null))
   const [failed, setFailed] = useState(false)
   const [checking, setChecking] = useState(false)
 
@@ -90,10 +93,12 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
       if (out.ok) {
         setFailed(false)
         setData(out.data)
+        lastOverview.set(target, out.data)
         return
       }
       const pinFail = pinErrorOf(out.error, out.info)
       if (pinFail) {
+        lastOverview.clear()
         writePin(null)
         setPin(null)
         setData(null)

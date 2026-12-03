@@ -18,7 +18,7 @@ import { useImeText } from '../components/useImeText.ts'
 import { useKeyboardInset } from '../components/useKeyboardInset.ts'
 import { recordChangeMessage, useTastingRecords, type TastingRecordsState } from '../components/useTastingRecords.ts'
 import { useDocumentTitle } from '../components/useDocumentTitle.ts'
-import type { Session } from '../api/index.ts'
+import { fetchResults, type Session } from '../api/index.ts'
 import {
   copy,
   fillCopy,
@@ -277,8 +277,11 @@ function TastingScreen({ eventId, event, products, session, records: r }: Tastin
     if (firstPick) reveal(index)
     // 이번 선택으로 결과가 열렸거나 모두 기록했으면 한 번 알린다
     const nextRecords = { ...session.records, [product.id]: out.record }
+    const newlyUnlocked = getNewlyUnlocked(r.unlocked, getUnlockedGroups(event, nextRecords))
+    // 결과가 새로 열리면 저장이 끝난 뒤 미리 받아 둔다 (결과 탭을 누르면 기다리지 않고 바로 그림)
+    if (newlyUnlocked.length) void fetchResults(eventId)
     const notice = completionNotice(
-      getNewlyUnlocked(r.unlocked, getUnlockedGroups(event, nextRecords)),
+      newlyUnlocked,
       r.progress,
       getProgress(event, nextRecords),
     )

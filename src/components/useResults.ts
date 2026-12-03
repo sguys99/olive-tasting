@@ -1,8 +1,9 @@
 // 오늘의 결과 데이터 (basic-plan 4.4, DESIGN.md 7.4)
 // 화면이 보일 때만 20초 간격으로 다시 불러오고(src/api/poller.ts), 화면을 떠나면 멈춘다
-// 첫 조회와 매 갱신은 fetchResults 기본값대로 기다리는 기록을 먼저 보낸 뒤 부른다 (3종째 직후 열어도 서버가 열린 상태로)
+// 마지막으로 받은 결과가 있으면 그것부터 그리고 뒤에서 새로 받는다. 저장을 기다리지 않고 조회하고,
+// 보내던 기록이 반영되면 폴러가 한 번 더 부른다 (decisions.md 2026-12-03 응답 지연)
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import { createResultsPoller, type Poller, type Session } from '../api/index.ts'
+import { createResultsPoller, getCachedResults, type Poller, type Session } from '../api/index.ts'
 import type { ProductGroup, TastingEvent } from '../content/index.ts'
 import {
   INITIAL_RESULTS_STATE,
@@ -32,7 +33,16 @@ export interface UseResults {
 }
 
 export function useResults(eventId: string, event: TastingEvent, session: Session): UseResults {
-  const [state, dispatch] = useReducer(reduceResults, INITIAL_RESULTS_STATE)
+  // 받아 둔 결과가 있으면 첫 응답처럼 넣어 시작한다 (공개 연출 판단도 같은 규칙)
+  const [state, dispatch] = useReducer(reduceResults, null, () => {
+    const cached = getCachedResults(eventId)
+    if (!cached) return INITIAL_RESULTS_STATE
+    return reduceResults(INITIAL_RESULTS_STATE, {
+      outcome: { ok: true, data: cached },
+      deviceUnlocked: getDeviceUnlocked(event, session.records),
+      fresh: readFreshReveals(seenStorage(), eventId, getOpenGroups(cached)),
+    })
+  })
   const pollerRef = useRef<Poller | null>(null)
   // 응답이 올 때의 기기 기록으로 서버 반영 대기를 판단한다 (폴러 콜백은 처음 만든 것을 계속 쓴다)
   const recordsRef = useRef(session.records)

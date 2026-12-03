@@ -147,7 +147,15 @@ export interface ApiClient {
    * invalid_token(서버가 참석자를 모름)이면 세션을 등록 실패로 바꾼다 (쓰기 거부와 같은 규칙)
    */
   fetchResults(eventId: string, options?: { waitForSync?: boolean }): Promise<ResultsOutcome>
-  /** 결과 화면용 20초 폴링 (화면이 보일 때만) */
+  /**
+   * 이 참석자가 마지막으로 받은 결과 (이번 페이지 로드 안, 회차별). 없거나 다른 참석자의 것이면 null
+   * 결과 화면에 다시 들어올 때 응답을 기다리지 않고 먼저 그린다 (decisions.md 2026-12-03 응답 지연)
+   */
+  getCachedResults(eventId: string): ResultsData | null
+  /**
+   * 결과 화면용 20초 폴링 (화면이 보일 때만)
+   * 저장을 기다리지 않고 바로 조회하고, 보내던 기록이 모두 반영되면 한 번 더 조회한다
+   */
   createResultsPoller(eventId: string, onResult: (result: ResultsOutcome) => void, options?: { intervalMs?: number }): Poller
   getSaveStatus(): SaveStatus
   subscribeSaveStatus(listener: (status: SaveStatus) => void): () => void
@@ -706,12 +714,23 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return { ok: false, error: status.error ?? (env.isOnline() ? 'timeout' : 'network'), pending }
   }
 
+  /** 회차별 마지막 결과. 참석자가 바뀌면 쓰지 않도록 토큰과 함께 둔다 */
+  const lastResults = new Map<string, { token: string; data: ResultsData }>()
+
+  function keepResults(eventId: string, token: string, out: ApiResult<ResultsData>): void {
+    if (out.ok) lastResults.set(eventId, { token, data: out.data })
+  }
+
+  function getCachedResults(eventId: string): ResultsData | null {
+    const kept = lastResults.get(eventId)
+    return kept && kept.token === getSession(eventId)?.token ? kept.data : null
+  }
+
   async function fetchResults(eventId: string, opts: { waitForSync?: boolean } = {}): Promise<ResultsOutcome> {
     if (!getSession(eventId)) return { ok: false, error: 'no_session', ms: 0 }
-    if (opts.waitForSync ?? true) {
-      queue.flushDebounced()
-      await queue.whenSettled()
-    }
+    // 모아 보내기 창의 기록은 늘 바로 보낸다. 반영까지 기다릴지는 선택
+    queue.flushDebounced()
+    if (opts.waitForSync ?? true) await queue.whenSettled()
     // 기다리는 동안 등록이 끝나 토큰이 바뀌었을 수 있다
     const session = getSession(eventId)
     if (!session) return { ok: false, error: 'no_session', ms: 0 }
@@ -719,6 +738,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const { token } = session
     const joined = joinedCount.get(eventId) ?? 0
     const out = await transport({ action: 'results', token, eventId })
+    keepResults(eventId, token, out)
     // 서버가 참석자를 모름: 쓰기 거부, verifySession과 같이 등록 실패로 바꾼다 (응답 대기 중 다시 입장했으면 그대로)
     if (!out.ok && out.error === 'invalid_token' && (joinedCount.get(eventId) ?? 0) === joined) markTokenRejected(eventId, token)
     return out
@@ -733,12 +753,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!session || session.registration !== 'registered') return
     const { token } = session
     const joined = joinedCount.get(eventId) ?? 0
-    let out: ApiResult<unknown>
+    let out: ApiResult<ResultsData>
     try {
       out = await transport({ action: 'results', token, eventId })
     } catch {
       return
     }
+    // 확인 응답도 결과라서 남겨 둔다 (결과 화면 첫 진입을 바로 그림)
+    keepResults(eventId, token, out)
     if (out.ok || out.error !== 'invalid_token') return
     if ((joinedCount.get(eventId) ?? 0) !== joined) return
     markTokenRejected(eventId, token)
@@ -807,14 +829,35 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     logClick,
     logCardClick,
     fetchResults,
-    createResultsPoller: (eventId, onResult, opts = {}) =>
-      createPoller({
-        load: () => fetchResults(eventId),
+    getCachedResults,
+    createResultsPoller: (eventId, onResult, opts = {}) => {
+      const poller = createPoller({
+        load: () => fetchResults(eventId, { waitForSync: false }),
         onResult,
         clock,
         env,
         ...(opts.intervalMs ? { intervalMs: opts.intervalMs } : {}),
-      }),
+      })
+      // 보내던 기록이 모두 반영되는 순간 다시 조회 (저장 지연이 결과 첫 표시를 막지 않게)
+      let pending = 0
+      let off: (() => void) | undefined
+      return {
+        ...poller,
+        start() {
+          poller.start()
+          pending = queue.getStatus().pending
+          off ??= queue.subscribe((status) => {
+            if (pending > 0 && status.pending === 0) poller.refresh()
+            pending = status.pending
+          })
+        },
+        stop() {
+          off?.()
+          off = undefined
+          poller.stop()
+        },
+      }
+    },
     getSaveStatus: () => queue.getStatus(),
     subscribeSaveStatus: (listener) => queue.subscribe(listener),
     retryNow: () => queue.flush(),

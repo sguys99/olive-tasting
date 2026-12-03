@@ -29,6 +29,7 @@ export const logClick: ApiClient['logClick'] = (...args) => getApiClient().logCl
 export const updateHomePick: ApiClient['updateHomePick'] = (...args) => getApiClient().updateHomePick(...args)
 export const logCardClick: ApiClient['logCardClick'] = (...args) => getApiClient().logCardClick(...args)
 export const fetchResults: ApiClient['fetchResults'] = (...args) => getApiClient().fetchResults(...args)
+export const getCachedResults: ApiClient['getCachedResults'] = (...args) => getApiClient().getCachedResults(...args)
 export const createResultsPoller: ApiClient['createResultsPoller'] = (...args) =>
   getApiClient().createResultsPoller(...args)
 export const getSaveStatus: ApiClient['getSaveStatus'] = () => getApiClient().getSaveStatus()

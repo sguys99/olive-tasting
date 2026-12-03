@@ -5,7 +5,7 @@ import { visibleSaveState } from '../lib/tastingFlow.ts'
 import { QUEUE_STORAGE_KEY } from './queue.ts'
 import { SESSION_PREFIX, sessionKey } from './session.ts'
 import { createMemoryStorage, type KeyValueStorage } from './storage.ts'
-import { createFakeClock, createFakeEnv, type FakeClock } from './test-helpers.ts'
+import { createFakeClock, createFakeEnv, deferred, type Deferred, type FakeClock } from './test-helpers.ts'
 import type { ApiFailure, ApiRequest, ApiResult, SendOptions, Transport } from './types.ts'
 
 const EVENT = '20261208-picb'
@@ -300,6 +300,8 @@ describe('API 클라이언트', () => {
   it('결과 폴링: 보일 때만 20초마다, 가려지면 멈추고 돌아오면 바로', async () => {
     const { client, clock, env, sent } = setup()
     await client.join(EVENT, PERSON)
+    // 폴링은 저장(입장 등록 포함)을 기다리지 않으므로 등록을 먼저 끝낸다
+    await clock.advance(0)
     const results: ResultsOutcome[] = []
     const poller = client.createResultsPoller(EVENT, (r) => results.push(r))
     const count = () => sent.filter((r) => r.action === 'results').length
@@ -321,6 +323,45 @@ describe('API 클라이언트', () => {
     await clock.advance(60_000)
     expect(count()).toBe(3)
     expect(results.every((r) => r.ok)).toBe(true)
+  })
+
+  it('결과 폴링: 저장을 기다리지 않고 바로 조회, 저장이 반영되면 한 번 더. 받은 결과는 같은 참석자에게만 남긴다', async () => {
+    const storage = createMemoryStorage()
+    const clock = createFakeClock()
+    const env = createFakeEnv()
+    const sent: ApiRequest[] = []
+    const mock = createMockTransport({ storage, clock, delayMs: [0, 0], seed: false, log: () => {} })
+    let hold: Deferred<void> | null = null
+    const transport = (async (req: ApiRequest) => {
+      sent.push(req)
+      if (req.action === 'saveRatings' && hold) await hold.promise
+      return mock(req)
+    }) as Transport
+    const client = createApiClient({ transport, mode: 'mock', storage, clock, env, random: () => 0.5 })
+    await client.join(EVENT, PERSON)
+    await clock.advance(0)
+    expect(client.getCachedResults(EVENT)).toBeNull()
+
+    hold = deferred()
+    for (const id of OIL) client.saveRating(EVENT, id, { rating: 3 })
+    const results: ResultsOutcome[] = []
+    const poller = client.createResultsPoller(EVENT, (r) => results.push(r))
+    poller.start()
+    await clock.advance(0)
+    // 저장 응답 전에 조회했다 (서버는 아직 잠김)
+    expect(sent.map((r) => r.action).slice(1)).toEqual(['saveRatings', 'results'])
+    expect(results).toHaveLength(1)
+    expect(results[0]?.ok && results[0].data.groups.oil.unlocked).toBe(false)
+
+    hold.resolve()
+    await clock.advance(0)
+    expect(results).toHaveLength(2)
+    expect(results[1]?.ok && results[1].data.groups.oil.unlocked).toBe(true)
+    expect(client.getCachedResults(EVENT)?.groups.oil.unlocked).toBe(true)
+
+    poller.stop()
+    client.clearSession(EVENT)
+    expect(client.getCachedResults(EVENT)).toBeNull()
   })
 
   it('입장 전 결과 조회는 no_session', async () => {
