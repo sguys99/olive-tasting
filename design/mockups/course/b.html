@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ko" data-type="product">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<meta name="page-type" content="product">
+<meta name="site-kind" content="other">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme, ?theme=light|dark는 저장 없이 강제(스크린샷용)
+     ?state=guest 입장 전(탭 없음, 입장 화면으로), ?desc=0 요리 설명 없음, ?static 움직임 없음, ?clean 시안 메모 숨김 */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+    if (q.has('clean')) h.classList.add('is-clean');
+    if (q.get('state') === 'guest') h.classList.add('is-guest');
+    if (q.get('desc') === '0') h.classList.add('no-desc');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1). 저장소 design/mockups/course/ → ../../../public/fonts/, 배포 dist/mockups/course/ → ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>코스 B, 한 접시 한 병</title>
+<meta name="description" content="PICB 저녁 코스 시안 B. 접시마다 쓰인 병 하나가 무대에 서고, 마르게리타 피자 장면만 사진이 무대를 차지한다.">
+<style>
+/* =========================================================
+   코스 B: 한 접시, 한 병
+   - 위: 회차 줄, 제목, 리드, 코스 목록(접시 이름 + 쓰인 병 기호). 목록을 누르면 그 장면으로
+   - 장면 넷이 위에서 아래로. 사진 없는 세 요리는 그 요리에 쓴 병이 무대(5.5)에 서고, 피자만 사진이 무대를 차지한다
+     병 셋: 큰 병 + 이름 글자 / 피자: 큰 사진 + 작은 병(96px). 접시와 병의 크기가 뒤집히는 것이 리듬
+   - 장면마다 짜임이 다르다: 1 머리 → 가운데 무대 → 제품 줄, 2 머리 → 병 오른쪽 무대(제품 글이 병 옆),
+     3 사진 → 머리 → 작은 병 줄, 4 무대 먼저 → 머리 → 제품 줄
+   - 바닥 빛 세기 = 내 선호(5.5: 1, .8, .62, 미기록 .5). 등장 애니메이션 없음(연출 포인트 밖), 움직임은 링크 hover와 모드 전환뿐
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d; --stage: transparent; --mask: #000;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px; --note-h: 32px;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --chrome-top: calc(16px + var(--safe-t));
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms;
+  /* 무대 (5.5 시음 순서 값) */
+  --stage-h: 288px; --bottle-h: 236px; --stage-mark-top: 16px;
+  /* 피자 장면 작은 병 (6장 result-bottle-h 96px와 같은 값) */
+  --plate-bottle-h: 96px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --stage: #ece2d2; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+}
+.is-clean { --note-h: 0px; }
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+.is-static, html.is-static { scroll-behavior: auto; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, h3, p, ol, dl, dd { margin: 0; }
+ol { padding: 0; list-style: none; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; display: inline-block; transition: transform var(--t-fast) var(--ease-out); }
+.only-light { display: none; }
+:root[data-theme="light"] .only-light { display: block; }
+:root[data-theme="light"] .only-dark { display: none; }
+.is-guest .only-member { display: none !important; }
+:root:not(.is-guest) .only-guest { display: none !important; }
+.no-desc .desc { display: none; }
+
+/* 기호 (3.4): 항상 Plex, 원문자는 1.25배 */
+.mk { font-family: var(--f-mark); font-weight: 400; line-height: 1; color: var(--ink); font-feature-settings: "tnum"; }
+.mk-md { font-size: 20px; }
+.mk-md.circled { font-size: 25px; }
+
+/* ---------- 시안 메모 띠 (?clean이면 숨김) ---------- */
+.mock-note {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; height: var(--note-h); padding: 0 var(--g);
+  background: var(--bg-2); font-size: 13px; line-height: 1.5; color: var(--brown); white-space: nowrap; overflow: hidden;
+}
+.mock-note b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.is-clean .mock-note { display: none; }
+
+/* ---------- 머리 (5.2, 5.3): 상단 바 없이 chrome-top. 입장 후 로고, 입장 전 닫기 ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: var(--chrome-top) var(--g) 0; }
+.top-logo { width: 96px; height: auto; }
+.close { min-height: 44px; display: inline-flex; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); text-decoration: none; transition: color var(--t-fast) ease; }
+.close:hover { color: var(--ink); }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* ---------- 머리글과 코스 목록 ---------- */
+main { padding: 0 var(--g) calc(var(--tab-h) + 64px + var(--safe-b)); }
+.is-guest main { padding-bottom: calc(64px + var(--safe-b)); }
+.intro { padding-top: 48px; }
+.when {
+  display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px;
+  font-family: var(--f-en); font-size: 15px; line-height: 1.45; letter-spacing: .02em; color: var(--brown); font-variation-settings: "wdth" 90;
+}
+.when b { font-weight: 500; color: var(--ink); }
+.when i { width: 28px; height: 1px; background: var(--line-2); align-self: center; }
+.intro h1 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.intro h1 span { display: block; }
+.intro h1 em { font-style: normal; font-weight: 500; }
+.lead { margin-top: 12px; max-width: 30ch; font-size: 16px; color: var(--muted); }
+
+.menu { margin-top: 32px; border-top: 1px solid var(--line); }
+.menu a {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; min-height: 64px; padding: 12px 0;
+  border-bottom: 1px solid var(--line); text-decoration: none;
+}
+.menu .dish { display: block; font-size: 17px; line-height: 1.5; letter-spacing: -.01em; color: var(--text); transition: color var(--t-fast) ease; }
+.menu .with { display: block; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.menu .mk { width: 32px; text-align: center; color: var(--muted); transition: color var(--t-fast) ease; }
+.menu a:hover .dish, .menu a:hover .mk { color: var(--ink); }
+.menu a:active { background: var(--wash-2); }
+
+/* ---------- 장면 공통 ---------- */
+.scene { margin-top: 64px; scroll-margin-top: 16px; }
+.scene h2 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.scene .desc { margin-top: 12px; max-width: 32ch; font-size: 16px; line-height: 1.65; color: var(--muted); }
+
+/* 무대 (5.5): 바닥 빛 타원 + 접지. 다크는 면 없음, 라이트는 화면 폭 stage 띠 */
+.stage { position: relative; height: var(--stage-h); display: grid; place-items: end center; padding-bottom: 24px; }
+.stage::before {
+  content: ""; position: absolute; left: var(--fx, 50%); bottom: 6px; width: 300px; height: 52px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--floor) 0%, var(--floor) 38%, transparent 100%); opacity: var(--lux, .5);
+}
+.stage::after {
+  content: ""; position: absolute; left: var(--fx, 50%); bottom: 20px; width: 120px; height: 12px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--shade), transparent); z-index: 1;
+}
+/* 입장 전에는 기록이 없어 모든 병이 미기록 세기 */
+.is-guest .stage::before { opacity: .5; }
+.stage .mark {
+  position: absolute; left: 0; top: var(--stage-mark-top); z-index: 1; font-family: var(--f-mark); font-weight: 200; font-size: 92px;
+  line-height: 1; letter-spacing: -.04em; color: var(--ink); font-feature-settings: "tnum";
+}
+.stage .bottle { position: relative; z-index: 2; height: var(--bottle-h); width: auto; max-width: none; }
+:root[data-theme="light"] .stage { margin: 0 calc(var(--g) * -1); background: var(--stage); }
+:root[data-theme="light"] .stage .mark { left: var(--g); }
+
+/* 제품 줄: 제품명(title) → 영문명 → 특징 한 줄 → 내 선호 → 링크 */
+.prod { margin-top: 24px; }
+.prod-name { font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
+.prod-en { margin-top: 4px; font-family: var(--f-en); font-size: 15px; line-height: 1.45; font-weight: 300; letter-spacing: .02em; color: var(--muted); font-variation-settings: "wdth" 90; }
+.prod-tag { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--text); }
+.mine { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.mine i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.mine b { font-weight: 400; color: var(--ink); }
+.links { display: flex; flex-wrap: wrap; column-gap: 24px; margin-top: 8px; }
+.go {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; line-height: 1.5; color: var(--text); text-decoration: none;
+}
+.go span:first-child { border-bottom: 1px solid var(--line-2); transition: border-color var(--t-fast) ease, color var(--t-fast) ease; }
+.go:hover span:first-child { border-bottom-color: var(--ink); color: var(--ink); }
+.go:hover .arr { transform: translateX(3px); }
+.go:active { transform: scale(.985); }
+.go.buy { color: var(--muted); }
+
+/* ---------- 장면 1: 머리 → 가운데 무대 → 제품 줄 ---------- */
+.s1 .stage { margin-top: 16px; }
+
+/* ---------- 장면 2: 머리 → 병 오른쪽 무대, 제품 글은 병 왼쪽 ---------- */
+.s2 .stage-split {
+  height: auto; min-height: var(--stage-h); margin-top: 16px; display: grid; grid-template-columns: 1fr auto; column-gap: 16px;
+  align-items: end; place-items: initial; padding-bottom: 24px;
+}
+.s2 .stage-split .bottle { align-self: end; justify-self: end; margin-right: 16px; }
+.s2 .split-copy { position: relative; z-index: 2; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 124px; }
+.s2 .split-copy .prod { margin-top: 0; }
+/* 바닥 빛이 병을 따라 오른쪽으로 가므로 무대를 화면 끝까지 넓히고 거기서 자른다 (가로 넘침 없음) */
+.s2 .stage-split, :root[data-theme="light"] .s2 .stage-split { margin-left: calc(var(--g) * -1); margin-right: calc(var(--g) * -1); padding-left: var(--g); padding-right: var(--g); overflow-x: clip; --fx: calc(100% - 79px); }
+.s2 .stage-split .mark { left: var(--g); }
+
+/* ---------- 장면 3: 사진이 무대. 흰 접시와 흰 바탕은 잘라 내고 피자 안쪽만, 위아래는 마스크로 바탕에 녹인다 ---------- */
+.s3 { margin-top: 48px; }
+.plate {
+  position: relative; margin: 0 calc(var(--g) * -1); aspect-ratio: 390 / 360; overflow: hidden; background: var(--bg);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--mask) 16%, var(--mask) 62%, transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, var(--mask) 16%, var(--mask) 62%, transparent 100%);
+}
+/* 원본 1200x1200에서 x 270~1200, y 0~858만 보인다: 폭 1200/930, 왼쪽 -270/930 */
+.plate img { position: absolute; top: 0; left: -29.03%; width: 129.03%; max-width: none; height: auto; }
+/* 열보다 넓은 화면: 좌우 끝도 녹인다 (4.2 hero-fade-side 12%) */
+@media (min-width: 431px) {
+  .plate {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--mask) 16%, var(--mask) 62%, transparent 100%), linear-gradient(90deg, transparent 0, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to bottom, transparent 0, var(--mask) 16%, var(--mask) 62%, transparent 100%), linear-gradient(90deg, transparent 0, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+            mask-composite: intersect;
+  }
+}
+/* 라이트: 아이보리로 녹이면 사진이 뿌옇게 바래 보여 마스크 없이 화면 폭 띠로 자른다 (무대 stage 띠와 같은 문법) */
+:root[data-theme="light"] .plate { -webkit-mask-image: none; mask-image: none; aspect-ratio: 390 / 320; }
+:root[data-theme="light"] .s3 .head3 { margin-top: 24px; }
+.s3 .head3 { margin-top: -8px; position: relative; }
+.pair-row { display: grid; grid-template-columns: 56px 1fr; column-gap: 16px; align-items: end; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.mini { position: relative; display: grid; place-items: end center; height: var(--plate-bottle-h); }
+.mini::after {
+  content: ""; position: absolute; left: 50%; bottom: -3px; width: 48px; height: 5px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--shade), transparent);
+}
+.mini img { position: relative; z-index: 1; height: var(--plate-bottle-h); width: auto; max-width: none; }
+.pair-row .prod { margin-top: 0; }
+.pair-row .prod-name { display: flex; align-items: baseline; gap: 12px; }
+.pair-row .links { grid-column: 1 / -1; margin-top: 12px; }
+
+/* ---------- 장면 4: 무대 먼저 → 머리 → 제품 줄 ---------- */
+.s4 .stage { --stage-h: 312px; }
+.s4 h2 { margin-top: 24px; }
+
+/* ---------- 끝 ---------- */
+.outro { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); }
+.outro p { font-size: 15px; line-height: 1.6; color: var(--muted); }
+.outro .mk { color: var(--text); }
+.outro .links { margin-top: 4px; }
+
+/* ---------- 하단 탭 4칸 (5.10) ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(var(--tab-h) + var(--safe-b)); padding-bottom: var(--safe-b); background: var(--bg); border-top: 1px solid var(--line); }
+.is-guest .tabs { display: none; }
+.tabs a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
+.tabs a > span { position: relative; }
+.tabs small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 1.5; color: var(--dim); white-space: nowrap; }
+.tabs a.has-sub > span { top: -9px; }
+.tabs a[aria-current="page"] { color: var(--ink); }
+.tabs a[aria-current="page"] small { color: var(--muted); }
+.tabs a[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; height: 1px; transform: translateX(-50%); background: var(--ink); }
+.tabs a:hover { color: var(--ink); }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--tab-h) + 12px + var(--safe-b)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) var(--ease-light), transform var(--t-base) var(--ease-light);
+}
+.is-guest .toast { bottom: calc(16px + var(--safe-b)); }
+.toast.is-on { opacity: 1; transform: none; }
+
+/* 시안 전용 상태 전환 (?static, ?clean이면 숨김) */
+.mock-states { margin-top: 48px; display: flex; flex-wrap: wrap; column-gap: 16px; font-size: 13px; color: var(--dim); }
+.mock-states a { display: inline-flex; align-items: center; min-height: 44px; }
+.is-static .mock-states, .is-clean .mock-states { display: none; }
+</style>
+</head>
+<body>
+<!-- kind: product (시음회 웹앱 안의 한 화면). 확정 DESIGN.md 토큰만 사용. 스킬의 deal(팔레트, 서체, 히어로, 모먼트)은 프로젝트 제약으로 건너뜀(b.md 6절)
+     picture: 자사 병 누끼 3장(무대) + PICB 마르게리타 피자 사진 1장(무대) + 작은 병 1장. 스톡 없음 | moment: 없음(연출 포인트 4곳 밖) -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <p class="mock-note"><span><b>코스 B</b>한 접시, 한 병</span><span>요리 설명은 예시 자리표시</span></p>
+
+  <header class="top">
+    <img class="top-logo only-dark only-member" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+    <img class="top-logo only-light only-member" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE" loading="lazy">
+    <a class="close only-guest" href="#/e/20261208-picb" data-mock="입장 화면으로 돌아갑니다">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>입장 화면으로
+    </a>
+    <button type="button" class="theme-btn" id="theme-btn">
+      <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg><span>밝게<span class="sr-only"> 보기</span></span></span>
+      <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg><span>어둡게<span class="sr-only"> 보기</span></span></span>
+    </button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <header class="intro">
+      <p class="when"><b><time datetime="2026-12-08T19:00:00+09:00">12.8 TUE 19:00</time></b><i aria-hidden="true"></i>PICB</p>
+      <h1><span>접시마다</span><span><em>한 병씩</em></span></h1>
+      <p class="lead">PICB 저녁 코스 네 접시에 오늘 시음하는 병이 하나씩 쓰입니다</p>
+    </header>
+
+    <nav class="menu" aria-label="코스 순서">
+      <ol>
+        <li><a href="#c1"><span><span class="dish">구운 단감과 비트 샐러드</span><span class="with">바실라키스 EG200</span></span><span class="mk mk-md circled" aria-hidden="true">③</span></a></li>
+        <li><a href="#c2"><span><span class="dish">닭다리살 콩피</span><span class="with">카스텔리 이오티 화이트</span></span><span class="mk mk-md" aria-hidden="true">B</span></a></li>
+        <li><a href="#c3"><span><span class="dish">마르게리타 피자</span><span class="with">바실라키스 MG200</span></span><span class="mk mk-md circled" aria-hidden="true">②</span></a></li>
+        <li><a href="#c4"><span><span class="dish">바닐라 아이스크림과 곶감, 늙은호박</span><span class="with">트로피코 4Drops</span></span><span class="mk mk-md circled" aria-hidden="true">①</span></a></li>
+      </ol>
+    </nav>
+
+    <!-- 장면 1: 머리 → 가운데 무대 → 제품 줄 -->
+    <section class="scene s1" id="c1" aria-labelledby="c1-h" data-product="vassilakis-eg200">
+      <h2 id="c1-h">구운 단감과 비트 샐러드</h2>
+      <p class="desc" data-placeholder>구운 단감과 비트 위에 마지막으로 둘러 냅니다</p>
+      <div class="stage" style="--lux: 1">
+        <span class="mark" aria-hidden="true">③</span>
+        <img class="bottle" src="../assets/bottle-vassilakis-eg200.webp" width="228" height="549" alt="바실라키스 EG200 병" loading="lazy">
+      </div>
+      <div class="prod">
+        <p class="prod-name"><span class="sr-only">③ </span>바실라키스 EG200</p>
+        <p class="prod-en" lang="en">Vassilakis Estate EG200 Early Harvest</p>
+        <p class="prod-tag">초록 올리브의 싱그러운 쌉싸름</p>
+        <p class="mine only-member"><span>내 선호</span><i aria-hidden="true"></i><b>매우 좋음</b></p>
+        <div class="links">
+          <a class="go only-member" href="#/e/20261208-picb/tasting/vassilakis-eg200" data-mock="③ 바실라키스 EG200 상세로 갑니다"><span>제품 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">, ③ 바실라키스 EG200</span></a>
+          <a class="go buy" href="https://vanaplace.com/shop_view/?idx=3&amp;utm_source=tasting&amp;utm_medium=qr&amp;utm_campaign=20261208_picb&amp;utm_content=course" target="_blank" rel="noopener"><span>구매하기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 바실라키스 EG200, 새 탭에서 열림</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 장면 2: 머리 → 병 오른쪽 무대, 제품 글이 병 옆 -->
+    <section class="scene s2" id="c2" aria-labelledby="c2-h" data-product="castelli-white">
+      <h2 id="c2-h">닭다리살 콩피</h2>
+      <p class="desc" data-placeholder>천천히 익힌 닭다리살 곁에 소스처럼 곁들입니다</p>
+      <div class="stage stage-split" style="--lux: .5">
+        <span class="mark" aria-hidden="true">B</span>
+        <div class="split-copy">
+          <div class="prod">
+            <p class="prod-name"><span class="sr-only">B </span>카스텔리 이오티 화이트</p>
+            <p class="prod-tag">살구와 배를 닮은 밝은 산미</p>
+            <div class="links">
+              <a class="go only-member" href="#/e/20261208-picb/tasting/castelli-white" data-mock="B 카스텔리 이오티 화이트 상세로 갑니다"><span>제품 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">, B 카스텔리 이오티 화이트</span></a>
+              <a class="go buy" href="https://vanaplace.com/shop_view/?idx=27&amp;utm_source=tasting&amp;utm_medium=qr&amp;utm_campaign=20261208_picb&amp;utm_content=course" target="_blank" rel="noopener"><span>구매하기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 카스텔리 이오티 화이트, 새 탭에서 열림</span></a>
+            </div>
+          </div>
+        </div>
+        <img class="bottle" src="../assets/bottle-castelli-white.webp" width="396" height="1200" alt="카스텔리 이오티 화이트 병" loading="lazy">
+      </div>
+    </section>
+
+    <!-- 장면 3: 사진이 무대 → 머리 → 작은 병 줄 -->
+    <section class="scene s3" id="c3" aria-labelledby="c3-h" data-product="vassilakis-mg200">
+      <div class="plate">
+        <img src="../assets/scene-picb-pizza.webp" width="1200" height="1200" alt="흰 접시에 담긴 마르게리타 피자. 토마토소스와 녹은 모차렐라 위에 바질 잎이 올라가 있다." loading="lazy">
+      </div>
+      <div class="head3">
+        <h2 id="c3-h">마르게리타 피자</h2>
+        <p class="desc" data-placeholder>구워 나온 피자 위에 한 바퀴 둘러 냅니다</p>
+      </div>
+      <div class="pair-row">
+        <div class="mini"><img src="../assets/bottle-vassilakis-mg200.webp" width="232" height="545" alt="" loading="lazy"></div>
+        <div class="prod">
+          <p class="prod-name"><span class="mk mk-md circled" aria-hidden="true">②</span><span><span class="sr-only">② </span>바실라키스 MG200</span></p>
+          <p class="prod-tag">부드럽고 둥근, 매일 곁에 두는 맛</p>
+          <p class="mine only-member"><span>내 선호</span><i aria-hidden="true"></i><b>좋음</b></p>
+        </div>
+        <div class="links">
+          <a class="go only-member" href="#/e/20261208-picb/tasting/vassilakis-mg200" data-mock="② 바실라키스 MG200 상세로 갑니다"><span>제품 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">, ② 바실라키스 MG200</span></a>
+          <a class="go buy" href="https://vanaplace.com/shop_view/?idx=4&amp;utm_source=tasting&amp;utm_medium=qr&amp;utm_campaign=20261208_picb&amp;utm_content=course" target="_blank" rel="noopener"><span>구매하기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 바실라키스 MG200, 새 탭에서 열림</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 장면 4: 무대 먼저 → 머리 → 제품 줄 -->
+    <section class="scene s4" id="c4" aria-labelledby="c4-h" data-product="trofico-4drops">
+      <div class="stage" style="--lux: .62">
+        <span class="mark" aria-hidden="true">①</span>
+        <img class="bottle" src="../assets/bottle-trofico.webp" width="482" height="1200" alt="트로피코 4Drops 병" loading="lazy">
+      </div>
+      <h2 id="c4-h">바닐라 아이스크림과 곶감, 늙은호박</h2>
+      <p class="desc" data-placeholder>아이스크림 위에 몇 방울 떨어뜨려 냅니다</p>
+      <div class="prod">
+        <p class="prod-name"><span class="sr-only">① </span>트로피코 4Drops</p>
+        <p class="prod-en" lang="en">Trofico 4Drops Extra Virgin Olive Oil</p>
+        <p class="prod-tag">풀 내음 뒤로 번지는 은은한 과일 향</p>
+        <p class="mine only-member"><span>내 선호</span><i aria-hidden="true"></i><b>보통</b></p>
+        <div class="links">
+          <a class="go only-member" href="#/e/20261208-picb/tasting/trofico-4drops" data-mock="① 트로피코 4Drops 상세로 갑니다"><span>제품 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">, ① 트로피코 4Drops</span></a>
+          <a class="go buy" href="https://vanaplace.com/shop_view/?idx=1&amp;utm_source=tasting&amp;utm_medium=qr&amp;utm_campaign=20261208_picb&amp;utm_content=course" target="_blank" rel="noopener"><span>500ml 구매하기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 트로피코 4Drops, 새 탭에서 열림</span></a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="outro">
+      <p><span class="mk">A</span> 발레리 다크와 <span class="mk">C</span> 카스텔리 이오티 다크는 코스 없이 시음으로만 맛봅니다</p>
+      <div class="links only-member">
+        <a class="go" href="#/e/20261208-picb/tasting" data-mock="시음 순서로 갑니다"><span>시음 순서로</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      </div>
+    </footer>
+
+    <p class="mock-states" aria-label="시안 상태 전환">
+      <a href="?">입장 후</a><a href="?state=guest">입장 전</a><a href="?desc=0">설명 없음</a><a href="?theme=light">밝게 강제</a><a href="?static">움직임 없음</a>
+    </p>
+  </main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <a href="#/e/20261208-picb/tasting" data-mock="시음 순서로 갑니다"><span>시음</span></a>
+    <a href="#main" aria-current="page"><span>코스</span></a>
+    <a href="#/e/20261208-picb/results" class="has-sub" data-mock="결과 화면으로 갑니다"><span aria-hidden="true">결과<small>오일 열림</small></span><span class="sr-only">결과, 오일 열림</span></a>
+    <a href="#/e/20261208-picb/records" data-mock="내 기록으로 갑니다"><span>내 기록</span></a>
+  </nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+(function () {
+  var h = document.documentElement;
+  /* 모드 버튼 (5.3): 저장 + 메타 갱신 + 크로스페이드 */
+  document.getElementById('theme-btn').addEventListener('click', function () {
+    var next = h.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    if (!h.classList.contains('is-static')) {
+      h.classList.add('theme-fade');
+      setTimeout(function () { h.classList.remove('theme-fade'); }, 320);
+    }
+    h.setAttribute('data-theme', next);
+    document.querySelector('meta[name="color-scheme"]').content = next;
+    document.querySelector('meta[name="theme-color"]').content = next === 'light' ? '#f9f1e8' : '#1c1d14';
+    try { localStorage.setItem('vp-theme', next); } catch (e) {}
+  });
+
+  /* 시안: 앱 안 이동은 토스트로 흉내 */
+  var toastEl = document.getElementById('toast'), timer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    clearTimeout(timer);
+    timer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2200);
+  }
+  document.querySelectorAll('[data-mock]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); toast(a.getAttribute('data-mock')); });
+  });
+
+  /* 코스 목록: 장면으로 이동 후 그 장면 제목에 포커스 (스크롤은 CSS smooth, 움직임 줄이기는 즉시) */
+  document.querySelectorAll('.menu a').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var sec = document.querySelector(a.getAttribute('href'));
+      if (!sec) return;
+      e.preventDefault();
+      sec.scrollIntoView({ block: 'start' });
+      var hd = sec.querySelector('h2');
+      hd.setAttribute('tabindex', '-1');
+      hd.focus({ preventScroll: true });
+      history.replaceState(null, '', location.search + a.getAttribute('href'));
+    });
+  });
+})();
+</script>
+</body>
+</html>

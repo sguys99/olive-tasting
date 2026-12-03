@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용)
+     상태: ?state=guest(입장 전 손님, 탭 없음), ?desc=0(요리 설명 없음), ?static(움직임 없음), ?clean(시안 메모 숨김) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+    if (q.has('clean')) h.classList.add('is-clean');
+    if (q.get('state') === 'guest') h.classList.add('is-guest');
+    if (q.get('desc') === '0') h.classList.add('no-desc');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/course/ → ../../../public/fonts/, 배포(dist/mockups/course/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(새 문구)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<title>코스 C, 잔에서 접시로</title>
+<meta name="description" content="코스 페이지 시안 C. 시음 순서 6개 기호가 코스 네 접시로 이어지는 대응을 위쪽 레일에 두고, 접시마다 그 병에 준 내 선호를 잇는다.">
+<style>
+/* Hallmark · v2.0.0 · theme: custom (by request: 확정 DESIGN.md 캔들라이트 확장) · idea: "잔에서 접시로, 시음 기호 6개가 코스 번호 4개로 내려간다" · vibe: "올리브 블랙, 아이보리 글자, 괘선과 여백뿐" · paper: #1c1d14 olive black · ink: #f9f1e8 ivory · accent: gold #eaaf06, 내 선호 옆 6px 점에만 (posture: restrained) · faces: IBM Plex Sans KR (Tasting KR 서브셋), Bricolage Grotesque (숫자) · shape: app screen (탭 화면 하나) · posture: left-biased · surface: absolute · axes: dark/grotesk/achromatic-gold-dot · nav: 하단 탭 4칸, 손님은 왼쪽 위 닫기 · footer: none (하단 탭) · hero: 제목 두 줄과 시음 기호에서 코스 번호로 내려가는 대응 레일, 등장 연출 없음 · signature: ①②③ | A B C 레일, 쓰이는 넷은 줄기를 타고 코스 번호로 내려가고 A, C는 dim으로 남는다 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V3 · weakest: V, 서체와 색과 괘선은 확정 DESIGN.md가 정한 조건이라 바꾸지 않고 차이는 레일 대응과 접시마다 이어지는 내 기록으로 만들었다 */
+/* Hallmark · waive 9 · 12.8 TUE 19:00 · DESIGN.md 3.2와 10장이 날짜 줄 대문자를 포스터 표기 예외로 확정했고 내 기록, 결과 화면 머리와 같은 줄이다 */
+/* Hallmark · waive 12 · 1280 첫 화면 · 이 페이지는 390px 휴대폰 전용 탭 화면이고 데스크톱은 폭 430px 가운데 배치만 한다 (DESIGN.md 4.2) */
+/* Hallmark · dismissed 26b · the page holds only links and the theme button, none of which can be disabled; the locked results tab state lives in the shipped BottomTab component (DESIGN.md 5.10) */
+/* Hallmark · answered F-entrance · 이 페이지는 연출 포인트 4곳 밖이라 등장 연출이 없고 모드 전환과 링크 상태 변화만 180~260ms로 움직인다 */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --mask: #000;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px; --note-h: 32px;
+  --chrome-top: calc(16px + env(safe-area-inset-top));
+  --when-rule-w: 28px;
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms;
+  /* 이 페이지의 컴포넌트 상수 (DESIGN.md 4.1 "요소 고유 치수") */
+  --map-col: 44px;        /* 레일 기호 칸, 터치 최소 44px (5.4 레일 버튼과 같은 폭) */
+  --map-stem: 16px;       /* 기호에서 코스 번호로 내려가는 줄기 */
+  --map-key: 32px;        /* 줄 이름 칸 "시음", "코스" */
+  --course-no-w: 40px;    /* 코스 번호 칸 */
+  --strip-h: 112px;       /* 피자 띠 높이 (342px 폭에서 약 3:1) */
+  --strip-fade: 4%;       /* 다크에서 띠 위아래 끝을 바탕에 녹이는 마스크 폭 (가장자리 4px 남짓) */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --strip-fade: 0%;
+}
+.is-clean { --note-h: 0px; }
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; scroll-padding-bottom: 132px; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, p, ol, dl, dd { margin: 0; }
+ol { padding: 0; list-style: none; }
+h1, h2 { text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+p { text-wrap: pretty; }
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.m { font-family: var(--f-mark); font-weight: 400; line-height: 1; color: var(--ink); }
+
+/* ---------- 시안 메모 띠: 제품 화면이 아니라 비교용 표시. ?clean이면 숨김 ---------- */
+.mock-note {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; height: var(--note-h); padding: 0 var(--g);
+  background: var(--bg-2); font-size: 13px; line-height: 1.5; color: var(--brown); white-space: nowrap; overflow: hidden;
+}
+.mock-note b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.is-clean .mock-note { display: none; }
+
+/* ---------- 머리 (5.2, 5.3): 상단 바 없이 chrome-top. 모드 버튼은 내 기록, 결과와 같은 자리 ---------- */
+.chrome { display: flex; justify-content: space-between; align-items: center; padding: var(--chrome-top) var(--g) 0; }
+.close { display: none; min-height: 44px; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); text-decoration: none; transition: color var(--t-fast) ease; }
+.close:hover { color: var(--ink); }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.is-guest .close { display: inline-flex; }
+.theme-btn { display: inline-grid; margin-left: auto; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+main { padding: 32px var(--g) calc(var(--tab-h) + 64px + env(safe-area-inset-bottom)); }
+.is-guest main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.when { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; font-family: var(--f-en); font-size: 15px; line-height: 1.45; letter-spacing: .02em; color: var(--brown); font-variation-settings: "wdth" 90; }
+.when time { font-weight: 500; color: var(--ink); }
+.when i { flex: none; width: var(--when-rule-w); height: 1px; background: var(--line-2); align-self: center; }
+h1 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.lead span { display: block; }
+.lead { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--muted); }
+
+/* ---------- 잔에서 접시로: 대응 레일 (5.4 언어 확장) ----------
+   윗줄 "시음" 6개 기호(시음 순서, 오일과 발사믹 사이 1px x 18px line-2), 아랫줄 "코스" 번호
+   쓰이는 기호는 ink + 16px 줄기 + 코스 번호. 쓰이지 않는 A, C는 dim, 줄기와 번호 없음
+   레일은 선호를 보여 주지 않는다 (5.4 규칙 유지). 선호는 각 접시 아래 내 기록 줄이 맡는다 */
+.map { margin-top: 32px; display: flex; align-items: flex-start; margin-left: -4px; }
+.map-key { flex: none; width: var(--map-key); display: grid; grid-template-rows: var(--map-col) var(--map-stem) 32px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.map-key span { align-self: center; }
+.map-col { flex: none; width: var(--map-col); display: grid; grid-template-rows: var(--map-col) var(--map-stem) 32px; justify-items: center; text-decoration: none; }
+.map-col .m { align-self: center; font-size: 20px; }
+.map-col .m.c { font-size: 25px; }
+.map-col .stem { width: 1px; height: 100%; background: var(--line-2); transition: background-color var(--t-fast) ease; }
+.map-col .no { align-self: center; font-family: var(--f-en); font-size: 22px; line-height: 1; letter-spacing: -.02em; color: var(--ink); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; }
+a.map-col:hover .stem { background: var(--ink); }
+a.map-col:active { background: var(--wash-2); }
+.map-col.is-off .m { color: var(--dim); }
+.map-sep { flex: none; position: relative; width: 17px; height: var(--map-col); }
+.map-sep::before { content: ""; position: absolute; left: 8px; top: 50%; width: 1px; height: 18px; transform: translateY(-50%); background: var(--line-2); }
+.map-note { margin-top: 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.map-note .m { font-size: 13px; color: var(--muted); }
+.map-note .m.c { font-size: 16px; }
+
+/* ---------- 코스 네 접시 ----------
+   위쪽 1px line 괘선 + 여백(5.1). 왼쪽 코스 번호(numeral) 칸, 오른쪽 요리 이름(title)
+   그 아래 설명(예시 자리표시, ?desc=0이면 없음), 이 접시의 병(기호 + 제품명 + 특징 한 줄), 내 기록 줄 */
+.courses { margin-top: 48px; }
+.course { display: grid; grid-template-columns: var(--course-no-w) minmax(0, 1fr); column-gap: 12px; padding: 20px 0 40px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.course:last-child { padding-bottom: 0; }
+.course > .no { padding-top: 4px; font-family: var(--f-en); font-size: 22px; line-height: 1; letter-spacing: -.02em; color: var(--ink); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; }
+.course > div { grid-column: 2; min-width: 0; }
+.course h2 { font-size: 25px; line-height: 1.3; font-weight: 400; letter-spacing: -.025em; color: var(--ink); }
+.desc { margin-top: 12px; font-size: 16px; line-height: 1.7; color: var(--text); }
+.no-desc .desc { display: none; }
+
+/* 이 접시의 병: 기호는 코스 번호 칸에 매단다. 레일에서 기호 아래로 번호가 내려갔듯, 접시에서는 번호 아래에 기호가 온다
+   왼쪽 끝은 gutter와 요리 이름 두 줄만 남는다 */
+.course > .bottle { grid-column: 1 / -1; display: grid; grid-template-columns: var(--course-no-w) minmax(0, 1fr); column-gap: 12px; margin-top: 24px; }
+.bottle > * { grid-column: 2; min-width: 0; }
+.bottle > .m { grid-column: 1; grid-row: 1; align-self: baseline; font-size: 18px; line-height: 1.5; }
+.bottle > .m.c { font-size: 22px; line-height: 1.2; }
+.bottle-name { grid-row: 1; font-size: 16px; line-height: 1.5; font-weight: 500; letter-spacing: -.005em; color: var(--ink); }
+.bottle-tag { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+/* 내 기록 줄 (5.13 언어): 왼쪽 gold 6px 점 + 선호, 오른쪽 기록 이동 링크. 기록 전이면 "아직 기록 전입니다" + "이 병 기록하기"
+   손님(?state=guest)은 내 기록 없이 "제품 보기" 하나 */
+.mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; margin-top: 12px; }
+.pref { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; line-height: 1.5; color: var(--ink); }
+.pref i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.pref.is-none { font-size: 15px; color: var(--muted); }
+.go { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; line-height: 1.5; color: var(--text); text-decoration: none; }
+.go span { border-bottom: 1px solid var(--line-2); transition: border-color var(--t-fast) ease, color var(--t-fast) ease; }
+.go:hover span { border-bottom-color: var(--ink); color: var(--ink); }
+.only-guest { display: none; }
+.is-guest .only-member { display: none; }
+.is-guest .only-guest { display: inline-flex; }
+
+/* ---------- 피자 띠: 3번 접시 안 가로로 긴 크롭 ----------
+   흰 접시와 흰 배경이 보이지 않게 피자 가운데만 남긴다(110% 폭, 위로 28% 당김). 오버레이, 그라데이션 덧칠 없음
+   다크에서는 위아래 12%만 마스크로 바탕에 녹여 밝은 사각형이 떠 보이지 않게, 라이트는 그대로 */
+.strip { grid-column: 1 / -1; position: relative; height: var(--strip-h); margin: 20px 0 0; overflow: hidden; background: var(--bg);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, var(--mask) var(--strip-fade), var(--mask) calc(100% - var(--strip-fade)), transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, var(--mask) var(--strip-fade), var(--mask) calc(100% - var(--strip-fade)), transparent 100%); }
+.strip img { position: absolute; left: -5%; top: 0; width: 110%; max-width: none; height: auto; transform: translateY(-33%); }
+.strip + div .desc { margin-top: 20px; }
+
+/* ---------- 하단 탭 (5.10): 4칸 시음, 코스, 결과, 내 기록. 손님은 없음 ---------- */
+.tabs { bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs a { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
+.tabs a:hover { color: var(--ink); }
+.tabs a:focus-visible { outline-offset: -3px; }
+.tabs a[aria-current="page"] { color: var(--ink); }
+.tabs a[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; height: 1px; background: var(--ink); transform: translateX(-50%); }
+.tabs .lab { position: relative; }
+.tabs small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; line-height: 1.5; color: var(--dim); }
+.is-guest .tabs { display: none; }
+
+/* ---------- 시안 메모 (본문 아래, 제품 화면 아님) ---------- */
+.mock-notes { margin: 64px calc(var(--g) * -1) 0; padding: 20px var(--g) 24px; background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock-notes h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock-notes ul { margin: 8px 0 0; padding-left: 16px; }
+.mock-notes li + li { margin-top: 4px; }
+.mock-notes a { color: var(--text); }
+.is-clean .mock-notes { display: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <p class="mock-note" aria-hidden="true"><span><b>시안 C</b>잔에서 접시로</span><span>요리 설명은 예시 자리표시</span></p>
+  <div class="chrome">
+    <a class="close" href="#/e/20261208-picb">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>
+      <span>입장 화면으로</span>
+    </a>
+    <button type="button" class="theme-btn" data-theme-toggle>
+      <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+      <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+    </button>
+  </div>
+
+  <main id="main">
+    <header>
+      <p class="when"><time datetime="2026-12-08T19:00:00+09:00">12.8 TUE 19:00</time><i aria-hidden="true"></i>PICB</p>
+      <h1>잔에서 접시로</h1>
+      <p class="lead"><span>시음한 6병 가운데 4병이</span> <span>오늘 저녁 네 접시에 하나씩 들어갑니다</span></p>
+    </header>
+
+    <!-- 대응 레일: 시음 순서 ①②③ | A B C → 코스 번호. 누르면 그 접시로 -->
+    <nav class="map" aria-label="시음 순서와 코스">
+      <div class="map-key" aria-hidden="true"><span>시음</span><i></i><span>코스</span></div>
+      <a class="map-col" href="#course-4" aria-label="① 트로피코 4Drops, 코스 4 바닐라 아이스크림과 곶감, 늙은호박">
+        <span class="m c" aria-hidden="true">①</span><i class="stem" aria-hidden="true"></i><span class="no" aria-hidden="true">4</span></a>
+      <a class="map-col" href="#course-3" aria-label="② 바실라키스 MG200, 코스 3 마르게리타 피자">
+        <span class="m c" aria-hidden="true">②</span><i class="stem" aria-hidden="true"></i><span class="no" aria-hidden="true">3</span></a>
+      <a class="map-col" href="#course-1" aria-label="③ 바실라키스 EG200, 코스 1 구운 단감과 비트 샐러드">
+        <span class="m c" aria-hidden="true">③</span><i class="stem" aria-hidden="true"></i><span class="no" aria-hidden="true">1</span></a>
+      <i class="map-sep" aria-hidden="true"></i>
+      <span class="map-col is-off" aria-hidden="true"><span class="m">A</span></span>
+      <a class="map-col" href="#course-2" aria-label="B 카스텔리 이오티 화이트, 코스 2 닭다리살 콩피">
+        <span class="m" aria-hidden="true">B</span><i class="stem" aria-hidden="true"></i><span class="no" aria-hidden="true">2</span></a>
+      <span class="map-col is-off" aria-hidden="true"><span class="m">C</span></span>
+    </nav>
+    <p class="map-note"><span class="m">A</span> 발레리 다크와 <span class="m">C</span> 카스텔리 이오티 다크는 시음으로만 만나는 병입니다</p>
+
+    <ol class="courses" aria-label="코스 네 접시">
+      <li class="course" id="course-1">
+        <span class="no" aria-hidden="true">1</span>
+        <div>
+          <h2><span class="sr-only">코스 1, </span>구운 단감과 비트 샐러드</h2>
+          <p class="desc">구운 단감과 비트 위에 마지막으로 둘러 풋풋한 쌉싸름을 더합니다.</p>
+        </div>
+        <div class="bottle">
+            <span class="m c" aria-hidden="true">③</span>
+            <p class="bottle-name"><span class="sr-only">③ </span>바실라키스 EG200</p>
+            <p class="bottle-tag">초록 올리브의 싱그러운 쌉싸름</p>
+            <div class="mine">
+              <p class="pref only-member"><i aria-hidden="true"></i><span class="sr-only">내 선호 </span>매우 좋음</p>
+              <a class="go only-member" href="#/e/20261208-picb/tasting/vassilakis-eg200" aria-label="제품 보기, ③ 바실라키스 EG200"><span>제품 보기</span></a>
+              <a class="go only-guest" href="#/e/20261208-picb/tasting/vassilakis-eg200" aria-label="제품 보기, ③ 바실라키스 EG200"><span>제품 보기</span></a>
+            </div>
+        </div>
+      </li>
+
+      <li class="course" id="course-2">
+        <span class="no" aria-hidden="true">2</span>
+        <div>
+          <h2><span class="sr-only">코스 2, </span>닭다리살 콩피</h2>
+          <p class="desc">기름진 콩피 곁에 소스로 두어 밝은 산미로 입안을 정리합니다.</p>
+        </div>
+        <div class="bottle">
+            <span class="m" aria-hidden="true">B</span>
+            <p class="bottle-name"><span class="sr-only">B </span>카스텔리 이오티 화이트</p>
+            <p class="bottle-tag">살구와 배를 닮은 밝은 산미</p>
+            <div class="mine">
+              <p class="pref only-member"><i aria-hidden="true"></i><span class="sr-only">내 선호 </span>좋음</p>
+              <a class="go only-member" href="#/e/20261208-picb/tasting/castelli-white" aria-label="제품 보기, B 카스텔리 이오티 화이트"><span>제품 보기</span></a>
+              <a class="go only-guest" href="#/e/20261208-picb/tasting/castelli-white" aria-label="제품 보기, B 카스텔리 이오티 화이트"><span>제품 보기</span></a>
+            </div>
+        </div>
+      </li>
+
+      <li class="course" id="course-3">
+        <span class="no" aria-hidden="true">3</span>
+        <div>
+          <h2><span class="sr-only">코스 3, </span>마르게리타 피자</h2>
+        </div>
+        <figure class="strip">
+          <img src="../assets/scene-picb-pizza.webp" width="1200" height="1200" alt="PICB 마르게리타 피자. 토마토 소스 위에 모차렐라와 바질 잎이 올라가 있습니다." loading="lazy" decoding="async">
+        </figure>
+        <div>
+          <p class="desc">구워 나온 피자 위에 둘러 토마토와 치즈 맛을 둥글게 잇습니다.</p>
+        </div>
+        <div class="bottle">
+            <span class="m c" aria-hidden="true">②</span>
+            <p class="bottle-name"><span class="sr-only">② </span>바실라키스 MG200</p>
+            <p class="bottle-tag">부드럽고 둥근, 매일 곁에 두는 맛</p>
+            <div class="mine">
+              <p class="pref is-none only-member">아직 기록 전입니다</p>
+              <a class="go only-member" href="#/e/20261208-picb/tasting" aria-label="이 병 기록하기, ② 바실라키스 MG200"><span>이 병 기록하기</span></a>
+              <a class="go only-guest" href="#/e/20261208-picb/tasting/vassilakis-mg200" aria-label="제품 보기, ② 바실라키스 MG200"><span>제품 보기</span></a>
+            </div>
+        </div>
+      </li>
+
+      <li class="course" id="course-4">
+        <span class="no" aria-hidden="true">4</span>
+        <div>
+          <h2><span class="sr-only">코스 4, </span>바닐라 아이스크림과 곶감, 늙은호박</h2>
+          <p class="desc">아이스크림 위에 몇 방울 떨어뜨려 은은한 과일 향을 얹습니다.</p>
+        </div>
+        <div class="bottle">
+            <span class="m c" aria-hidden="true">①</span>
+            <p class="bottle-name"><span class="sr-only">① </span>트로피코 4Drops</p>
+            <p class="bottle-tag">풀 내음 뒤로 번지는 은은한 과일 향</p>
+            <div class="mine">
+              <p class="pref only-member"><i aria-hidden="true"></i><span class="sr-only">내 선호 </span>보통</p>
+              <a class="go only-member" href="#/e/20261208-picb/tasting/trofico-4drops" aria-label="제품 보기, ① 트로피코 4Drops"><span>제품 보기</span></a>
+              <a class="go only-guest" href="#/e/20261208-picb/tasting/trofico-4drops" aria-label="제품 보기, ① 트로피코 4Drops"><span>제품 보기</span></a>
+            </div>
+        </div>
+      </li>
+    </ol>
+
+    <aside class="mock-notes" aria-label="시안 메모">
+      <h2>시안 C 메모</h2>
+      <ul>
+        <li>요리 설명 네 줄은 예시 자리표시입니다. 운영팀 문구를 받으면 바꿉니다.</li>
+        <li>내 기록은 가짜 값입니다. ③ 매우 좋음, B 좋음, ② 기록 전, ① 보통.</li>
+        <li>상태: <a href="?">기본</a>, <a href="?state=guest">손님</a>, <a href="?desc=0">설명 없음</a>, <a href="?theme=light">밝게</a>, <a href="?static">움직임 없음</a></li>
+      </ul>
+    </aside>
+  </main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <a href="#/e/20261208-picb/tasting"><span class="lab">시음</span></a>
+    <a href="#/e/20261208-picb/course" aria-current="page"><span class="lab">코스</span></a>
+    <a href="#/e/20261208-picb/results"><span class="lab" aria-hidden="true">결과<small>오일 열림</small></span><span class="sr-only">결과, 오일 열림</span></a>
+    <a href="#/e/20261208-picb/records"><span class="lab">내 기록</span></a>
+  </nav>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var calm = function () { return root.classList.contains('is-static'); };
+  /* 모드 버튼 (5.3): 저장 + 메타 갱신 + 크로스페이드 */
+  document.querySelector('[data-theme-toggle]').addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    if (!calm()) { root.classList.add('theme-fade'); setTimeout(function () { root.classList.remove('theme-fade'); }, 320); }
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('vp-theme', next); } catch (e) {}
+    document.querySelector('meta[name="color-scheme"]').content = next;
+    document.querySelector('meta[name="theme-color"]').content = next === 'light' ? '#f9f1e8' : '#1c1d14';
+  });
+  /* 레일에서 접시로: 해시 라우터와 겹치지 않게 스크립트로 이동하고 접시 제목에 포커스 */
+  document.querySelectorAll('a.map-col').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var el = document.querySelector(a.getAttribute('href'));
+      if (!el) return;
+      e.preventDefault();
+      el.scrollIntoView({ block: 'start', behavior: calm() ? 'instant' : 'smooth' });
+      var h = el.querySelector('h2'); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true });
+    });
+  });
+  /* 시안 안 링크(앱 경로)는 이동하지 않는다 */
+  document.querySelectorAll('a[href^="#/"]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); });
+  });
+  /* 시안 메모 상태 링크는 ?clean 등 현재 값을 지킨다 */
+  var q = new URLSearchParams(location.search);
+  document.querySelectorAll('.mock-notes a').forEach(function (a) {
+    var n = new URLSearchParams(a.getAttribute('href').slice(1));
+    if (q.has('clean')) n.set('clean', '');
+    a.setAttribute('href', '?' + n.toString().replace(/=(&|$)/g, '$1'));
+  });
+})();
+</script>
+</body>
+</html>
