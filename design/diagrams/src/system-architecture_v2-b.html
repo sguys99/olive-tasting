@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시스템 구성도 B</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #1c1d14;
+    --card: #25261b;
+    --line: #3a3b2d;
+    --line-2: #55563f;
+    --ink: #f9f1e8;
+    --text: #e2d8c9;
+    --muted: #b3ae92;
+    --hint: #8a866e;
+    --gold: #eaaf06;
+    --font: 'Pretendard Variable', Pretendard, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--bg); overflow-x: clip; }
+  body { font-family: var(--font); color: var(--text); letter-spacing: -0.01em; word-break: keep-all; }
+  .canvas { position: relative; width: 1600px; height: 960px; background: var(--bg); }
+  .abs { position: absolute; }
+  svg.wires { position: absolute; inset: 0; width: 1600px; height: 960px; }
+  .lane-rule { stroke: var(--line); stroke-width: 1; }
+  .save { stroke: var(--gold); stroke-width: 2; fill: none; }
+  .read { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .h-gold { fill: var(--gold); }
+  .h-ink { fill: var(--ink); }
+
+  h1 { font-size: 40px; font-weight: 700; color: var(--ink); letter-spacing: -0.03em; }
+  .lead { font-size: 18px; line-height: 1.5; color: var(--text); }
+
+  .lane-label { display: flex; flex-direction: column; gap: 4px; }
+  .lane-label img, .lane-label svg { width: 24px; height: 24px; margin-bottom: 8px; }
+  .lane-label svg { color: var(--ink); }
+  .lane-label b { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .lane-label span { font-size: 13px; color: var(--muted); }
+
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  .step .n { font-size: 14px; font-weight: 700; color: var(--gold); }
+  .step .t { font-size: 20px; font-weight: 700; color: var(--ink); margin-top: 6px; }
+  .step .d { font-size: 14px; line-height: 1.5; color: var(--text); margin-top: 6px; }
+
+  .bar { background: var(--card); border: 1px solid var(--line-2); border-radius: 10px; display: flex; align-items: center; gap: 16px; padding: 0 24px; }
+  .bar img { width: 28px; height: 28px; }
+  .bar b { font-size: 17px; color: var(--ink); }
+  .bar span { font-size: 14px; color: var(--muted); }
+
+  .chip { border: 1px solid var(--line-2); border-radius: 10px; padding: 18px 20px; }
+  .chip .t { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .chip .e { font-size: 13px; color: var(--hint); margin-top: 2px; }
+  .chip .d { font-size: 14px; line-height: 1.5; color: var(--text); margin-top: 10px; }
+  .chip.empty { border-style: dashed; border-color: var(--line); }
+  .chip.empty .t { color: var(--hint); font-weight: 500; }
+
+  .legend { display: flex; gap: 32px; align-items: center; font-size: 14px; color: var(--text); }
+  .legend i { display: inline-flex; align-items: center; gap: 10px; font-style: normal; }
+  .note b { display: block; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .note p { font-size: 14px; line-height: 1.5; color: var(--text); margin-top: 2px; }
+  .foot { font-size: 13px; color: var(--hint); }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <svg class="wires" viewBox="0 0 1600 960" aria-hidden="true">
+    <defs>
+      <marker id="hg" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" class="h-gold"/></marker>
+      <marker id="hc" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" class="h-ink"/></marker>
+    </defs>
+    <line x1="80" y1="408" x2="1520" y2="408" class="lane-rule"/>
+    <line x1="80" y1="552" x2="1520" y2="552" class="lane-rule"/>
+
+    <!-- 1 입장: 저장 -->
+    <line x1="364" y1="376" x2="364" y2="448" class="save" marker-end="url(#hg)"/>
+    <line x1="364" y1="512" x2="364" y2="584" class="save" marker-end="url(#hg)"/>
+    <!-- 2 시음: 저장 -->
+    <line x1="572" y1="376" x2="572" y2="448" class="save" marker-end="url(#hg)"/>
+    <line x1="572" y1="512" x2="572" y2="584" class="save" marker-end="url(#hg)"/>
+    <!-- 4 결과: 불러오기 -->
+    <line x1="988" y1="584" x2="988" y2="512" class="read" marker-end="url(#hc)"/>
+    <line x1="988" y1="448" x2="988" y2="376" class="read" marker-end="url(#hc)"/>
+    <!-- 5 내 기록: 저장 -->
+    <line x1="1196" y1="376" x2="1196" y2="448" class="save" marker-end="url(#hg)"/>
+    <line x1="1196" y1="512" x2="1196" y2="584" class="save" marker-end="url(#hg)"/>
+    <!-- 6 운영: 불러오기 + 숨김 저장 -->
+    <line x1="1392" y1="376" x2="1392" y2="448" class="save" marker-end="url(#hg)"/>
+    <line x1="1392" y1="512" x2="1392" y2="584" class="save" marker-end="url(#hg)"/>
+    <line x1="1416" y1="584" x2="1416" y2="512" class="read" marker-end="url(#hc)"/>
+    <line x1="1416" y1="448" x2="1416" y2="376" class="read" marker-end="url(#hc)"/>
+
+    <!-- 범례 화살표 -->
+    <line x1="80" y1="812" x2="112" y2="812" class="save" marker-end="url(#hg)"/>
+    <line x1="208" y1="812" x2="240" y2="812" class="read" marker-end="url(#hc)"/>
+  </svg>
+
+  <h1 class="abs" style="left:80px; top:72px;">시음회 진행 순서별 기록 흐름</h1>
+  <p class="lead abs" style="left:80px; top:132px; width:1100px;">화면별 기록은 아래 방향으로 시트에 저장, 결과와 운영 화면은 위 방향으로 시트에서 불러와 표시</p>
+
+  <!-- 줄 이름 -->
+  <div class="lane-label abs" style="left:80px; top:232px; width:168px;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+    <b>참석자 휴대폰</b><span>QR로 여는 웹페이지</span>
+  </div>
+  <div class="lane-label abs" style="left:80px; top:440px; width:168px;">
+    <b>연결 서버</b><span>Apps Script</span>
+  </div>
+  <div class="lane-label abs" style="left:80px; top:600px; width:168px;">
+    <img src="google-sheets.svg" alt="Google Sheets" style="width:18px;">
+    <b>구글 스프레드시트</b><span>기록이 쌓이는 곳</span>
+  </div>
+
+  <!-- 1줄: 화면 -->
+  <div class="step abs" style="left:272px; top:224px; width:184px; height:152px;"><div class="n">1</div><div class="t">입장</div><div class="d">이름, 전화번호로 입장</div></div>
+  <div class="step abs" style="left:480px; top:224px; width:184px; height:152px;"><div class="n">2</div><div class="t">시음</div><div class="d">6종 선호, 향미, 메모 기록</div></div>
+  <div class="step abs" style="left:688px; top:224px; width:184px; height:152px;"><div class="n">3</div><div class="t">코스</div><div class="d">오늘 코스와 곁들일 병 안내</div></div>
+  <div class="step abs" style="left:896px; top:224px; width:184px; height:152px;"><div class="n">4</div><div class="t">결과</div><div class="d">전체 참석자 선호 집계</div></div>
+  <div class="step abs" style="left:1104px; top:224px; width:184px; height:152px;"><div class="n">5</div><div class="t">내 기록</div><div class="d">메모, 취향 카드, 문자 수신 동의</div></div>
+  <div class="step abs" style="left:1312px; top:224px; width:184px; height:152px;"><div class="n">관리자</div><div class="t">운영</div><div class="d">참석 현황, 기록 숨기기</div></div>
+
+  <!-- 2줄: Apps Script -->
+  <div class="bar abs" style="left:272px; top:448px; width:1224px; height:64px;">
+    <img src="appscript.svg" alt="Apps Script">
+    <b>Apps Script</b>
+    <span>전송 내용 확인 후 시트에 기록, 필요한 기록을 모아 화면에 전달</span>
+  </div>
+
+  <!-- 3줄: 시트 -->
+  <div class="chip abs" style="left:272px; top:584px; width:184px; height:152px;"><div class="t">참석자 명단</div><div class="e">participants</div><div class="d">새 참석자 한 줄 추가</div></div>
+  <div class="chip abs" style="left:480px; top:584px; width:184px; height:152px;"><div class="t">시음 기록</div><div class="e">ratings</div><div class="d">제품별 한 줄, 수정 시 같은 줄 갱신</div></div>
+  <div class="chip empty abs" style="left:688px; top:584px; width:184px; height:152px;"><div class="t">저장하지 않음</div></div>
+  <div class="chip abs" style="left:896px; top:584px; width:184px; height:152px;"><div class="t">시음 기록</div><div class="e">ratings</div><div class="d">20초마다 전체 선호 집계</div></div>
+  <div class="chip abs" style="left:1104px; top:584px; width:184px; height:152px;"><div class="t">참석자 명단<br>링크 클릭</div><div class="e">participants, clicks</div><div class="d">문자 동의, 한 병, 카드 저장</div></div>
+  <div class="chip abs" style="left:1312px; top:584px; width:184px; height:152px;"><div class="t">탭 4개 모두</div><div class="e">예약 명단 포함</div><div class="d">예약자와 입장자 대조, 숨김 표시</div></div>
+
+  <!-- 범례와 메모 -->
+  <div class="legend abs" style="left:124px; top:802px;"><i>저장</i></div>
+  <div class="legend abs" style="left:252px; top:802px;"><i>불러오기</i></div>
+
+  <div class="note abs" style="left:480px; top:792px; width:440px;"><b>인터넷 끊김 시</b><p>휴대폰에 기록 보관, 연결 복구 시 자동 재전송</p></div>
+  <div class="note abs" style="left:1000px; top:792px; width:496px;"><b>전화번호 보호</b><p>참석자 명단 탭에만 저장, 운영 화면에도 뒤 4자리만 표시</p></div>
+
+  <div class="foot abs" style="left:80px; top:904px;">웹페이지 호스팅 GitHub Pages, 2026년 12월 4일 기준</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시스템 구성도 C</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #f2f3f5;
+    --card: #ffffff;
+    --ink: #121417;
+    --text: #3b4049;
+    --muted: #6b7280;
+    --line: #dadde2;
+    --accent: #a06f00;
+    --font: 'Pretendard Variable', Pretendard, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--bg); overflow-x: clip; }
+  body { font-family: var(--font); color: var(--text); letter-spacing: -0.01em; word-break: keep-all; }
+  .canvas { position: relative; width: 1600px; height: 920px; background: var(--bg); }
+  .abs { position: absolute; }
+  svg.wires { position: absolute; inset: 0; width: 1600px; height: 920px; }
+  .wire { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .tree { stroke: var(--muted); stroke-width: 1.25; fill: none; }
+  .h-ink { fill: var(--ink); }
+
+  h1 { font-size: 40px; font-weight: 700; color: var(--ink); letter-spacing: -0.03em; }
+  .lead { font-size: 18px; line-height: 1.5; color: var(--text); }
+
+  .node { background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 20px; }
+  .node img, .node svg { width: 26px; height: 26px; flex: none; }
+  .node svg { color: var(--ink); }
+  .node b, .node span { white-space: nowrap; } .node b { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .node span { font-size: 14px; color: var(--muted); margin-left: 4px; }
+  .node.sheet { border: 1.5px solid var(--ink); }
+
+  .aside { font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px 28px 24px; display: flex; flex-direction: column; }
+  .card .tab { font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+  .card .tab span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+  .card .role { font-size: 15px; color: var(--text); margin-top: 6px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+  .card h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 20px; }
+  .card h3.in { color: var(--accent); }
+  .card p { font-size: 15px; line-height: 1.55; color: var(--text); margin-top: 6px; }
+  .card ul { list-style: none; padding: 0; margin-top: 6px; }
+  .card li { font-size: 15px; line-height: 1.55; color: var(--text); padding: 2px 0; }
+  .card li b { color: var(--ink); font-weight: 700; margin-right: 6px; }
+  .card .flag { margin-top: auto; font-size: 13px; color: var(--ink); border-top: 1px solid var(--line); padding-top: 14px; }
+
+  .foot { font-size: 14px; color: var(--muted); }
+  .foot b { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <svg class="wires" viewBox="0 0 1600 920" aria-hidden="true">
+    <defs>
+      <marker id="hi" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto-start-reverse"><path d="M0,0 L10,4 L0,8 Z" class="h-ink"/></marker>
+    </defs>
+    <!-- 흐름 -->
+    <line x1="400" y1="236" x2="464" y2="236" class="wire" marker-start="url(#hi)" marker-end="url(#hi)"/>
+    <line x1="736" y1="236" x2="800" y2="236" class="wire" marker-start="url(#hi)" marker-end="url(#hi)"/>
+    <!-- 시트 → 탭 4개 -->
+    <path d="M960,268 V292" class="tree"/>
+    <path d="M251,332 V300 Q251,292 259,292 H1341 Q1349,292 1349,300 V332" class="tree"/>
+    <path d="M617,292 V332" class="tree"/>
+    <path d="M983,292 V332" class="tree"/>
+  </svg>
+
+  <h1 class="abs" style="left:80px; top:72px;">스프레드시트 탭별 기록 내용</h1>
+  <p class="lead abs" style="left:80px; top:132px; width:1200px;">참석자 휴대폰 기록을 Apps Script가 확인 후 시트 탭 4개에 나눠 저장, 탭별 입력 화면과 사용 화면 정리</p>
+
+  <!-- 흐름 한 줄 -->
+  <div class="node abs" style="left:80px; top:204px; width:320px; height:64px;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+    <b>참석자 휴대폰</b><span>QR로 여는 화면 6개</span>
+  </div>
+  <div class="node abs" style="left:464px; top:204px; width:272px; height:64px;">
+    <img src="appscript.svg" alt="Apps Script"><b>Apps Script</b><span>연결 서버</span>
+  </div>
+  <div class="node sheet abs" style="left:800px; top:204px; width:320px; height:64px;">
+    <img src="google-sheets.svg" alt="Google Sheets" style="width:19px; margin:0 3px;"><b>구글 스프레드시트</b><span>탭 4개</span>
+  </div>
+  <p class="aside abs" style="left:1176px; top:212px; width:344px;">코스 화면은 안내 전용, 시트 저장 없음</p>
+
+  <!-- 탭 카드 -->
+  <div class="card abs" style="left:80px; top:332px; width:342px; height:480px;">
+    <div class="tab">참석자 명단<span>participants</span></div>
+    <div class="role">참석자와 동의 내역</div>
+    <h3>담기는 내용</h3>
+    <p>이름, 전화번호, 개인정보 동의 시각, 문자 수신 동의, 집에서 즐길 한 병, 방문 횟수</p>
+    <h3 class="in">들어오는 곳</h3>
+    <ul><li><b>입장</b>새 참석자 등록</li><li><b>내 기록</b>문자 동의, 한 병 선택</li></ul>
+    <h3>쓰이는 곳</h3>
+    <ul><li><b>결과</b>참석 인원</li><li><b>운영</b>이름과 번호 뒤 4자리</li></ul>
+    <div class="flag">전화번호는 이 탭에만 저장, 화면 표시 없음</div>
+  </div>
+
+  <div class="card abs" style="left:446px; top:332px; width:342px; height:480px;">
+    <div class="tab">시음 기록<span>ratings</span></div>
+    <div class="role">참석자별 제품 기록</div>
+    <h3>담기는 내용</h3>
+    <p>선호 3단계, 향미 태그 최대 3개, 메모 60자, 숨김 표시, 마지막 수정 시각</p>
+    <h3 class="in">들어오는 곳</h3>
+    <ul><li><b>시음</b>입력을 1초 정도 모아서 저장</li><li><b>운영</b>기록 숨기기</li></ul>
+    <h3>쓰이는 곳</h3>
+    <ul><li><b>결과</b>20초마다 다시 집계</li><li><b>입장</b>다시 들어오면 내 기록 복원</li><li><b>운영</b>참석자별 진행 현황</li></ul>
+    <div class="flag">제품별 한 줄, 수정 시 같은 줄 갱신</div>
+  </div>
+
+  <div class="card abs" style="left:812px; top:332px; width:342px; height:480px;">
+    <div class="tab">링크 클릭<span>clicks</span></div>
+    <div class="role">링크 클릭 내역</div>
+    <h3>담기는 내용</h3>
+    <p>참석자, 제품, 클릭 종류(구매 링크, 공유, 취향 카드 저장과 공유), 클릭 시각</p>
+    <h3 class="in">들어오는 곳</h3>
+    <ul><li><b>시음</b>제품 상세의 구매, 공유</li><li><b>내 기록</b>구매 링크, 취향 카드</li></ul>
+    <h3>쓰이는 곳</h3>
+    <ul><li><b>운영</b>클릭 수 확인</li></ul>
+  </div>
+
+  <div class="card abs" style="left:1178px; top:332px; width:342px; height:480px;">
+    <div class="tab">예약 명단<span>reservations</span></div>
+    <div class="role">사전 예약자 목록</div>
+    <h3>담기는 내용</h3>
+    <p>회차, 이름, 전화번호, 메모</p>
+    <h3 class="in">들어오는 곳</h3>
+    <ul><li><b>운영팀</b>시트에 직접 붙여넣기</li></ul>
+    <h3>쓰이는 곳</h3>
+    <ul><li><b>운영</b>예약자와 입장자 대조</li></ul>
+    <div class="flag">첫 줄 열 이름 변경 금지</div>
+  </div>
+
+  <p class="foot abs" style="left:80px; top:856px; width:1440px;"><b>인터넷 끊김 시</b> 휴대폰에 기록 보관, 연결 복구 시 자동 재전송. 웹페이지 호스팅 GitHub Pages, 2026년 12월 4일 기준</p>
+</div>
+</body>
+</html>

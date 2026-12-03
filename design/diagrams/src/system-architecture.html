@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시스템 구성도</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #f5f5f5; }
+  body { padding: 0; }
+  svg { display: block; }
+  .t-eyebrow { font: 500 9px 'Geist Mono', 'Noto Sans KR', monospace; letter-spacing: 0.16em; fill: #7a8399; }
+  .t-title { font: 400 32px 'Instrument Serif', 'Noto Serif KR', serif; fill: #2d3142; }
+  .t-lead { font: 400 12px 'Geist', 'Noto Sans KR', sans-serif; fill: #4f5d75; }
+  .t-zone { font: 500 9px 'Geist Mono', 'Noto Sans KR', monospace; letter-spacing: 0.12em; fill: rgba(45,49,66,0.55); }
+  .t-name { font: 600 12px 'Geist', 'Noto Sans KR', sans-serif; fill: #2d3142; }
+  .t-name-soft { font: 500 12px 'Geist', 'Noto Sans KR', sans-serif; fill: #7a8399; }
+  .t-act { font: 600 12px 'Geist Mono', monospace; fill: #2d3142; }
+  .t-sub { font: 400 9px 'Geist', 'Noto Sans KR', sans-serif; fill: #4f5d75; }
+  .t-mono { font: 400 9px 'Geist Mono', 'Noto Sans KR', monospace; fill: #7a8399; }
+  .t-sheet { font: 600 10px 'Geist Mono', monospace; fill: #2d3142; }
+  .t-note { font: 400 8px 'Geist Mono', 'Noto Sans KR', monospace; fill: #7a8399; }
+  .t-tag-w { font: 500 9px 'Geist', 'Noto Sans KR', sans-serif; fill: #f5f5f5; }
+  .t-tag-r { font: 500 9px 'Geist', 'Noto Sans KR', sans-serif; fill: #4f5d75; }
+  .t-arrow { font: 400 8px 'Geist Mono', monospace; letter-spacing: 0.06em; fill: #2e5aa8; }
+  .t-legend { font: 400 9px 'Geist', 'Noto Sans KR', sans-serif; fill: #4f5d75; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1000" width="1480" height="1000" role="img" aria-label="VANAPLACE 시음회 웹페이지 시스템 구성도">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#2d3142"/>
+    </marker>
+    <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/>
+    </marker>
+    <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+    </marker>
+  </defs>
+
+  <!-- 배경 -->
+  <rect width="1480" height="1000" fill="#f5f5f5"/>
+
+  <!-- 머리말 -->
+  <text x="32" y="48" class="t-eyebrow">VANAPLACE 시음회 웹페이지  /  SYSTEM MAP</text>
+  <text x="32" y="92" class="t-title">시스템 구성도</text>
+  <text x="32" y="120" class="t-lead">가로 한 줄은 화면 하나, 왼쪽 화면에서 API 클라이언트와 Apps Script 웹 앱을 거쳐 오른쪽 시트 읽기, 쓰기</text>
+  <text x="1448" y="48" class="t-mono" text-anchor="end">2026-12-04 기준  /  Code.gs 2026-12-04.4</text>
+
+  <!-- ===== 영역 (zones) ===== -->
+  <rect x="32" y="144" width="600" height="776" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+  <rect x="44" y="148" width="204" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="48" y="157" class="t-zone">참석자 휴대폰 브라우저  /  GITHUB PAGES</text>
+
+  <rect x="680" y="144" width="320" height="776" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+  <rect x="692" y="148" width="144" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="696" y="157" class="t-zone">GOOGLE APPS SCRIPT 서버</text>
+
+  <rect x="1048" y="144" width="400" height="776" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+  <rect x="1060" y="148" width="108" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="1064" y="157" class="t-zone">GOOGLE 스프레드시트</text>
+
+  <!-- ===== 화살표 (상자보다 먼저) ===== -->
+  <!-- 화면 → API 클라이언트 -->
+  <line x1="296" y1="280" x2="344" y2="280" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="296" y1="360" x2="344" y2="360" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="296" y1="520" x2="344" y2="520" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="296" y1="600" x2="344" y2="600" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="296" y1="680" x2="344" y2="680" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- API 클라이언트 → Apps Script (HTTPS POST) -->
+  <line x1="608" y1="280" x2="704" y2="280" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <line x1="608" y1="360" x2="704" y2="360" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <line x1="608" y1="520" x2="704" y2="520" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <line x1="608" y1="600" x2="704" y2="600" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <line x1="608" y1="680" x2="704" y2="680" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <rect x="624" y="256" width="64" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="656" y="265" class="t-arrow" text-anchor="middle">HTTPS POST</text>
+
+  <!-- Apps Script → 시트 -->
+  <line x1="976" y1="280" x2="1072" y2="280" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+  <line x1="976" y1="360" x2="1072" y2="360" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+  <line x1="976" y1="520" x2="1072" y2="520" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+  <line x1="976" y1="600" x2="1072" y2="600" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+  <line x1="976" y1="680" x2="1072" y2="680" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+
+  <!-- 보관, 캐시 (점선) -->
+  <line x1="476" y1="720" x2="476" y2="768" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="484" y="736" width="56" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="488" y="745" class="t-note">요청 보관</text>
+  <line x1="840" y1="720" x2="840" y2="768" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="848" y="736" width="64" height="12" rx="2" fill="#f5f5f5"/>
+  <text x="852" y="745" class="t-note">결과 캐시</text>
+
+  <!-- ===== 1열: 화면 ===== -->
+  <text x="56" y="200" class="t-name">화면</text>
+  <text x="56" y="218" class="t-sub">QR 주소 #/e/:eventId 아래 해시 라우트 (React)</text>
+
+  <!-- 01 입장 -->
+  <rect x="56" y="248" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="270" class="t-name">입장 (로그인)</text>
+  <text x="280" y="270" class="t-note" text-anchor="end">01</text>
+  <text x="72" y="286" class="t-sub">이름, 전화번호, 개인정보 동의 입력</text>
+  <text x="72" y="300" class="t-mono">#/e/:eventId</text>
+  <!-- 02 시음 -->
+  <rect x="56" y="328" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="350" class="t-name">시음, 제품 상세</text>
+  <text x="280" y="350" class="t-note" text-anchor="end">02</text>
+  <text x="72" y="366" class="t-sub">6종 선호, 향미, 메모 기록과 구매 링크</text>
+  <text x="72" y="380" class="t-mono">/tasting, /tasting/:productId</text>
+  <!-- 03 코스 -->
+  <rect x="56" y="408" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="430" class="t-name">코스</text>
+  <text x="280" y="430" class="t-note" text-anchor="end">03</text>
+  <text x="72" y="446" class="t-sub">오늘 코스 메뉴와 곁들일 병 안내</text>
+  <text x="72" y="460" class="t-mono">/course</text>
+  <!-- 04 결과 -->
+  <rect x="56" y="488" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="510" class="t-name">오늘의 결과</text>
+  <text x="280" y="510" class="t-note" text-anchor="end">04</text>
+  <text x="72" y="526" class="t-sub">참석자 전체의 선호와 향미 집계</text>
+  <text x="72" y="540" class="t-mono">/results</text>
+  <!-- 05 내 기록 -->
+  <rect x="56" y="568" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="590" class="t-name">내 기록</text>
+  <text x="280" y="590" class="t-note" text-anchor="end">05</text>
+  <text x="72" y="606" class="t-sub">메모 다시 보기, 취향 카드, 문자 수신 동의</text>
+  <text x="72" y="620" class="t-mono">/records</text>
+  <!-- 06 운영 -->
+  <rect x="56" y="648" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+  <text x="72" y="670" class="t-name">운영 (관리자)</text>
+  <text x="280" y="670" class="t-note" text-anchor="end">06</text>
+  <text x="72" y="686" class="t-sub">관리자 번호와 PIN 확인 후 참석 현황</text>
+  <text x="72" y="700" class="t-mono">/admin</text>
+
+  <!-- ===== 2열: API 클라이언트 ===== -->
+  <rect x="344" y="176" width="264" height="544" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1"/>
+  <text x="360" y="200" class="t-name">API 클라이언트</text>
+  <text x="592" y="200" class="t-mono" text-anchor="end">src/api</text>
+  <text x="360" y="218" class="t-sub">화면의 서버 호출 창구</text>
+  <line x1="344" y1="240" x2="608" y2="240" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+  <line x1="344" y1="320" x2="608" y2="320" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="344" y1="400" x2="608" y2="400" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="344" y1="480" x2="608" y2="480" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="344" y1="560" x2="608" y2="560" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="344" y1="640" x2="608" y2="640" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+
+  <text x="360" y="276" class="t-name">재전송 큐</text>
+  <text x="360" y="292" class="t-sub">응답 전에 토큰부터 발급해 바로 시음 시작</text>
+  <text x="360" y="356" class="t-name">재전송 큐</text>
+  <text x="360" y="372" class="t-sub">선호, 향미는 1초, 메모는 1.5초 모아 한 번에 전송</text>
+  <text x="360" y="436" class="t-name-soft">서버 호출 없음</text>
+  <text x="360" y="452" class="t-sub">콘텐츠 JSON과 병 잠금 규칙만 사용</text>
+  <text x="360" y="516" class="t-name">결과 폴링</text>
+  <text x="360" y="532" class="t-sub">20초 간격, 화면이 보일 때만 갱신</text>
+  <text x="360" y="596" class="t-name">세션 캐시 + 재전송 큐</text>
+  <text x="360" y="612" class="t-sub">휴대폰에 남은 기록을 바로 표시, 변경은 뒤에서 전송</text>
+  <text x="360" y="676" class="t-name">직접 호출</text>
+  <text x="360" y="692" class="t-sub">큐를 거치지 않고 바로 요청 (PIN 포함)</text>
+
+  <!-- ===== 3열: Apps Script 웹 앱 (focal) ===== -->
+  <rect x="704" y="176" width="272" height="544" rx="6" fill="#f5f5f5"/>
+  <rect x="704" y="176" width="272" height="544" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+  <text x="720" y="200" class="t-name">Apps Script 웹 앱</text>
+  <text x="960" y="200" class="t-mono" text-anchor="end">Code.gs doPost</text>
+  <text x="720" y="218" class="t-sub">입력 검증, 회차 확인, 토큰 확인, 쓰기 잠금</text>
+  <line x1="704" y1="240" x2="976" y2="240" stroke="rgba(235,108,54,0.35)" stroke-width="0.8"/>
+  <line x1="704" y1="320" x2="976" y2="320" stroke="rgba(235,108,54,0.20)" stroke-width="0.8"/>
+  <line x1="704" y1="400" x2="976" y2="400" stroke="rgba(235,108,54,0.20)" stroke-width="0.8"/>
+  <line x1="704" y1="480" x2="976" y2="480" stroke="rgba(235,108,54,0.20)" stroke-width="0.8"/>
+  <line x1="704" y1="560" x2="976" y2="560" stroke="rgba(235,108,54,0.20)" stroke-width="0.8"/>
+  <line x1="704" y1="640" x2="976" y2="640" stroke="rgba(235,108,54,0.20)" stroke-width="0.8"/>
+
+  <text x="720" y="276" class="t-act">join</text>
+  <text x="720" y="292" class="t-sub">새 참석자 등록, 같은 이름과 번호면 기록 복원</text>
+  <text x="720" y="356" class="t-act">saveRatings, logClick</text>
+  <text x="720" y="372" class="t-sub">제품별 기록 저장(있으면 갱신), 구매와 공유 클릭</text>
+  <text x="720" y="444" class="t-name-soft">호출 없음</text>
+  <text x="720" y="516" class="t-act">results</text>
+  <text x="720" y="532" class="t-sub">캐시된 스냅샷 우선, 없으면 시트에서 집계</text>
+  <text x="720" y="596" class="t-act">updateProfile, logClick</text>
+  <text x="720" y="612" class="t-sub">문자 동의, 집에서 즐길 한 병, 카드 저장과 공유</text>
+  <text x="720" y="676" class="t-act">adminOverview, adminSetHidden</text>
+  <text x="720" y="692" class="t-sub">토큰과 PIN 확인 후 현황 조회, 기록 숨김</text>
+
+  <!-- ===== 4열: 시트 읽기/쓰기 표 ===== -->
+  <rect x="1072" y="176" width="352" height="544" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1"/>
+  <path d="M 1078,176 H 1418 Q 1424,176 1424,182 V 240 H 1072 V 182 Q 1072,176 1078,176 Z" fill="rgba(45,49,66,0.05)"/>
+  <line x1="1072" y1="240" x2="1424" y2="240" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+  <line x1="1072" y1="320" x2="1424" y2="320" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1072" y1="400" x2="1424" y2="400" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1072" y1="480" x2="1424" y2="480" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1072" y1="560" x2="1424" y2="560" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1072" y1="640" x2="1424" y2="640" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1160" y1="176" x2="1160" y2="720" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1248" y1="176" x2="1248" y2="720" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+  <line x1="1336" y1="176" x2="1336" y2="720" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+
+  <!-- 시트 머리글 -->
+  <text x="1116" y="200" class="t-sheet" text-anchor="middle">participants</text>
+  <text x="1116" y="216" class="t-sub" text-anchor="middle">참석자, 동의</text>
+  <text x="1116" y="230" class="t-note" text-anchor="middle">전화번호는 여기만</text>
+  <text x="1204" y="200" class="t-sheet" text-anchor="middle">ratings</text>
+  <text x="1204" y="216" class="t-sub" text-anchor="middle">선호, 향미, 메모</text>
+  <text x="1204" y="230" class="t-note" text-anchor="middle">hidden 체크박스</text>
+  <text x="1292" y="200" class="t-sheet" text-anchor="middle">clicks</text>
+  <text x="1292" y="216" class="t-sub" text-anchor="middle">링크 클릭 기록</text>
+  <text x="1292" y="230" class="t-note" text-anchor="middle">shop, share, card</text>
+  <text x="1380" y="200" class="t-sheet" text-anchor="middle">reservations</text>
+  <text x="1380" y="216" class="t-sub" text-anchor="middle">예약 명단</text>
+  <text x="1380" y="230" class="t-note" text-anchor="middle">운영 대조용</text>
+
+  <!-- 01 join: participants 읽기+쓰기, ratings 읽기 -->
+  <rect x="1078" y="264" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1096" y="275" class="t-tag-r" text-anchor="middle">읽기</text>
+  <rect x="1118" y="264" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1136" y="275" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1116" y="300" class="t-note" text-anchor="middle">새 행 또는 복원</text>
+  <rect x="1186" y="264" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1204" y="275" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1204" y="300" class="t-note" text-anchor="middle">기록 복원</text>
+
+  <!-- 02 saveRatings, logClick: ratings 쓰기, clicks 쓰기 -->
+  <rect x="1186" y="344" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1204" y="355" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1204" y="380" class="t-note" text-anchor="middle">제품당 1행</text>
+  <rect x="1274" y="344" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1292" y="355" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1292" y="380" class="t-note" text-anchor="middle">shop, share</text>
+
+  <!-- 03 코스: 접근 없음 -->
+  <text x="1248" y="444" class="t-note" text-anchor="middle">시트 접근 없음</text>
+
+  <!-- 04 results: participants 읽기, ratings 읽기 -->
+  <rect x="1098" y="504" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1116" y="515" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1116" y="540" class="t-note" text-anchor="middle">참석 인원</text>
+  <rect x="1186" y="504" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1204" y="515" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1204" y="540" class="t-note" text-anchor="middle">선호 집계</text>
+
+  <!-- 05 updateProfile, logClick: participants 쓰기, clicks 쓰기 -->
+  <rect x="1098" y="584" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1116" y="595" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1116" y="620" class="t-note" text-anchor="middle">동의, home_pick</text>
+  <rect x="1274" y="584" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1292" y="595" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1292" y="620" class="t-note" text-anchor="middle">shop, card</text>
+
+  <!-- 06 admin: participants 읽기, ratings 읽기+쓰기, clicks 읽기, reservations 읽기 -->
+  <rect x="1098" y="664" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1116" y="675" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1116" y="700" class="t-note" text-anchor="middle">번호 뒤 4자리</text>
+  <rect x="1166" y="664" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1184" y="675" class="t-tag-r" text-anchor="middle">읽기</text>
+  <rect x="1206" y="664" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="1224" y="675" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <text x="1204" y="700" class="t-note" text-anchor="middle">hidden 숨김</text>
+  <rect x="1274" y="664" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1292" y="675" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1292" y="700" class="t-note" text-anchor="middle">클릭 수</text>
+  <rect x="1362" y="664" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="1380" y="675" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="1380" y="700" class="t-note" text-anchor="middle">예약 대조</text>
+
+  <!-- ===== 아래: 보조 저장소와 배포 ===== -->
+  <!-- 콘텐츠 JSON -->
+  <rect x="56" y="768" width="240" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="56" y="768" width="240" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="72" y="792" class="t-name">콘텐츠 JSON</text>
+  <text x="280" y="792" class="t-mono" text-anchor="end">src/content</text>
+  <text x="72" y="810" class="t-sub">회차, 제품 6종, 문구, 장소, 모든 화면에서 사용</text>
+  <!-- GitHub Pages -->
+  <rect x="56" y="840" width="240" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="56" y="840" width="240" height="56" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+  <text x="72" y="864" class="t-name">GitHub Pages 배포</text>
+  <text x="280" y="864" class="t-mono" text-anchor="end">main push</text>
+  <text x="72" y="882" class="t-sub">Actions가 빌드, 서버 주소는 VITE_API_URL로 주입</text>
+  <!-- localStorage -->
+  <rect x="344" y="768" width="264" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="344" y="768" width="264" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="360" y="792" class="t-name">휴대폰 localStorage</text>
+  <text x="592" y="792" class="t-mono" text-anchor="end">vp-queue</text>
+  <text x="360" y="810" class="t-sub">미전송 요청, 세션 토큰 보관, 창을 닫아도 유지 후 재전송</text>
+  <!-- 목 API -->
+  <rect x="344" y="840" width="264" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="344" y="840" width="264" height="56" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="360" y="864" class="t-name">목 API (개발용)</text>
+  <text x="592" y="864" class="t-mono" text-anchor="end">mock.ts</text>
+  <text x="360" y="882" class="t-sub">VITE_API_URL이 비면 Apps Script 없이 동작</text>
+  <!-- CacheService -->
+  <rect x="704" y="768" width="272" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="704" y="768" width="272" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="720" y="792" class="t-name">CacheService</text>
+  <text x="960" y="792" class="t-mono" text-anchor="end">results 스냅샷</text>
+  <text x="720" y="810" class="t-sub">집계 결과 임시 보관, 기록 변경 시 삭제</text>
+  <!-- Script Properties -->
+  <rect x="704" y="840" width="272" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="704" y="840" width="272" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="720" y="864" class="t-name">Script Properties</text>
+  <text x="960" y="864" class="t-mono" text-anchor="end">비공개 설정</text>
+  <text x="720" y="882" class="t-sub">참석자 id 목록, 새 행 번호, 관리자 번호와 PIN</text>
+  <!-- events 시트 -->
+  <rect x="1072" y="768" width="352" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="1072" y="768" width="352" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="1088" y="792" class="t-sheet">events</text>
+  <text x="1408" y="792" class="t-mono" text-anchor="end">운영팀 열람용</text>
+  <text x="1088" y="810" class="t-sub">setup이 회차 정보(일시, 장소, 제품) 기록, API 미사용</text>
+  <!-- 편집기 수동 실행 -->
+  <rect x="1072" y="840" width="352" height="56" rx="6" fill="#f5f5f5"/>
+  <rect x="1072" y="840" width="352" height="56" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="1088" y="864" class="t-name">편집기에서 수동 실행</text>
+  <text x="1408" y="864" class="t-mono" text-anchor="end">setup, deleteTestData</text>
+  <text x="1088" y="882" class="t-sub">시트와 머리글 생성, 열 서식 적용, 테스트 데이터 정리</text>
+
+  <!-- ===== 범례 ===== -->
+  <line x1="32" y1="944" x2="1448" y2="944" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+  <text x="32" y="972" class="t-eyebrow">LEGEND</text>
+
+  <line x1="104" y1="968" x2="128" y2="968" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <text x="136" y="972" class="t-legend">화면이 클라이언트 함수 호출</text>
+
+  <line x1="288" y1="968" x2="312" y2="968" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+  <text x="320" y="972" class="t-legend">HTTPS POST (text/plain JSON), 응답은 같은 길로</text>
+
+  <line x1="572" y1="968" x2="596" y2="968" stroke="#2d3142" stroke-width="1.2" marker-end="url(#arrow-ink)"/>
+  <text x="604" y="972" class="t-legend">시트 접근</text>
+
+  <line x1="672" y1="968" x2="696" y2="968" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <text x="704" y="972" class="t-legend">보관, 캐시</text>
+
+  <rect x="780" y="960" width="36" height="16" rx="2" fill="#2d3142"/>
+  <text x="798" y="971" class="t-tag-w" text-anchor="middle">쓰기</text>
+  <rect x="820" y="960" width="36" height="16" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8"/>
+  <text x="838" y="971" class="t-tag-r" text-anchor="middle">읽기</text>
+  <text x="864" y="972" class="t-legend">시트별 읽기, 쓰기</text>
+
+  <rect x="972" y="962" width="12" height="12" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
+  <text x="992" y="972" class="t-legend">모든 요청이 지나는 단일 서버 입구</text>
+
+  <rect x="1172" y="962" width="12" height="12" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+  <text x="1192" y="972" class="t-legend">저장소</text>
+
+  <rect x="1252" y="962" width="12" height="12" rx="2" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="1272" y="972" class="t-legend">개발, 운영 보조</text>
+</svg>
+</body>
+</html>
