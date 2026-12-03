@@ -16,5 +16,6 @@
 | `scene-olive-drop.webp` | `TROFICO_4DROPS_소개서.pdf` p11 내장 이미지 | 1241x1126, 30KB | 밝은 톤 섹션 배경, 오일 소개 | 올리브 열매에 맺힌 오일 접사. 원본 왼쪽 흰색 페이드 영역을 잘라냄 |
 | `scene-castelli-dining.webp` | `img/Castelli Iotti/연출컷/2종_02.jpg` | 1600x1067, 86KB | 발사믹 섹션, 디너 분위기 | 카스텔리 2종과 스테이크, 무화과 등 음식 연출 |
 | `scene-pouring-dark.webp` | `img/Trofico/01_상세페이지_트로피코.jpg` 상단 | 860x1120, 41KB | 어두운 톤 히어로, 섹션 배경 | 오일 붓는 장면. 상세페이지 상단만 잘라내고 왼쪽 위 브랜드 로고를 배경으로 덮음. 폭 860px 원본 한계 |
+| `scene-picb-pizza.webp` | 사용자 제공 PICB 마르게리타 피자 사진(1440x1440 JPG, 2026-12-03) | 1200x1200, 170KB | 코스 페이지 대표 이미지 | 공개 사용 허락됨(decisions.md 12/3). 다른 코스 요리는 사진 없음 |
 | `logo-dark.webp` | `valaplace_logo.png` | 861x126, 31KB | 밝은 배경용 로고 | 검정 워드마크, 투명 배경. SVG 원본 없음 |
 | `logo-light.webp` | `valaplace_logo.png` | 861x126, 19KB | 어두운 배경용 로고 | 위 로고를 흰색으로 바꾼 파생본 |
