@@ -6,8 +6,6 @@
  * - 처음 한 번 setup()을 실행해 시트 5종(participants, ratings, clicks, events, reservations), 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
  * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행. 행사 전 전체 정리는 deleteAllData() (시작한 회차의 기록이 있으면 멈춤)
  * - 시트에서 행을 직접 지우거나 끼워 넣었다면 setup()을 한 번 실행한다 (행 번호 할당기와 참석자 목록을 시트 기준으로 다시 맞춤)
- * - results는 시트 대신 Script Properties의 기록 상태(rec:)로 집계한다. 시트의 기록이나 hidden을 직접 고쳤다면 setup()을 실행해야 결과에 반영된다
- *   (메모 숨김은 관리자 화면을 쓰면 바로 반영. 2026-12-04.3)
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
  * - 런타임: V8
  *
@@ -22,7 +20,7 @@
  * - JSON과 어긋나면 src/api/code-gs.test.ts가 실패한다
  */
 const CONFIG = {
-  VERSION: '2026-12-04.3',
+  VERSION: '2026-12-04.4', // 2026-12-04.3(results 속성 집계)을 되돌림. 동작은 2026-12-04.2와 같다
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -148,9 +146,6 @@ const ROW_MARGIN = 20; // 행을 늘리는 기준 여유 (할당할 마지막 �
 const PROPERTY_VALUE_MAX = 8500; // ScriptProperties 값 한도(9KB) 아래로 유지. 참석자 id 목록이 넘으면 시트 확인만 쓴다
 const NEXT_ROW_KEY = 'nextRow:'; // + 시트 이름: 다음 새 행 번호 (행 번호 할당기)
 const IDS_KEY = 'ids:'; // + 회차 코드: 참석자 id 목록 JSON (토큰 확인용, 이름과 전화번호 없음)
-// 기록 상태 (2026-12-04.3): results가 시트를 읽지 않도록 참석자별 최신 기록을 속성에 함께 쓴다 (이름과 전화번호 없음)
-const REC_KEY = 'rec:'; // + 회차 코드 + ':' + 참석자 id: { 제품 id: [rating, tags, memo, hidden, 수정 시각 ms] } JSON
-const RECS_READY_KEY = 'recsReady:'; // + 회차 코드: '1'이면 기록 상태와 참석자 id 목록이 시트와 맞춰져 있다 (setup 등이 맞춘다)
 const SELF_HEAL_LOCK_WAIT_MS = 2000; // 시트에서 찾은 참석자를 속성 목록에 보탤 때의 잠금 대기 (못 얻으면 보태지 않고 진행)
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 회차 코드 형식: 날짜 8자리 + 영소문자, 숫자, 하이픈 (예 20261208-picb). CONFIG.EVENTS 조회 전에 거른다 (2026-12-03.1)
@@ -654,15 +649,6 @@ function upsertRatings_(token, eventId, items) {
     });
     writeRowRuns_(table.sheet, c.rating + 1, updates);
     writeNewRows_(table, 'ratings', fresh);
-    updateRec_(eventId, token, function (rec) {
-      items.forEach(function (item) {
-        // hidden은 기록 상태의 값(관리자 화면이 함께 고침) → 없으면 방금 읽은 시트 값 → 새 행은 false
-        const prev = rec[item.productId];
-        const i = rowOf[item.productId];
-        const hidden = Array.isArray(prev) ? prev[3] === true : i !== undefined && toBool_(table.rows[i][c.hidden]);
-        rec[item.productId] = [item.rating, item.tagText, item.memoText, hidden, now.getTime()];
-      });
-    });
     return now;
   });
 }
@@ -1119,11 +1105,6 @@ function handleAdminSetHidden_(req, eventId, event) {
         count++;
       }
     });
-    if (count) {
-      updateRec_(eventId, participantId, function (rec) {
-        if (Array.isArray(rec[productId])) rec[productId][3] = req.hidden;
-      });
-    }
     return count;
   });
   if (!changed) fail_('invalid_input');
@@ -1154,20 +1135,15 @@ function getSnapshot_(eventId, event, useCache) {
 }
 
 /**
- * 기록 상태가 준비된 회차(recsReady:회차)는 속성만 한 번 읽어 집계한다. 시트를 읽지 않는다 (2026-12-04.3)
- * - 참석자 = 속성 목록(ids:회차), 기록 = 기록 상태(rec:회차:id). 둘 다 쓰기 잠금 안에서 시트 쓰기와 함께 고친다
- * - 준비 표시가 없으면(setup 전, 지난 회차, 속성 한도 초과) 이전처럼 시트를 읽는다:
- *   참석자는 시트의 id와 속성 목록의 합집합 (시트 읽기가 방금 입장한 참석자를 놓쳐도 인원과 토큰 확인에 들어가게)
- * 속성 목록과 기록 상태는 setup, deleteTestData, deleteAllData가 시트 기준으로 다시 맞추므로 지운 참석자는 남지 않는다
+ * 참석자는 시트의 id와 속성 목록(ids:회차)의 합집합이다 (시트 읽기가 방금 입장한 참석자를 놓쳐도 인원과 토큰 확인에 들어가게)
+ * 속성 목록은 setup, deleteTestData가 시트 기준으로 다시 맞추므로 지운 참석자는 남지 않는다
  */
 function buildSnapshot_(eventId, event) {
-  const all = PropertiesService.getScriptProperties().getProperties();
-  const fromProps = all[RECS_READY_KEY + eventId] === '1';
-  const sheetIds = fromProps ? [] : participantIdsOf_(readColumns_('participants', 'event_id').rows, eventId);
+  const pTable = readColumns_('participants', 'event_id');
   const ids = {};
   let participantCount = 0;
-  sheetIds
-    .concat(parseIdList_(all[IDS_KEY + eventId]))
+  participantIdsOf_(pTable.rows, eventId)
+    .concat(readIdList_(PropertiesService.getScriptProperties(), eventId))
     .forEach(function (id) {
       if (hasOwn_(ids, id)) return;
       ids[id] = 1;
@@ -1186,10 +1162,10 @@ function buildSnapshot_(eventId, event) {
   const rated = {};
 
   // 참석자 x 제품의 대표 행(가장 늦은 updated_at)만 센다 (동시 저장으로 중복 행이 생겨도 한 번만)
-  const ratingRows = fromProps ? recRows_(all, eventId) : readColumns_('ratings', 'updated_at').rows;
+  const rTable = readColumns_('ratings', 'updated_at');
   const c = COL.ratings;
-  latestRatingRows_(ratingRows, eventId, null).forEach(function (index) {
-    const r = ratingRows[index];
+  latestRatingRows_(rTable.rows, eventId, null).forEach(function (index) {
+    const r = rTable.rows[index];
     const pid = String(r[c.participant_id]).trim();
     const productId = String(r[c.product_id]).trim();
     const product = hasOwn_(productById, productId) ? productById[productId] : null;
@@ -1300,10 +1276,7 @@ function requireParticipantId_(token, eventId) {
 
 /** 회차 참석자 id 목록 (속성). 없거나 손상되면 빈 목록 (그때는 시트 확인으로 넘어감) */
 function readIdList_(props, eventId) {
-  return parseIdList_(props.getProperty(IDS_KEY + eventId));
-}
-
-function parseIdList_(text) {
+  const text = props.getProperty(IDS_KEY + eventId);
   if (!text) return [];
   try {
     const list = JSON.parse(text);
@@ -1321,85 +1294,15 @@ function writeIdList_(props, eventId, ids) {
   const text = JSON.stringify(ids);
   if (text.length > PROPERTY_VALUE_MAX) {
     console.warn('ids_property_full event=' + eventId + ' count=' + ids.length);
-    // 목록이 모자라면 results가 속성만으로 인원을 셀 수 없으므로 시트 집계로 돌린다
-    props.deleteProperty(RECS_READY_KEY + eventId);
-    return false;
+    return;
   }
   props.setProperty(IDS_KEY + eventId, text);
-  return true;
 }
 
 /**
- * 참석자 한 명의 기록 상태(rec:회차:id)를 fn(rec)으로 고친다. 쓰기 잠금 안에서만 호출한다 (2026-12-04.3)
- * - 준비 표시가 없는 회차면 아무것도 하지 않는다 (results가 시트를 읽음)
- * - 값이 손상됐거나 한도를 넘거나 저장에 실패하면 준비 표시를 지워 results를 시트 집계로 돌린다
- *   (집계가 틀린 채 남지 않게. 시트 쓰기는 이미 끝났으므로 요청은 성공으로 둔다. setup을 실행하면 다시 준비된다)
- */
-function updateRec_(eventId, participantId, fn) {
-  const props = PropertiesService.getScriptProperties();
-  const readyKey = RECS_READY_KEY + eventId;
-  if (props.getProperty(readyKey) !== '1') return;
-  const key = REC_KEY + eventId + ':' + participantId;
-  try {
-    const rec = JSON.parse(props.getProperty(key) || '{}');
-    if (!rec || typeof rec !== 'object' || Array.isArray(rec)) throw new Error('rec_corrupt');
-    fn(rec);
-    const text = JSON.stringify(rec);
-    if (text.length > PROPERTY_VALUE_MAX) throw new Error('rec_full');
-    props.setProperty(key, text);
-  } catch (err) {
-    console.warn('rec_fallback event=' + eventId + ' message=' + (err && err.message));
-    props.deleteProperty(readyKey);
-  }
-}
-
-/** ratings 시트 행 → 참석자별 기록 상태 { 참석자 id: { 제품 id: [rating, tags, memo, hidden, 수정 시각 ms] } } (순수 함수, 2026-12-04.3) */
-function recsFromRows_(rows, eventId) {
-  const c = COL.ratings;
-  const out = Object.create(null);
-  latestRatingRows_(rows, eventId, null).forEach(function (i) {
-    const r = rows[i];
-    const pid = String(r[c.participant_id]).trim();
-    if (!out[pid]) out[pid] = Object.create(null);
-    out[pid][String(r[c.product_id]).trim()] = [
-      Number(r[c.rating]),
-      String(r[c.tags]),
-      String(r[c.memo]),
-      toBool_(r[c.hidden]),
-      toTime_(r[c.updated_at])
-    ];
-  });
-  return out;
-}
-
-/** 속성 전체(getProperties 결과)에서 그 회차의 기록 상태 → ratings 시트 행 모양 (buildSnapshot_이 시트 행처럼 집계). 손상된 값은 건너뛴다 (순수 함수) */
-function recRows_(all, eventId) {
-  const prefix = REC_KEY + eventId + ':';
-  const rows = [];
-  Object.keys(all).forEach(function (key) {
-    if (key.indexOf(prefix) !== 0) return;
-    let rec;
-    try {
-      rec = JSON.parse(all[key]);
-    } catch (ignore) {
-      return;
-    }
-    if (!rec || typeof rec !== 'object') return;
-    const pid = key.slice(prefix.length);
-    Object.keys(rec).forEach(function (productId) {
-      const v = rec[productId];
-      if (Array.isArray(v)) rows.push([pid, eventId, productId, v[0], v[1], v[2], v[3] === true, new Date(v[4])]);
-    });
-  });
-  return rows;
-}
-
-/**
- * 행 번호 할당기, 참석자 id 목록, 기록 상태를 시트 기준으로 다시 맞춘다 (setup, deleteTestData, deleteAllData 전용, 쓰기 잠금 안)
+ * 행 번호 할당기와 참석자 id 목록을 시트 기준으로 다시 맞춘다 (setup, deleteTestData 전용, 쓰기 잠금 안)
  * - nextRow:시트 = 1열 기준 마지막 데이터 행 + 1
  * - ids:회차 = participants 시트의 그 회차 id (CONFIG.EVENTS에 없는 회차의 목록은 지운다)
- * - rec:회차:id, recsReady:회차 = 모두 지우고 쓰기 잠금 전 회차만 ratings 시트로 다시 만든다 (2026-12-04.3)
- *   쓰기 잠금이 지난 회차는 시트가 더 바뀌지 않으므로 results가 시트를 읽는다 (속성 저장 공간 500KB를 아낀다)
  */
 function rebuildProperties_() {
   const props = PropertiesService.getScriptProperties();
@@ -1407,22 +1310,12 @@ function rebuildProperties_() {
     props.setProperty(NEXT_ROW_KEY + name, String(readColumns_(name, HEADERS[name][0]).lastDataRow + 1));
   });
   const pRows = readColumns_('participants', 'event_id').rows;
-  const rRows = readColumns_('ratings', 'updated_at').rows;
   Object.keys(props.getProperties()).forEach(function (key) {
-    const staleIds = key.indexOf(IDS_KEY) === 0 && !hasOwn_(CONFIG.EVENTS, key.slice(IDS_KEY.length));
-    if (staleIds || key.indexOf(REC_KEY) === 0 || key.indexOf(RECS_READY_KEY) === 0) props.deleteProperty(key);
+    if (key.indexOf(IDS_KEY) === 0 && !hasOwn_(CONFIG.EVENTS, key.slice(IDS_KEY.length))) props.deleteProperty(key);
   });
   Object.keys(CONFIG.EVENTS).forEach(function (eventId) {
     props.deleteProperty(IDS_KEY + eventId);
-    const listed = writeIdList_(props, eventId, participantIdsOf_(pRows, eventId));
-    if (!listed || isWriteLocked_(CONFIG.EVENTS[eventId])) return;
-    const recs = recsFromRows_(rRows, eventId);
-    const values = {};
-    Object.keys(recs).forEach(function (pid) {
-      values[REC_KEY + eventId + ':' + pid] = JSON.stringify(recs[pid]);
-    });
-    props.setProperties(values);
-    props.setProperty(RECS_READY_KEY + eventId, '1');
+    writeIdList_(props, eventId, participantIdsOf_(pRows, eventId));
   });
 }
 
