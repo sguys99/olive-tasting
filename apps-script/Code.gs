@@ -4,7 +4,7 @@
  * - 컨테이너 바인딩 스크립트 전제: 기록용 스프레드시트의 확장 프로그램 > Apps Script에 붙여넣는다
  * - 시트 ID를 코드에 넣지 않는다 (SpreadsheetApp.getActiveSpreadsheet() 사용)
  * - 처음 한 번 setup()을 실행해 시트 5종(participants, ratings, clicks, events, reservations), 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
- * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행
+ * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행. 행사 전 전체 정리는 deleteAllData() (시작한 회차의 기록이 있으면 멈춤)
  * - 시트에서 행을 직접 지우거나 끼워 넣었다면 setup()을 한 번 실행한다 (행 번호 할당기와 참석자 목록을 시트 기준으로 다시 맞춤)
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
  * - 런타임: V8
@@ -20,7 +20,7 @@
  * - JSON과 어긋나면 src/api/code-gs.test.ts가 실패한다
  */
 const CONFIG = {
-  VERSION: '2026-12-04.1',
+  VERSION: '2026-12-04.2',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -373,6 +373,50 @@ function deleteTestData() {
 
   invalidateAllCaches_();
   Logger.log('deleteTestData 완료: participants ' + counts.participants + '행, ratings ' + counts.ratings + '행, clicks ' + counts.clicks + '행 삭제');
+}
+
+/**
+ * 모든 기록 삭제 (행사 전 정리 전용, 편집기에서 수동 실행. doPost로 노출하지 않음, 2026-12-04.2)
+ * - participants, ratings, clicks의 2행부터 모두 지운다. 1행 헤더, events, reservations 시트는 그대로
+ * - 이미 시작한 회차(startsAt이 지남)의 참석자 행이 하나라도 있으면 아무것도 지우지 않고 멈춘다 (실제 행사 기록 보호)
+ *   그때 시험 기록만 지우려면 deleteTestData를 쓴다
+ * - 지운 뒤 행 번호 할당기와 참석자 목록을 빈 시트 기준으로 다시 맞춘다 (setup을 따로 돌리지 않아도 됨)
+ * - 로그에는 삭제 건수만 남긴다
+ */
+function deleteAllData() {
+  resetSheetCache_();
+  const counts = withLock_(function () {
+    const started = startedParticipantCount_(readColumns_('participants', 'event_id').rows, CONFIG.EVENTS, Date.now());
+    if (started > 0) {
+      throw new Error('이미 시작한 회차의 참석자 ' + started + '명의 기록이 있어 멈춥니다. 시험 기록만 지우려면 deleteTestData를 실행해 주세요.');
+    }
+    const out = {};
+    Object.keys(HEADERS).forEach(function (name) {
+      const table = readColumns_(name, HEADERS[name][0]);
+      const rows = [];
+      for (let r = 2; r <= table.lastDataRow; r++) rows.push(r);
+      deleteRowNumbers_(table.sheet, name, rows);
+      out[name] = rows.length;
+    });
+    SpreadsheetApp.flush();
+    rebuildProperties_();
+    return out;
+  }, CONFIG.ADMIN_LOCK_WAIT_MS);
+
+  invalidateAllCaches_();
+  Logger.log('deleteAllData 완료: participants ' + counts.participants + '행, ratings ' + counts.ratings + '행, clicks ' + counts.clicks + '행 삭제');
+}
+
+/** 시작 일시가 지난 회차(now 기준)의 참석자 행 수. CONFIG에 없는 회차 행은 세지 않는다 (순수 함수) */
+function startedParticipantCount_(rows, events, now) {
+  const c = COL.participants;
+  let n = 0;
+  rows.forEach(function (r) {
+    const eventId = String(r[c.event_id]);
+    if (!String(r[c.id]).trim() || !hasOwn_(events, eventId)) return;
+    if (Date.parse(events[eventId].startsAt) <= now) n++;
+  });
+  return n;
 }
 
 /* =========================================================

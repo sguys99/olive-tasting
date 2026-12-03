@@ -23,6 +23,7 @@ type Server = {
   visitNoOf_: (rows: Row[], phone: string, eventId: string) => number
   syncConsentByPhone_: (table: Table, indexes: number[], value: boolean) => void
   parseAdminPhones_: (text: unknown) => string[]
+  startedParticipantCount_: (rows: Row[], events: Record<string, ServerEvent>, now: number) => number
   checkPin_: (
     state: unknown,
     pin: unknown,
@@ -48,7 +49,7 @@ type AdminBody = {
 }
 
 const server = new Function(
-  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_, parseAdminPhones_, checkPin_, buildAdminOverview_ }`,
+  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_, parseAdminPhones_, checkPin_, buildAdminOverview_, startedParticipantCount_ }`,
 )() as Server
 
 /** participants 행 (HEADERS 순서). 테스트 데이터는 가짜 값만 */
@@ -231,5 +232,19 @@ describe('관리자 (2026-12-04.1)', () => {
       expect(none.absent).toEqual([])
       expect(server.buildAdminOverview_(EVENT_ID, event, pRows, rRows, cRows, [], [], (id) => id).reservationsLoaded).toBe(false)
     })
+  })
+})
+
+describe('deleteAllData 보호 (2026-12-04.2)', () => {
+  const rows = [
+    participant({ id: 'p1', event_id: '20261208-picb' }),
+    participant({ id: '', event_id: '20261208-picb' }), // 할당기 틈
+    participant({ id: 'p2', event_id: '20990101-x' }), // CONFIG에 없는 회차
+  ]
+  const start = Date.parse(server.CONFIG.EVENTS['20261208-picb']!.startsAt)
+
+  it('시작 전이면 0(지워도 됨), 시작 뒤면 그 회차 참석자 수(멈춤)', () => {
+    expect(server.startedParticipantCount_(rows, server.CONFIG.EVENTS, start - 1)).toBe(0)
+    expect(server.startedParticipantCount_(rows, server.CONFIG.EVENTS, start)).toBe(1)
   })
 })
