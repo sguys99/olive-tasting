@@ -182,11 +182,10 @@ function EntryScreen({ event, failedNote }: { event: TastingEvent; failedNote: s
 
       <section className="enter-copy px-gutter pt-12" aria-labelledby="entry-title">
         {/* 괘선 뒤 24px, 제목 줄 아래 16px + 칸 위 16px: 390x844 첫 화면 끝이 "이름" 라벨을 반쯤 자르지 않게 라벨을 시작 바 뒤로 (12/3) */}
-        <div className="mb-4 flex items-baseline justify-between gap-4 border-t border-line pt-6">
+        <div className="mb-4 border-t border-line pt-6">
           <h2 id="entry-title" className="text-heading-sm text-ink">
             {t.formTitle}
           </h2>
-          <p className="text-label text-muted">{fillCopy(t.formNote, { guests: String(event.guests) })}</p>
         </div>
         {failedNote ? <InlineError>{failedNote}</InlineError> : null}
         {closed && !failedNote ? <p className="text-label text-muted">{t.closed}</p> : null}

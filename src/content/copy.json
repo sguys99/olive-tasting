@@ -100,8 +100,7 @@
     "lead": "잔과 엽서의 기호 순서대로 {lineup}을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝납니다.",
     "lineup": "오일 {oil}종, 발사믹 {balsamic}종",
     "courseLink": "오늘 코스 보기",
-    "formTitle": "오늘 쓸 이름",
-    "formNote": "{guests}명 중 한 자리",
+    "formTitle": "참석자 정보",
     "name": {
       "label": "이름",
       "placeholder": "홍길동"
