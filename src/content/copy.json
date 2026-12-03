@@ -61,11 +61,13 @@
     "detailBar": {
       "close": "시음 순서로",
       "closeRecords": "내 기록으로",
+      "closeCourse": "코스로",
       "positionSr": "{total}병 중 {index}번째"
     },
     "tabs": {
       "label": "하단 메뉴",
       "tasting": "시음",
+      "course": "코스",
       "results": "결과",
       "records": "내 기록",
       "resultsLocked": "오일 3종 뒤",
@@ -97,6 +99,7 @@
   "entry": {
     "lead": "잔과 엽서의 기호 순서대로 {lineup}을 맛봅니다. 한 병에 두세 번 누르면 기록이 끝납니다.",
     "lineup": "오일 {oil}종, 발사믹 {balsamic}종",
+    "courseLink": "오늘 코스 보기",
     "formTitle": "오늘 쓸 이름",
     "formNote": "{guests}명 중 한 자리",
     "name": {
@@ -319,6 +322,12 @@
       "shareText": "VANAPLACE 시음회에서 고른 한 병, {name}",
       "alt": "취향 카드. {symbol} {name}, 집에서도 즐기고 싶은 한 병. {sentence}"
     }
+  },
+  "course": {
+    "title": "오늘 코스",
+    "close": "입장 화면으로",
+    "productSr": "{symbol} {name} 제품 보기",
+    "guestProductSr": "{symbol} {name}, 입장한 뒤 볼 수 있습니다"
   },
   "meta": {
     "sources": [

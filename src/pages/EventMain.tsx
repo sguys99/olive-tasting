@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { join } from '../api/index.ts'
 import { BrandLogo } from '../components/BrandLogo.tsx'
-import { PrimaryButton } from '../components/Buttons.tsx'
+import { PrimaryButton, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck, PhoneField, TextField } from '../components/Fields.tsx'
 import { ActionBar, PageFrame } from '../components/PageFrame.tsx'
 import { useSession, type EntryNoticeState } from '../components/session.ts'
@@ -11,7 +11,7 @@ import { useTheme } from '../components/theme.ts'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { showToast } from '../components/toast.ts'
 import { useDocumentTitle } from '../components/useDocumentTitle.ts'
-import { assetUrl, copy, fillCopy, getEvent, type TastingEvent } from '../content/index.ts'
+import { assetUrl, copy, fillCopy, getEvent, getProducts, type TastingEvent } from '../content/index.ts'
 import {
   consentDetailLines,
   decideEntry,
@@ -20,6 +20,7 @@ import {
   lineupCounts,
   type EntryField,
 } from '../lib/entry.ts'
+import { hasCourse } from '../lib/course.ts'
 import { isWriteLocked } from '../lib/lock.ts'
 import { scrollBehavior } from '../lib/motion.ts'
 import { eventPath } from '../lib/paths.ts'
@@ -63,6 +64,8 @@ function EntryScreen({ event, failedNote }: { event: TastingEvent; failedNote: s
   const lastLine = event.titleLines.length - 1
   const [leadBefore = '', leadAfter = ''] = t.lead.split('{lineup}')
   const closed = isWriteLocked(event)
+  const products = getProducts(event.eventId)
+  const withCourse = products ? hasCourse(event, products) : false
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -145,13 +148,22 @@ function EntryScreen({ event, failedNote }: { event: TastingEvent; failedNote: s
         </div>
 
         <div className="relative z-10 -mt-16 px-gutter">
-          <p className="enter-copy mb-4 flex items-baseline gap-4 font-en text-meta-en text-brown wdth-en">
-            <time dateTime={event.startsAt} className="font-medium text-ink">
-              {event.dateLabel}
-            </time>
-            <span aria-hidden="true" className="h-px w-(--when-rule-w) self-center bg-line-2" />
-            {event.venue.name}
-          </p>
+          <div className="enter-copy mb-4 flex items-baseline justify-between gap-4">
+            <p className="flex items-baseline gap-4 font-en text-meta-en text-brown wdth-en">
+              <time dateTime={event.startsAt} className="font-medium text-ink">
+                {event.dateLabel}
+              </time>
+              <span aria-hidden="true" className="h-px w-(--when-rule-w) self-center bg-line-2" />
+              {event.venue.name}
+            </p>
+            {/* 입장 전에도 오늘 코스를 볼 수 있게 (decisions.md 12/3). 날짜 줄 오른쪽 끝: 터치 44px은 위아래로 겹쳐 잡아
+                폼 위치(첫 화면 끝, 5.12)를 움직이지 않는다. 코스가 없는 회차는 두지 않는다 */}
+            {withCourse ? (
+              <TextLink to={eventPath(event.eventId, 'course')} arrow className="-my-3">
+                {t.courseLink}
+              </TextLink>
+            ) : null}
+          </div>
           <h1 id="event-title" className="hero-title text-display text-ink">
             {event.titleLines.map((line, i) => (
               <span key={line} className={i === lastLine ? 'block font-medium' : 'block'}>

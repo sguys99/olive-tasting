@@ -67,9 +67,10 @@ export function getShopLinks(
  * 상세로 들어올 때 넘기는 이동 상태 (어디서 왔는지)
  * - tasting: 시음 순서의 "제품 보기"
  * - records: 내 기록의 "제품 보기"
+ * - course: 코스 페이지의 병 줄
  * 이전/다음(replace)도 이어 붙여, 상세 기록 바로 뒤가 어느 화면인지 알 수 있게 한다
  */
-export type DetailOrigin = 'tasting' | 'records'
+export type DetailOrigin = 'tasting' | 'records' | 'course'
 
 export interface DetailEntryState {
   detailFrom: DetailOrigin
@@ -77,12 +78,13 @@ export interface DetailEntryState {
 
 export const DETAIL_FROM_TASTING: DetailEntryState = { detailFrom: 'tasting' }
 export const DETAIL_FROM_RECORDS: DetailEntryState = { detailFrom: 'records' }
+export const DETAIL_FROM_COURSE: DetailEntryState = { detailFrom: 'course' }
 
 /** 이동 상태의 출처. 주소로 바로 들어왔으면(새로고침한 새 탭, 공유 링크 등) null */
 export function getDetailOrigin(state: unknown): DetailOrigin | null {
   if (typeof state !== 'object' || state === null) return null
   const from = (state as Partial<DetailEntryState>).detailFrom
-  return from === 'tasting' || from === 'records' ? from : null
+  return from === 'tasting' || from === 'records' || from === 'course' ? from : null
 }
 
 export function isFromTasting(state: unknown): boolean {
@@ -93,7 +95,7 @@ export type DetailMove = { kind: 'back' } | { kind: 'navigate'; to: string; repl
 
 /**
  * 상세를 닫을 때의 이동
- * - 시음 순서나 내 기록에서 왔으면 back: 기록 바로 뒤가 그 화면이라 뒤로 가기와 같은 결과가 되고, 기록이 쌓이지 않는다
+ * - 시음 순서, 내 기록, 코스에서 왔으면 back: 기록 바로 뒤가 그 화면이라 뒤로 가기와 같은 결과가 되고, 기록이 쌓이지 않는다
  * - 주소로 바로 들어왔으면 그 병의 시음 순서(to)로 replace
  */
 export function closeDetailAction(state: unknown, to: string): DetailMove {
@@ -103,7 +105,7 @@ export function closeDetailAction(state: unknown, to: string): DetailMove {
 /**
  * 상세의 "기록 고치기", "이 병 기록하기": 시음 순서의 그 병(to)으로
  * - 시음 순서에서 왔으면 back (닫기와 같음)
- * - 내 기록에서 왔거나 주소로 바로 왔으면 상세를 시음 순서로 replace. 내 기록에서 왔으면 시음 순서에서 뒤로 가기가 내 기록으로 간다
+ * - 내 기록, 코스에서 왔거나 주소로 바로 왔으면 상세를 시음 순서로 replace. 내 기록, 코스에서 왔으면 시음 순서에서 뒤로 가기가 그 화면으로 간다
  */
 export function recordLinkAction(state: unknown, to: string): DetailMove {
   return isFromTasting(state) ? { kind: 'back' } : { kind: 'navigate', to, replace: true }

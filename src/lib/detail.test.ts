@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   clearDetailReturn,
   closeDetailAction,
+  DETAIL_FROM_COURSE,
   DETAIL_FROM_RECORDS,
   DETAIL_FROM_TASTING,
   getDetailNeighbors,
@@ -124,6 +125,12 @@ describe('closeDetailAction', () => {
     expect(closeDetailAction(DETAIL_FROM_RECORDS, '/e/x/tasting?p=a')).toEqual({ kind: 'back' })
   })
 
+  it('코스에서 왔으면 뒤로 간다 (코스로 돌아감)', () => {
+    expect(getDetailOrigin(DETAIL_FROM_COURSE)).toBe('course')
+    expect(isFromTasting(DETAIL_FROM_COURSE)).toBe(false)
+    expect(closeDetailAction(DETAIL_FROM_COURSE, '/e/x/tasting?p=a')).toEqual({ kind: 'back' })
+  })
+
   it('주소로 바로 들어왔으면 그 병의 시음 순서로 바꿔 간다', () => {
     for (const state of [null, undefined, {}, 'tasting', { detailFrom: 'results' }, { detailFrom: 1 }]) {
       expect(getDetailOrigin(state)).toBeNull()
@@ -140,8 +147,8 @@ describe('recordLinkAction', () => {
     expect(recordLinkAction(DETAIL_FROM_TASTING, to)).toEqual({ kind: 'back' })
   })
 
-  it('내 기록에서 왔거나 주소로 왔으면 시음 순서의 그 병으로 바꿔 간다', () => {
-    for (const state of [DETAIL_FROM_RECORDS, null, {}]) {
+  it('내 기록, 코스에서 왔거나 주소로 왔으면 시음 순서의 그 병으로 바꿔 간다', () => {
+    for (const state of [DETAIL_FROM_RECORDS, DETAIL_FROM_COURSE, null, {}]) {
       expect(recordLinkAction(state, to)).toEqual({ kind: 'navigate', to, replace: true })
     }
   })

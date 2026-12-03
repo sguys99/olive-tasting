@@ -85,6 +85,22 @@ export interface EventProductPairing {
 }
 
 /**
+ * 코스 한 접시 (코스 페이지, decisions.md 2026-12-03). 요리 이름은 pairing[productId].course가 원천이라 여기 두지 않는다
+ * note: 이 병을 요리에 어떻게 썼는지 한두 줄(운영팀 제공). 받기 전이면 null이고 화면에 줄을 만들지 않는다
+ */
+export interface EventCourseItem {
+  productId: ProductId
+  note: string | null
+}
+
+/** 회차 저녁 코스. items는 코스 순서 */
+export interface EventCourse {
+  /** 코스 페이지 맨 위 대표 사진. 없으면 null */
+  image: ImageAsset | null
+  items: EventCourseItem[]
+}
+
+/**
  * 취향 카드의 다음 시음회 안내 링크 (decisions.md 2026-12-02)
  * 링크는 buildNextEventUrl로 UTM을 붙여 쓴다: url?utm_source=tasting&utm_medium=<utmMedium>&utm_campaign=<회차 utmCampaign>
  */
@@ -123,6 +139,8 @@ export interface EventData {
   nextEvent: NextEventLink
   /** 운영팀 제공 전이면 null */
   pairing: Record<ProductId, EventProductPairing> | null
+  /** 코스 페이지 (decisions.md 2026-12-03). 코스가 없는 회차는 null */
+  course: EventCourse | null
   meta: ContentMeta
 }
 
@@ -207,6 +225,8 @@ export interface SiteCopy {
   results: ResultsCopy
   /** 내 기록 */
   records: RecordsCopy
+  /** 코스 */
+  course: CourseCopy
   /** 출처와 확인 대기 문구 (TODO(확정 필요)). 화면에 노출하지 않는다 */
   meta: ContentMeta
 }
@@ -227,12 +247,13 @@ export interface UiCopy {
   /** 진행률. sr은 읽기 문구, label은 영역 이름, count는 보이는 "n/6". {done}, {total} */
   progress: { sr: string; label: string; count: string }
   /** 상세 상단 바. positionSr은 {index}, {total} */
-  /** close: 시음 순서에서 왔을 때, closeRecords: 내 기록에서 왔을 때 */
-  detailBar: { close: string; closeRecords: string; positionSr: string }
+  /** close: 시음 순서에서 왔을 때, closeRecords: 내 기록에서 왔을 때, closeCourse: 코스에서 왔을 때 */
+  detailBar: { close: string; closeRecords: string; closeCourse: string; positionSr: string }
   /** 하단 탭 (5.10) */
   tabs: {
     label: string
     tasting: string
+    course: string
     results: string
     records: string
     /** 결과 잠김 부제 */
@@ -270,12 +291,25 @@ export interface ConsentRowCopy {
   details: string[]
 }
 
+/** 코스 페이지 문구 (DESIGN.md 5.17) */
+export interface CourseCopy {
+  /** 화면 이름. 탭 제목과 sr-only h1 */
+  title: string
+  /** 입장 전 손님의 돌아가기 (왼쪽 위) */
+  close: string
+  /** 병 줄의 읽기 이름 보충. 입장 후 상세로, 입장 전 입장 화면으로 */
+  productSr: string
+  guestProductSr: string
+}
+
 /** 메인(입장) 문구 (5.12) */
 export interface EntryCopy {
   /** 한 줄 안내. {lineup} 자리에 lineup을 강조해 넣는다 */
   lead: string
   /** {oil}, {balsamic}은 묶음별 제품 수 */
   lineup: string
+  /** 코스 페이지 링크 (회차에 코스가 있을 때만) */
+  courseLink: string
   formTitle: string
   /** {guests}는 회차 인원 */
   formNote: string

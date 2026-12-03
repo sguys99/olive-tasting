@@ -1,11 +1,12 @@
 import { Link } from 'react-router'
-import { copy, type ProductGroup } from '../content/index.ts'
+import { copy, getEvent, getProducts, type ProductGroup } from '../content/index.ts'
+import { hasCourse } from '../lib/course.ts'
 import { getResultsTabState, type ResultsTabState } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
 import { showToast } from './toast.ts'
 
 /*
- * 하단 탭 (DESIGN.md 5.10, 8장): 시음, 결과, 내 기록 3칸. 아이콘 없이 글자만
+ * 하단 탭 (DESIGN.md 5.10, 8장): 시음, 코스, 결과, 내 기록 4칸. 코스가 없는 회차는 코스 칸 없이 3칸. 아이콘 없이 글자만
  * - 현재 탭: ink + 위쪽 가운데 28x1 ink 선, aria-current="page"
  * - 결과 부제(5.10): 모두 잠김 "오일 3종 뒤", 오일만 "오일 열림", 발사믹만 "발사믹 열림", 모두 "열림". 이 기기 기록 기준(getResultsTabState)
  *   부제 색은 현재가 아닌 탭 dim, 현재 탭 muted (결과 화면에서 dim이면 잠긴 탭처럼 보인다)
@@ -16,7 +17,7 @@ import { showToast } from './toast.ts'
  * - 키보드가 열린 동안 숨는다 (data-tabbar, components.css). 자동 스크롤도 이 바의 위끝을 기준으로 잰다
  */
 
-export type TabKey = 'tasting' | 'results' | 'records'
+export type TabKey = 'tasting' | 'course' | 'results' | 'records'
 
 export interface BottomTabProps {
   eventId: string
@@ -40,6 +41,9 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
   const state = getResultsTabState(resultsUnlocked)
   const resultsLocked = state === 'locked'
   const note = NOTE[state]
+  const event = getEvent(eventId)
+  const products = getProducts(eventId)
+  const withCourse = event && products ? hasCourse(event, products) : false
 
   const cell = (key: TabKey, label: string, sub?: string) => {
     const isCurrent = key === current
@@ -91,8 +95,9 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
       data-tabbar
       className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg pb-(--safe-b) focus-inset"
     >
-      <div className="grid h-tab-h grid-cols-3">
+      <div className={`grid h-tab-h ${withCourse ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {cell('tasting', t.tasting)}
+        {withCourse ? cell('course', t.course) : null}
         {cell('results', t.results, note)}
         {cell('records', t.records)}
       </div>

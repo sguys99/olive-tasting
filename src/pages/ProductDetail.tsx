@@ -30,6 +30,7 @@ import {
   rememberDetailReturn,
   rememberRecordsReturn,
   type DetailMove,
+  type DetailOrigin,
 } from '../lib/detail.ts'
 import { isSessionWriteLocked } from '../lib/lock.ts'
 import { eventPath, productPath, tastingPath } from '../lib/paths.ts'
@@ -70,6 +71,13 @@ interface DetailScreenProps {
   products: Product[]
   product: Product
   session: Session
+}
+
+// 닫기 글자: 어디서 왔는지 (주소로 바로 왔으면 시음 순서로 간다)
+const CLOSE_LABEL: Record<DetailOrigin, string> = {
+  tasting: copy.ui.detailBar.close,
+  records: copy.ui.detailBar.closeRecords,
+  course: copy.ui.detailBar.closeCourse,
 }
 
 function DetailScreen({ eventId, event, products, product, session }: DetailScreenProps) {
@@ -120,7 +128,7 @@ function DetailScreen({ eventId, event, products, product, session }: DetailScre
         <DetailTopBar
           closeTo={backTo}
           onClose={close}
-          closeLabel={origin === 'records' ? copy.ui.detailBar.closeRecords : copy.ui.detailBar.close}
+          closeLabel={CLOSE_LABEL[origin ?? 'tasting']}
           groupLabel={tasting.groupLabelsEn[product.group]}
           index={index + 1}
           total={products.length}
