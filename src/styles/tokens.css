@@ -110,6 +110,16 @@
   --metric-label-w: 92px; /* 핵심 수치 라벨 열 */
   /* 코스 (5.17): 번호 열, 대표 사진 위아래 녹임. 위는 모드 버튼 자리(chrome-top 16 ~ 60px)가 거의 바탕이 되게 */
   --course-no-w: 40px;
+  /* 함께하는 레스토랑 지도 (5.18) */
+  --map-dot: 8px;
+  --map-ring: 22px;
+  --map-river: 5px;
+  --map-river-mini: 4px;
+  --map-route-t: 300ms;
+  --map-inset-w: 76px;
+  --map-gu-tracking: 0.08em;
+  --place-row-h: 72px;
+  --places-mini-w: 132px;
   --course-fade-top-from: 16px;
   --course-fade-top-to: 104px;
   --course-fade-bottom: 88px;

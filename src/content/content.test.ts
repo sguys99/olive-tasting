@@ -148,17 +148,24 @@ describe('buildShopUrl', () => {
 })
 
 describe('buildNextEventUrl', () => {
-  it('12/8 회차: vanaplace.com 메인 + 취향 카드 UTM', () => {
+  it('12/8 회차: 협업 레스토랑 페이지 + 취향 카드 UTM(해시 앞), 카드 이미지 주소 글자는 브랜드 주소', () => {
     const event = getEvent(CONTRACT.eventId)
     expect(event && buildNextEventUrl(event)).toBe(
-      'https://vanaplace.com/?utm_source=tasting&utm_medium=card&utm_campaign=20261208_picb',
+      'https://sguys99.github.io/olive-tasting/?utm_source=tasting&utm_medium=card&utm_campaign=20261208_picb#/e/20261208-picb/places',
     )
-    expect(event?.nextEvent.label).toBe('다음 시음회 안내 보기')
+    expect(event?.nextEvent.label).toBe('함께하는 레스토랑 보기')
+    expect(event?.nextEvent.cardHost).toBe('vanaplace.com')
+  })
+
+  it('해시 없는 주소는 끝에 UTM', () => {
+    expect(buildNextEventUrl({ nextEvent: { url: 'https://vanaplace.com/', cardHost: 'vanaplace.com', utmMedium: 'card', label: 'x' }, utmCampaign: 'c' })).toBe(
+      'https://vanaplace.com/?utm_source=tasting&utm_medium=card&utm_campaign=c',
+    )
   })
 
   it.each(listEventIds())('%s: 안내 링크는 https 주소, utm_medium은 card, 캠페인은 회차 값', (eventId) => {
     const event = getEvent(eventId)
-    expect(event?.nextEvent.url).toMatch(/^https:\/\/[^?#]+\/$/)
+    expect(event?.nextEvent.url).toMatch(/^https:\/\/[^?#]+\/(#\/e\/[^?]+)?$/)
     expect(event?.nextEvent.utmMedium).toBe('card')
     expect(event?.nextEvent.label.trim()).not.toBe('')
     const url = new URL(event ? buildNextEventUrl(event) : '')

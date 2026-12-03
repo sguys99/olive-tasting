@@ -6,6 +6,7 @@ import { HomePick } from '../components/card/HomePick.tsx'
 import { ExternalTextLink, RecordLink, SrLabel, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck } from '../components/Fields.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
+import { PlacesEntry } from '../components/PlacesEntry.tsx'
 import { RecordSummary } from '../components/RecordSummary.tsx'
 import { Section } from '../components/Section.tsx'
 import { useEntryNotice, useRegistrationNotice, useSession } from '../components/session.ts'
@@ -186,6 +187,7 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
         </>
       )}
 
+      <PlacesEntry eventId={eventId} from="records" />
       {consent.kind !== 'hidden' ? <SmsConsent eventId={eventId} event={event} session={session} state={consent} /> : null}
     </PageFrame>
   )

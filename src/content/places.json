@@ -1,0 +1,19 @@
+{
+  "places": [
+    { "id": "sette", "name": "쎄떼", "gu": "마포구", "naverUrl": "https://naver.me/Fr0yWEI4", "lat": 37.5464423, "lng": 126.9464125, "rounds": [{ "date": "2026-10", "label": "10월 시음회" }] },
+    { "id": "picb", "name": "PICB", "gu": "종로구", "naverUrl": "https://naver.me/5noGfdz8", "lat": 37.57338, "lng": 126.9595884, "rounds": [{ "date": "2026-12-08", "label": "12월 8일 시음회", "eventId": "20261208-picb" }] },
+    { "id": "arouse", "name": "어라우즈", "gu": "중구", "naverUrl": "https://naver.me/GJZGH80z", "lat": 37.5468144, "lng": 127.0080871, "rounds": [] },
+    { "id": "eumeatery", "name": "음이터리", "gu": "강남구", "naverUrl": "https://naver.me/xGIo6mlZ", "lat": 37.4846469, "lng": 127.0455258, "rounds": [] },
+    { "id": "takwol", "name": "탁월한밥맛", "gu": "종로구", "naverUrl": "https://naver.me/xdMhAEUT", "lat": 37.5723683, "lng": 126.9819429, "rounds": [] },
+    { "id": "pitahouse", "name": "더피타하우스", "gu": "마포구", "naverUrl": "https://naver.me/GqfUQgP1", "lat": 37.5472193, "lng": 126.9546437, "rounds": [] }
+  ],
+  "meta": {
+    "sources": [
+      "사용자 제공 네이버 지도 단축 링크 (2026-12-03)",
+      "좌표: 단축 링크 리디렉션 주소의 lat, lng (2026-12-03)",
+      "구: OpenStreetMap 역지오코딩과 통계청 2013 경계 판정이 일치 (2026-12-03)",
+      "회차: basic-plan 1.1(10월 SETTE 회차), 12/8 PICB 회차"
+    ],
+    "pending": []
+  }
+}

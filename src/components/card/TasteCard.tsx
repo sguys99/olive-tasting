@@ -20,7 +20,6 @@ import {
   DEVELOP_DELAY_MS,
   detectInAppBrowser,
   formatCardDate,
-  formatCardHost,
   getCardScrollDelta,
   getCardTagPool,
   isCardDeveloped,
@@ -206,7 +205,7 @@ export function TasteCard({
         tagPool,
         label: copy.records.pick.title,
         footLine1: `${formatCardDate(event.startsAt)}  ${event.venue.name}`,
-        footLine2: formatCardHost(event.nextEvent.url),
+        footLine2: event.nextEvent.cardHost,
         logo: { src: copy.brand.logo.onDark, width: copy.brand.logo.width, height: copy.brand.logo.height },
       })
       if (cancelled) return

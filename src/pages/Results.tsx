@@ -3,6 +3,7 @@ import type { Session } from '../api/index.ts'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { RecordLink } from '../components/Buttons.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
+import { PlacesEntry } from '../components/PlacesEntry.tsx'
 import { ResultsView } from '../components/ResultsView.tsx'
 import { useEntryNotice, useRegistrationNotice, useSession } from '../components/session.ts'
 import { EmptyState } from '../components/States.tsx'
@@ -64,6 +65,7 @@ function ResultsScreen({ eventId, event, products, session }: ResultsScreenProps
           ) : null
         }
       />
+      <PlacesEntry eventId={eventId} from="results" />
     </PageFrame>
   )
 }

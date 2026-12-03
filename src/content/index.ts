@@ -10,10 +10,14 @@ import valeriDark from './products/valeri-dark.json'
 import vassilakisEg200 from './products/vassilakis-eg200.json'
 import vassilakisMg200 from './products/vassilakis-mg200.json'
 import copyJson from './copy.json'
+import placesJson from './places.json'
+import seoulMapJson from './seoul-map.json'
 import tastingJson from './tasting.json'
 import type {
   EventData,
   FlavorTag,
+  PlacesContent,
+  SeoulMap,
   Product,
   ProductGroup,
   ProductId,
@@ -43,6 +47,12 @@ export const tasting = tastingJson as TastingContent
 
 /** 회차와 무관한 화면 문구, 브랜드 자산 */
 export const copy = copyJson as SiteCopy
+
+/** 협업 레스토랑 (회차와 무관) */
+export const places = (placesJson as PlacesContent).places
+
+/** 서울 지도 (scripts/map/build-seoul-map.py 생성) */
+export const seoulMap = seoulMapJson as unknown as SeoulMap
 
 /** 등록된 회차 코드 목록 */
 export function listEventIds(): string[] {
@@ -127,7 +137,9 @@ export function buildNextEventUrl(event: Pick<EventData, 'nextEvent' | 'utmCampa
     `utm_medium=${encodeURIComponent(utmMedium)}`,
     `utm_campaign=${encodeURIComponent(event.utmCampaign)}`,
   ].join('&')
-  return `${url}?${query}`
+  // 해시 주소(#/e/...)면 UTM은 # 앞에 둔다 (뒤에 붙이면 화면 경로의 일부가 된다)
+  const hash = url.indexOf('#')
+  return hash < 0 ? `${url}?${query}` : `${url.slice(0, hash)}?${query}${url.slice(hash)}`
 }
 
 /** public/ 기준 상대 경로에 배포 base를 붙인다 (예: images/bottles/x.webp → /olive-tasting/images/bottles/x.webp) */

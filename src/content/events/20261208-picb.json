@@ -21,7 +21,7 @@
   "writeLockAt": "2026-12-15T23:59:59+09:00",
   "resultUnlock": "group",
   "utmCampaign": "20261208_picb",
-  "nextEvent": { "url": "https://vanaplace.com/", "utmMedium": "card", "label": "다음 시음회 안내 보기" },
+  "nextEvent": { "url": "https://sguys99.github.io/olive-tasting/#/e/20261208-picb/places", "cardHost": "vanaplace.com", "utmMedium": "card", "label": "함께하는 레스토랑 보기" },
   "pairing": {
     "vassilakis-eg200": { "course": "구운 단감과 비트 샐러드", "recipe": null },
     "castelli-white": { "course": "닭다리살 콩피", "recipe": null },

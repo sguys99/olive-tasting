@@ -105,8 +105,10 @@ export interface EventCourse {
  * 링크는 buildNextEventUrl로 UTM을 붙여 쓴다: url?utm_source=tasting&utm_medium=<utmMedium>&utm_campaign=<회차 utmCampaign>
  */
 export interface NextEventLink {
-  /** UTM을 붙이기 전 주소 (vanaplace.com 메인) */
+  /** UTM을 붙이기 전 주소. 12/3부터 협업 레스토랑 페이지(해시 주소면 UTM은 # 앞에 붙는다) */
   url: string
+  /** 카드 이미지 맨 아래에 찍는 주소 글자 (링크 주소와 따로, 브랜드 주소) */
+  cardHost: string
   /** utm_medium 값 (취향 카드: card) */
   utmMedium: string
   /** 링크 글자 */
@@ -227,6 +229,8 @@ export interface SiteCopy {
   records: RecordsCopy
   /** 코스 */
   course: CourseCopy
+  /** 협업 레스토랑 */
+  places: PlacesCopy
   /** 출처와 확인 대기 문구 (TODO(확정 필요)). 화면에 노출하지 않는다 */
   meta: ContentMeta
 }
@@ -292,6 +296,27 @@ export interface ConsentRowCopy {
 }
 
 /** 코스 페이지 문구 (DESIGN.md 5.17) */
+/** 협업 레스토랑 페이지와 결과, 내 기록 아래 진입 블록 (DESIGN.md 5.18). {count} 장소 수, {name} 장소 이름 */
+export interface PlacesCopy {
+  title: string
+  withRounds: string
+  others: string
+  today: string
+  naver: string
+  naverSr: string
+  pickSr: string
+  mapAlt: string
+  inset: string
+  closeResults: string
+  closeRecords: string
+  outro: string
+  outroUrl: string
+  entryTitle: string
+  entryBody: string
+  entryGo: string
+  source: string
+}
+
 export interface CourseCopy {
   /** 화면 이름. 탭 제목과 sr-only h1 */
   title: string
@@ -539,4 +564,40 @@ export interface RecordsCopy {
     shareText: string
     alt: string
   }
+}
+
+/** 협업 레스토랑의 회차 기록 (places.json). eventId가 있으면 그 회차 당일에 "오늘"로 표시한다 */
+export interface PlaceRound {
+  /** 정렬용 (YYYY-MM 또는 YYYY-MM-DD) */
+  date: string
+  label: string
+  eventId?: string
+}
+
+/** 협업 레스토랑 (plan.md 7-a, decisions.md 2026-12-03). 소개 문구는 자료가 없어 두지 않는다 */
+export interface Place {
+  id: string
+  name: string
+  gu: string
+  naverUrl: string
+  lat: number
+  lng: number
+  rounds: PlaceRound[]
+}
+
+export interface PlacesContent {
+  places: Place[]
+  meta: ContentMeta
+}
+
+/** 서울 지도 (scripts/map/build-seoul-map.py가 만든다. 손으로 고치지 않는다) */
+export interface SeoulMap {
+  viewBox: [number, number, number, number]
+  outline: string
+  districts: string
+  river: string
+  guCenters: Record<string, [number, number]>
+  /** 장소 ID → viewBox 좌표 */
+  points: Record<string, [number, number]>
+  source: string
 }

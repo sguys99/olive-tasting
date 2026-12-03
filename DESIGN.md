@@ -581,6 +581,17 @@ components:
 - 데이터: 회차 JSON `course`(대표 사진, 코스 순서와 제품 ID, 설명). 요리 이름은 `pairing[제품 ID].course`가 원천(상세 "오늘 코스" 행과 같은 값). 코스가 없는 회차는 탭 칸, 메인 링크 없음, 주소로 오면 회차 첫 화면으로
 - 모션: 화면 전환(t-view 불투명도)만. 연출 포인트가 아니다
 
+### 5.18 함께하는 레스토랑 (12/3 선택 6 A "서울 지도와 목록", 이름표 ① 위계)
+- 출처: `design/mockups/places/a.html`(`?gu=tone`), 구현 `pages/Places.tsx`, `components/PlacesMap.tsx`, `styles/places.css`
+- 지도: 통계청 2013 구 경계를 옅게(line 1px), 한강은 강 북쪽과 남쪽 구가 맞닿은 경계(line `--map-river` 5px). 도심 범위만 잘라(viewBox 320 320 460 370) 열 폭 전체로, 위에 붙는다(sticky). 오른쪽 위 `--map-inset-w` 76px에 서울 전체와 잘라 낸 틀
+- 점: `--map-dot` 8px. 회차가 있는 곳 ink 채움, 나머지 속 빈 muted. 오늘 장소만 `--map-ring` 22px 1px ink 고리(5.1 "원형은 점에만"의 예외). 선택은 1.375배, 채우지 않음
+- 지나온 선: 확인된 회차를 날짜순으로 잇는 2px ink 곡선 하나. 화면에서 가장 무거운 선
+- 이름표(누르는 자리 44px): 식당 이름 body-sm 15px 500 ink + 바탕색 글자 테두리(text-shadow 3겹), 회차 caption brown("10월", "오늘"). 구 이름 label-en 12px 300 dim, 자간 `--map-gu-tracking` .08em. 쎄떼 왼쪽, 더피타하우스 아래로 갈라 놓는다
+- 목록: 묶음 이름 앞에 지도와 같은 점(범례). 행 `--place-row-h` 72px, 이름 lead ink, 아래 구 muted + 회차 brown, 오른쪽 "네이버 지도 ↗"(5.11 새 탭). 행과 지도 이름표가 서로 강조(행 bg-2, 이름표 밑줄)
+- 진입 블록: 결과 맨 아래, 내 기록의 문자 수신 동의 위. 위 1px line, 왼쪽 제목(title) + 한 줄 + "지도로 보기 →", 오른쪽 `--places-mini-w` 132px 작은 지도(좌우 끝 마스크). 블록 전체가 링크
+- 상단: 결과, 내 기록에서 오면 X + "결과로"/"내 기록으로"(뒤로 가기), 주소로 바로 오면 로고와 끝줄 "VANAPLACE 둘러보기 ↗". 하단 탭 없음
+- 모션(7.4 예외, decisions.md 12/3): 페이지를 처음 열 때 한 번, 회차 없는 곳 0ms, 첫 회차 150ms, 선 390ms부터 `--map-route-t` 300ms, 다음 회차 690ms(각 t-base 불투명도, 회차 점은 밝기). 움직임 줄이기와 `?static`은 최종 상태
+
 ## 6. 이미지
 
 - 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`

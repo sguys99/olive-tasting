@@ -1,0 +1,319 @@
+/* =========================================================
+   함께하는 레스토랑 (DESIGN.md 5.18, decisions.md 2026-12-03). 출처: design/mockups/places/a.html(?gu=tone). 값은 tokens.css만
+   - 도심 지도가 위에 붙고 목록이 그 아래로 지나간다. 지도 이름표와 목록 행이 강조를 주고받는다
+   - 이름표 위계(①): 식당 이름 15px 500 ink + 바탕색 글자 테두리, 구 이름 12px 300 자간 .08em dim
+   - 연출(7.4 예외): 처음 한 번 점이 회차 순으로 켜지고 선이 그어진다. 움직임 줄이기와 ?static에서는 base.css가 animation을 꺼 최종 상태
+   ========================================================= */
+
+.places-map {
+  position: sticky;
+  top: var(--safe-t);
+  z-index: 5;
+  margin: var(--spacing-6) calc(-1 * var(--gutter)) 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.places-map-box {
+  position: relative;
+  aspect-ratio: 460 / 370;
+}
+
+.places-map-box > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.places-gu-lines {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.places-river {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: var(--map-river);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* 지나온 선: pathLength 1이라 dashoffset 1 → 0으로 그어진다. 기본값이 최종 상태 */
+.places-route {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.places-gu {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: var(--text-label-en);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: var(--map-gu-tracking);
+  color: var(--dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 점: 회차가 있는 곳은 ink 채움, 나머지 속 빈 muted. 오늘 장소는 1px ink 고리 하나 더 */
+.places-dot {
+  position: absolute;
+  width: var(--map-dot);
+  height: var(--map-dot);
+  margin: calc(var(--map-dot) / -2) 0 0 calc(var(--map-dot) / -2);
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: var(--bg);
+  pointer-events: none;
+  transition-property: transform, border-color;
+  transition-duration: var(--t-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.places-dot.has-round {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.places-dot.is-today::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--map-ring);
+  height: var(--map-ring);
+  margin: calc(var(--map-ring) / -2) 0 0 calc(var(--map-ring) / -2);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+
+/* 채우지 않는다: 채움은 범례상 시음회를 연 곳 */
+.places-dot.is-on {
+  transform: scale(1.375);
+  border-color: var(--ink);
+}
+
+/* 이름표 = 누르는 자리(44px). 쪽(l, r, b)은 겹침을 피해 장소마다 정한다 */
+.places-mark {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-height: var(--touch);
+  white-space: nowrap;
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+  text-shadow:
+    0 0 2px var(--bg),
+    0 0 4px var(--bg),
+    0 0 6px var(--bg);
+}
+
+.places-mark[data-side='l'] {
+  left: calc(var(--x) + 6px);
+  top: var(--y);
+  transform: translate(-100%, -50%);
+  padding: 0 var(--spacing-4) 0 var(--spacing-1);
+}
+
+.places-mark[data-side='r'] {
+  left: calc(var(--x) - 6px);
+  top: var(--y);
+  transform: translateY(-50%);
+  padding: 0 var(--spacing-1) 0 var(--spacing-4);
+}
+
+.places-mark[data-side='b'] {
+  left: calc(var(--x) - 6px);
+  top: calc(var(--y) - 8px);
+  align-items: flex-end;
+  padding: 0 var(--spacing-1) var(--spacing-1) var(--spacing-2);
+}
+
+/* 오늘 고리(22px) 밖에서 글자가 끝나게 */
+.places-mark[data-side='l'].is-today {
+  padding-right: var(--spacing-6);
+}
+
+.places-mark-sub {
+  font-size: var(--text-caption);
+  font-weight: 400;
+  color: var(--brown);
+}
+
+.places-mark-name {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: text-decoration-color var(--t-fast) var(--ease-light);
+}
+
+.places-mark:hover .places-mark-name,
+.places-mark.is-on .places-mark-name {
+  text-decoration-color: var(--ink);
+}
+
+/* 서울 전체 위치 표시: 외곽선과 한강, 잘라 낸 범위 틀 */
+.places-inset {
+  position: absolute;
+  right: var(--spacing-3);
+  top: var(--spacing-3);
+  width: var(--map-inset-w);
+  pointer-events: none;
+}
+
+.places-inset svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+
+.places-inset .frame {
+  stroke: var(--muted);
+}
+
+.places-inset p {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--dim);
+  text-align: right;
+}
+
+/* 연출: 회차 순으로 점이 켜지고 선이 이어진다(한 번, 약 0.9초) */
+.places-map.is-play .places-dot,
+.places-map.is-play .places-mark {
+  animation: places-lit var(--t-base) var(--ease-light) backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.places-map.is-play .places-dot.has-round {
+  animation-name: places-lit-round;
+}
+
+.places-map.is-play .places-route {
+  animation: places-draw var(--map-route-t) var(--ease-light) 390ms backwards;
+}
+
+@keyframes places-lit {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes places-lit-round {
+  from {
+    opacity: 0;
+    filter: brightness(0.3);
+  }
+}
+
+@keyframes places-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* ---------- 목록 ---------- */
+/* 범례: 묶음 이름 앞에 지도와 같은 점(채움 = 시음회를 연 곳, 속 빈 = 함께하는 곳) */
+.places-key {
+  flex: none;
+  width: var(--map-dot);
+  height: var(--map-dot);
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+.places-key.has-round {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.places-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-3);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  border-top: 1px solid var(--line);
+  /* 붙은 지도 아래로 행이 보이게: 지도 높이 = 본문 폭 x 370/460 */
+  scroll-margin-top: calc(var(--safe-t) + min(100vw, var(--page-w)) * 370 / 460 + var(--spacing-3));
+  transition: background-color var(--t-fast) var(--ease-light);
+}
+
+.places-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.places-row.is-on {
+  background: var(--bg-2);
+}
+
+.places-pick {
+  display: block;
+  min-height: var(--place-row-h);
+  padding: var(--spacing-3) 0;
+  text-align: left;
+}
+
+.places-pick:active {
+  background: var(--wash-2);
+}
+
+/* ---------- 진입 블록: 결과, 내 기록 맨 아래 ---------- */
+.places-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--places-mini-w);
+  gap: var(--spacing-4);
+  align-items: end;
+  margin-top: var(--spacing-16);
+  padding-top: var(--spacing-6);
+  border-top: 1px solid var(--line);
+}
+
+.places-entry:active {
+  background: var(--wash-2);
+}
+
+.places-entry-map {
+  aspect-ratio: 460 / 370;
+  --map-river: var(--map-river-mini);
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--mask) 14%, var(--mask) 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--mask) 14%, var(--mask) 86%, transparent);
+}
+
+.places-mini {
+  width: 100%;
+  height: 100%;
+}
+
+.places-mini .d {
+  fill: var(--bg);
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.places-mini .d.has-round {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.places-mini .ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}

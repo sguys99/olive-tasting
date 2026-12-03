@@ -323,6 +323,25 @@
       "alt": "취향 카드. {symbol} {name}, 집에서도 즐기고 싶은 한 병. {sentence}"
     }
   },
+  "places": {
+    "title": "함께하는 레스토랑",
+    "withRounds": "지금까지의 시음회",
+    "others": "다른 레스토랑",
+    "today": "오늘",
+    "naver": "네이버 지도",
+    "naverSr": ", {name}",
+    "pickSr": ", 지도에 표시",
+    "mapAlt": "서울 도심을 확대한 지도에 협업 레스토랑 {count}곳이 점으로 찍혀 있습니다. 시음회를 연 곳은 날짜순으로 선이 이어집니다.",
+    "inset": "서울",
+    "closeResults": "결과로",
+    "closeRecords": "내 기록으로",
+    "outro": "VANAPLACE 둘러보기",
+    "outroUrl": "https://vanaplace.com/",
+    "entryTitle": "함께하는 레스토랑",
+    "entryBody": "시음회를 함께하는 서울의 레스토랑 {count}곳",
+    "entryGo": "지도로 보기",
+    "source": "지도: 통계청 행정구역경계(2013)"
+  },
   "course": {
     "title": "오늘 코스",
     "close": "입장 화면으로",

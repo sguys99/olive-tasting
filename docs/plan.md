@@ -210,7 +210,9 @@
   - 관리자 비교 축 예: 명단 중심 운영 일지 / 숫자 먼저 계기판 + 펼침 / 테이블 자리 배치(점 하나가 한 사람)
   - 레스토랑 비교 축 예: 서울 지도 + 목록 / 한강 축 노선도형 다이어그램 / 회차 타임라인 + 작은 지도
 - [x] 교차 검수(제작에 쓰지 않은 스킬로 impeccable critique, hallmark audit), 비교 `index.html`, 추천안 → **선택 5(관리자), 선택 6(레스토랑)** (사용자, 12/3)
-- [ ] 레스토랑 구현: places.json, 지도 SVG 생성 스크립트(1회), `pages/Places.tsx`, 결과와 내 기록 진입점, 문구(humanize-korean), DESIGN.md 절 추가, 테스트(좌표 투영, 콘텐츠 검사)
+- [x] 레스토랑 구현 (12/3): `content/places.json`(구는 OSM 역지오코딩과 일치 확인), `scripts/map/build-seoul-map.py` → `content/seoul-map.json`, `lib/places.ts`, `PlacesMap`, `PlacesEntry`(결과 맨 아래, 내 기록의 수신 동의 위), `pages/Places.tsx`(#/e/:eventId/places), `styles/places.css`, DESIGN.md 5.18, 취향 카드 다음 시음회 링크 → 레스토랑 페이지(UTM은 # 앞, 카드 이미지 주소 글자는 vanaplace.com), 웹폰트 서브셋 재생성
+  - check 통과(512 테스트). 390 다크/라이트, 360 가로 넘침 0, 당일(12/8) 오늘 고리와 날짜 줄, 내 기록 → 레스토랑 → 이름표 선택 → 닫기 복귀, 콘솔 오류 0. JS gzip 155 → 164KB(지도 데이터 포함)
+  - 남은 것: humanize-korean 문구 검수, 실기기(지도 이름표 터치, naver.me가 네이버 지도 앱으로 열리는지)
 - [x] 시안 3안씩, 교차 검수, 비교 페이지 → 선택 5 관리자 A 운영 일지, 선택 6 레스토랑 A 서울 지도와 목록(이름표 ①위계) (12/3, decisions.md)
 - [x] 관리자 서버: Code.gs 2026-12-04.1(join 플래그, adminOverview, adminSetHidden, reservations 시트, PIN 5회 10분 거부), code-gs 테스트, README 설정 절차 (12/3)
   - 클라이언트: api 타입과 오류 코드(forbidden, pin_wrong, pin_locked, info), 세션 admin, adminOverview/adminSetHidden, 목 API(가짜 관리자 010-0000-9999, PIN 0000), `lib/admin.ts`(요약, 멈춤 15분, 제품별 결과, 메모 숨김 먼저 반영)
