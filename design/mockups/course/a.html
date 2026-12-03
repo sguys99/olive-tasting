@@ -19,7 +19,6 @@
       document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
     }
     if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
-    if (q.get('state') === 'guest') h.classList.add('is-guest');
     if (q.get('desc') === '0') h.classList.add('no-desc');
   })();
   /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
@@ -38,15 +37,17 @@
   })();
 </script>
 <title>코스 A, PICB의 메뉴판</title>
-<meta name="description" content="코스 페이지 시안 A. 테이블 위 인쇄 메뉴처럼 네 접시를 큰 요리 이름과 점선 리더로 잇고, 접시마다 쓰인 병을 기호와 제품명으로 조용히 붙인다.">
+<meta name="description" content="코스 페이지 시안 A 수정본. 마르게리타 피자 사진을 화면 폭 대표 이미지로 두고, 아래로 네 접시를 큰 요리 이름과 점선 리더로 잇는다.">
 <style>
 /* =========================================================
    코스 A: PICB의 메뉴판
    - 테이블 위 인쇄 메뉴 한 장. 요리 이름(title 25)이 주인공, 쓰인 병은 그 아래 기호 + 제품명 한 줄
    - 병 줄은 메뉴의 "요리 ······ 가격" 점선 리더를 빌려 "③ 바실라키스 EG200 ······ →"로 상세에 잇는다
    - 코스 번호는 왼쪽 걸린 열(Bricolage 숫자 22px muted). 시음 기호(Plex, ink)와 서체, 색, 자리를 모두 달리해 섞이지 않게
-   - 사진은 메뉴 머리 오른쪽에 놓인 작은 한 장(136x170). 4:5로 잘라 피자만 남기고(흰 접시와 배경을 잘라 냄, 덧칠 없음)
-     아래 캡션 "3 마르게리타 피자"로 어느 접시인지 밝힌다. 코스 목록은 사진에 끊기지 않고 같은 리듬으로 흐른다
+   - 수정본(12/3 사용자 지시): 제목과 리드 없이 피자 사진이 화면 맨 위부터 폭 전체 대표 이미지. 크러스트 곡선이 보이게 넓게 자르고
+     위아래를 마스크로 바탕에 녹여 어둠 속에서 접시가 떠오르게 한다(메인 장면 사진 5.2와 같은 방식, 오버레이 없음).
+     모드 버튼은 녹은 위쪽, 캡션 "3 마르게리타 피자"는 녹은 아래쪽에 얹는다
+   - 입장 전후 구분 없이 한 화면
    ========================================================= */
 :root {
   color-scheme: dark;
@@ -64,7 +65,8 @@
   --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-view: 360ms;
   /* 새 컴포넌트 상수 (a.md 4절 제안) */
   --course-no-w: 40px;     /* 코스 번호 열 */
-  --course-photo-w: 136px; /* 머리 오른쪽 피자 사진 폭, 4:5 (136x170) */
+  --hero-fade-top: 8%, #000 30%; /* 위: 모드 버튼 자리는 거의 바탕 */
+  --hero-fade: 64%;        /* 아래: 바탕으로 녹기 시작하는 높이 (메인 장면 사진 62%와 거의 같음) */
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -109,22 +111,12 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* 화면 전환: 본문 불투명도만 t-view (DESIGN 7.4). 히어로 연출 없음 */
 main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation: view var(--t-view) var(--ease-light) both; }
-.is-guest main { padding-bottom: calc(48px + var(--safe-b)); }
 @keyframes view { from { opacity: 0; } }
 
-/* ---------- 머리: 모드 버튼 줄, 날짜 줄, 제목, 리드 ---------- */
-.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: var(--chrome-top); }
-.when { display: flex; align-items: baseline; gap: 12px; font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 15px; line-height: 1.45; letter-spacing: .02em; color: var(--brown); }
-.when time { color: var(--ink); font-weight: 500; }
-.when i { flex: none; width: var(--when-rule-w); height: 1px; background: var(--line-2); align-self: center; }
-.is-guest .top .when { display: none; }
-.when-guest { display: none; margin-top: 24px; }
-.is-guest .when-guest { display: flex; }
-.is-guest .mast { margin-top: 16px; }
-.close { display: none; min-height: 44px; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); text-decoration: none; transition: color var(--t-fast) ease; }
-.close:hover { color: var(--ink); }
-.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.is-guest .close { display: inline-flex; }
+/* ---------- 머리: 모드 버튼 줄 + 대표 사진 ---------- */
+/* 모드 버튼은 다른 탭 화면과 같은 chrome-top 위치(5.3). 사진 위쪽이 바탕으로 녹은 자리라 글자 대비가 유지된다 */
+.head { position: relative; }
+.top { position: relative; z-index: 2; display: flex; justify-content: flex-end; align-items: center; min-height: 44px; margin-top: var(--chrome-top); }
 
 .theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
 .theme-btn:hover, .theme-btn:active { color: var(--ink); }
@@ -135,13 +127,23 @@ main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation:
   opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
 }
 
-.mast { display: grid; grid-template-columns: minmax(0, 1fr) var(--course-photo-w); gap: 16px; align-items: start; margin-top: 24px; }
-.head h1 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
-.head h1 span { display: block; }
-.lead { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--muted); }
+/* 대표 사진: 화면 맨 위부터 본문 열 폭 전체(gutter 밖까지). 정사각 원본에서 x 10~100%, y 0~86%만 남긴다(90:86)
+   크러스트 곡선은 남기고 흰 접시 모서리는 위아래 마스크가 녹인다. 검정 오버레이, 필터, 모서리, 그림자 없음
+   구현 때는 이 영역만 잘라 780x745(2배) WebP로 따로 만든다 */
+.hero { position: relative; margin: calc(-1 * (var(--chrome-top) + 44px)) calc(var(--g) * -1) 0; }
+.hero .crop { aspect-ratio: 90 / 86; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--hero-fade-top), #000 var(--hero-fade), transparent);
+          mask-image: linear-gradient(to bottom, transparent var(--hero-fade-top), #000 var(--hero-fade), transparent); }
+.hero img { width: calc(100% / .90); height: auto; max-width: none; margin-left: calc(-100% * .10 / .90); }
+/* 캡션: 사진이 녹은 자리에 얹는다. 대표 사진이 3번 접시라는 것만 밝힌다 */
+.hero figcaption { position: absolute; left: var(--g); right: var(--g); bottom: 8px; display: flex; align-items: baseline; gap: 12px;
+  font-size: 15px; line-height: 1.5; color: var(--text); }
+.hero figcaption b { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-weight: 400; color: var(--muted); }
+.hero figcaption i { flex: none; width: var(--when-rule-w); height: 1px; background: var(--line-2); align-self: center; }
+.hero figcaption span[lang] { font-family: var(--f-en); font-variation-settings: "wdth" 90; letter-spacing: .02em; color: var(--brown); }
 
 /* ---------- 메뉴: 번호 열 + 요리 열 ---------- */
-.menu { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 32px; }
+.menu { margin-top: 40px; }
 .course { display: grid; grid-template-columns: var(--course-no-w) minmax(0, 1fr); }
 .course + .course { margin-top: 32px; }
 /* 코스 번호: Bricolage numeral 22px muted, 요리 이름 첫 줄(25px x 1.3)과 같은 줄 높이로 기준선을 맞춘다 */
@@ -165,32 +167,17 @@ main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation:
 a.bottle:hover .lead-dots { border-bottom-color: var(--ink); }
 a.bottle:hover .arr { color: var(--ink); transform: translateX(3px); }
 a.bottle:active { background: var(--wash-2); }
-/* 입장 전: 상세는 세션이 있어야 열려 링크가 아니다. 리더와 화살표 없이 이름만 */
-.is-guest .bottle .lead-dots, .is-guest .bottle .arr { display: none; }
 
 .how { margin-top: 4px; max-width: 34ch; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .no-desc .how { display: none; }
-
-/* 피자 사진: 정사각 원본에서 4:5로 잘라 피자만 남긴다 (x 22~84%, y 2~80%)
-   흰 접시 가장자리와 흰 배경을 잘라 내 다크 바탕에서 흰 면이 남지 않는다. 오버레이, 필터, 모서리, 그림자 없음
-   구현 때는 이 영역만 잘라 272x340(2배) WebP로 따로 만든다(약 25KB, 원본 170KB) */
-.plate { margin-top: 8px; }
-.plate .crop { width: var(--course-photo-w); aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-2); }
-.plate img { width: calc(100% / .62); height: auto; max-width: none; margin-left: calc(-100% * .22 / .62); margin-top: calc(-100% * .02 / .62); }
-.plate figcaption { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.plate figcaption b { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-weight: 400; font-size: 15px; color: var(--muted); }
 
 /* ---------- 끝줄: 코스에 쓰이지 않은 병 ---------- */
 .rest { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 20px; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .rest .m { color: var(--text); }
 .rest .m.c { font-size: 18px; }
-.rest + .rest { margin-top: 8px; border-top: 0; padding-top: 0; }
-.guest-only { display: none; }
-.is-guest .guest-only { display: block; }
 
 /* ---------- 하단 탭 4칸 (5.10 확장) ---------- */
 .tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
-.is-guest .tabs { display: none; }
 .tabs > div { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tab-h); }
 .tab { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
 .tab:hover { color: var(--ink); }
@@ -207,7 +194,6 @@ a.bottle:active { background: var(--wash-2); }
   padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
   opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
 }
-.is-guest .toast { bottom: calc(16px + var(--safe-b)); }
 .toast.is-on { opacity: 1; transform: none; }
 
 /* ---------- 시안 메모 (본문 아래, 제품 화면 아님. ?static이면 숨김) ---------- */
@@ -225,44 +211,31 @@ a.bottle:active { background: var(--wash-2); }
 <div class="app">
   <main id="main" tabindex="-1">
     <header class="head">
+      <h1 class="sr-only">오늘 코스</h1>
       <div class="top">
-        <a class="close" href="#/e/20261208-picb">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>
-          <span>입장 화면으로</span>
-        </a>
-        <p class="when"><time datetime="2026-12-08T19:00:00+09:00" lang="en">12.8 TUE 19:00</time><i aria-hidden="true"></i><span lang="en">PICB</span></p>
         <button type="button" class="theme-btn" data-theme-toggle>
           <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
           <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
         </button>
       </div>
-      <p class="when when-guest"><time datetime="2026-12-08T19:00:00+09:00" lang="en">12.8 TUE 19:00</time><i aria-hidden="true"></i><span lang="en">PICB</span></p>
-      <div class="mast">
-        <div>
-          <h1><span>네 접시,</span><span>네 병</span></h1>
-          <p class="lead">코스마다 오늘 시음하는 병이 하나씩 들어갑니다</p>
-        </div>
-        <figure class="plate">
-          <div class="crop"><img src="../assets/scene-picb-pizza.webp" width="1200" height="1200" alt="바질 잎을 올린 마르게리타 피자를 가까이 찍은 사진." fetchpriority="high"></div>
-          <figcaption><b lang="en">3</b><span>마르게리타 피자</span></figcaption>
-        </figure>
-      </div>
+      <figure class="hero">
+        <div class="crop"><img src="../assets/scene-picb-pizza.webp" width="1200" height="1200" alt="바질 잎을 올린 마르게리타 피자를 가까이 찍은 사진." fetchpriority="high"></div>
+        <figcaption><b lang="en">3</b><span>마르게리타 피자</span><i aria-hidden="true"></i><span lang="en">PICB</span></figcaption>
+      </figure>
     </header>
 
     <ol class="menu" id="menu" aria-label="저녁 코스"></ol>
 
     <p class="rest" id="rest"></p>
-    <p class="rest guest-only">병마다 산지와 수치는 입장한 뒤 시음 순서에서 볼 수 있습니다</p>
 
     <aside class="mock" aria-label="시안 메모">
       <h2>시안 A 메모</h2>
       <ul>
         <li>요리 아래 설명 문장은 예시 자리표시입니다. 운영팀 문구를 받으면 바꾸고, 못 받으면 설명 없이 둡니다(?desc=0).</li>
         <li>병 줄을 누르면 실제 앱에서는 제품 상세(#/e/20261208-picb/tasting/제품 ID)로 갑니다. 시안에서는 토스트로 경로만 보입니다.</li>
-        <li>입장 전 상태는 하단 탭이 없고, 상세가 세션을 요구해 병 줄이 링크가 아닙니다.</li>
       </ul>
       <nav aria-label="시안 상태">
-        <a href="?">기본</a><a href="?state=guest">입장 전</a><a href="?desc=0">설명 없음</a><a href="?theme=light">밝게 강제</a><a href="?static">움직임 없음</a>
+        <a href="?">기본</a><a href="?desc=0">설명 없음</a><a href="?theme=light">밝게 강제</a><a href="?static">움직임 없음</a>
       </nav>
     </aside>
   </main>
@@ -296,16 +269,13 @@ const NOT_IN_COURSE = [{ symbol: "A", name: "발레리 다크" }, { symbol: "C",
 
 const $ = s => document.querySelector(s);
 const root = document.documentElement;
-const guest = root.classList.contains("is-guest");
 const calm = () => root.classList.contains("is-static");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mark = s => `<span class="m${/[①-⑨]/.test(s) ? " c" : ""}">${s}</span>`;
 
 $("#menu").innerHTML = COURSES.map((c, i) => {
   const inner = `${mark(c.symbol)}<span class="nm">${esc(c.name)}</span><span class="lead-dots" aria-hidden="true"></span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span>`;
-  const bottle = guest
-    ? `<p class="bottle">${inner}</p>`
-    : `<a class="bottle" href="#/e/${EVENT}/tasting/${c.id}">${inner}<span class="sr-only"> 제품 보기</span></a>`;
+  const bottle = `<a class="bottle" href="#/e/${EVENT}/tasting/${c.id}">${inner}<span class="sr-only"> 제품 보기</span></a>`;
   return `
       <li class="course">
         <span class="no" aria-hidden="true">${i + 1}</span>
