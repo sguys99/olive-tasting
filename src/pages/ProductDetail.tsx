@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type Ref } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { logClick, type Session } from '../api/index.ts'
 import { Arrow } from '../components/Arrow.tsx'
-import { ExternalTextLink, LineButton } from '../components/Buttons.tsx'
+import { LineButton } from '../components/Buttons.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { ProductStage } from '../components/ProductStage.tsx'
 import { RecordSummary } from '../components/RecordSummary.tsx'
@@ -252,19 +252,14 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
       </Section>
 
       <div className="mt-8">
-        {/* 기본 링크 용량이 있으면(트로피코 500ml) 버튼 오른쪽 ↗ 앞에 muted로 (decisions.md 2026-12-02) */}
-        <LineButton href={shop.primary.url} onClick={onShop} meta={shop.primary.label ?? undefined}>
-          {t.buy}
-        </LineButton>
-        {shop.extra.length > 0 ? (
-          <div className="mt-1 flex flex-wrap gap-x-6">
-            {shop.extra.map((link) => (
-              <ExternalTextLink key={link.idx} href={link.url} onClick={onShop}>
-                {fillCopy(t.buyOption, { label: link.label ?? '' })}
-              </ExternalTextLink>
-            ))}
-          </div>
-        ) : null}
+        {/* 용량이 있으면(트로피코 500ml, 100ml) 버튼 오른쪽 ↗ 앞에 muted로. 용량이 둘이면 같은 선 버튼 둘 (decisions.md 2026-12-03) */}
+        <div className="flex flex-col gap-3">
+          {[shop.primary, ...shop.extra].map((link) => (
+            <LineButton key={link.idx} href={link.url} onClick={onShop} meta={link.label ?? undefined}>
+              {t.buy}
+            </LineButton>
+          ))}
+        </div>
       </div>
     </article>
   )
