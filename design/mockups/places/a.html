@@ -150,6 +150,13 @@ main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation:
 .river { fill: none; stroke: var(--line); stroke-width: var(--map-river); stroke-linejoin: round; stroke-linecap: round; }
 .route { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
 .gu { position: absolute; transform: translate(-50%, -50%); font-size: 13px; line-height: 1; color: var(--dim); white-space: nowrap; pointer-events: none; }
+/* 지명과 식당 이름 구분 (12/3 사용자 요청). ?gu=old 이전 판, ?gu=tone 위계, ?gu=none 지명 비우기 */
+.river-nm { position: absolute; transform: translate(-50%, -50%); font-size: 12px; line-height: 1; letter-spacing: .08em; color: var(--dim); white-space: nowrap; pointer-events: none; }
+html:not(.gu-old) .mk { font-size: 15px; font-weight: 500; color: var(--ink);
+  text-shadow: 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg); } /* 선 위에 놓여도 글자가 끊기지 않게 바탕색 테두리 */
+html:not(.gu-old) .mk .sub { font-weight: 400; }
+.gu-tone .gu { font-size: 12px; font-weight: 300; letter-spacing: .08em; }
+.gu-none .gu { display: none; }
 
 /* 점: 확인된 회차가 있는 곳은 채움 ink, 나머지는 속 빈 muted. 오늘 장소는 1px ink 고리 하나 더 */
 .dot { position: absolute; width: var(--map-dot); height: var(--map-dot); margin: calc(var(--map-dot) / -2) 0 0 calc(var(--map-dot) / -2);
@@ -308,6 +315,9 @@ const py = p => ((p.y - CROP.y) / CROP.h * 100).toFixed(2) + "%";
 /* 이름표 쪽: 쎄떼(왼쪽)와 더피타하우스(아래)는 390px에서 약 17px 떨어져 서로 반대쪽으로 낸다. PICB는 탁월한밥맛을 피해 왼쪽 */
 const SIDE = { sette: "l", picb: "l", pitahouse: "b", takwol: "r", arouse: "r", eumeatery: "r" };
 /* 구 이름: 잘라 낸 범위 안, 이름표와 겹치는 것만 자리를 옮겼다(구 중심 기준). 종로구 중심은 범위 밖이라 PICB, 탁월한밥맛 위로 옮기고, PICB가 서대문구로 읽히지 않게 서대문구는 뺀다 */
+const GU_MODE = ["old", "tone", "none"].includes(q.get("gu")) ? q.get("gu") : "tone";
+root.classList.add("gu-" + GU_MODE);
+const RIVER_AT = [470, 588]; /* 한강 이름표 자리(viewBox). 지명을 비울 때만 */
 const GU_SHOW = { "마포구": [350, 416], "종로구": [560, 345], "중구": [552, 430], "용산구": [528, 516], "성동구": [640, 408],
   "동작구": [436, 612], "영등포구": [356, 548], "강남구": [748, 600], "서초구": [604, 672] };
 
@@ -356,7 +366,7 @@ function mapFigure() {
     ? "서울 서쪽 도심과 강남을 확대한 지도. 10월 시음회를 연 쎄떼에서 오늘 시음회가 열리는 PICB까지 선이 이어지고, 협업 레스토랑 여섯 곳이 점으로 찍혀 있습니다."
     : "서울 서쪽 도심과 강남을 확대한 지도. 10월 쎄떼에서 12월 PICB까지 지나온 시음회가 선으로 이어지고, 협업 레스토랑 여섯 곳이 점으로 찍혀 있습니다.";
   return `<figure class="map-wrap" id="map">
-      <div class="map" role="img" aria-label="${alt}">${mapSvg()}<div aria-hidden="true">${gu}${dots}${marks}${inset}</div></div>
+      <div class="map" role="img" aria-label="${alt}">${mapSvg()}<div aria-hidden="true">${gu}${GU_MODE === "none" ? `<span class="river-nm" style="left:${px({ x: RIVER_AT[0] })};top:${py({ y: RIVER_AT[1] })}">한강</span>` : ""}${dots}${marks}${inset}</div></div>
     </figure>`;
 }
 
