@@ -18,9 +18,9 @@
 - 왜: 진열 공간이 줄어 제품 설명을 따라가기 어렵고 참석 후 구매로 이어지지 않음
 - 어떻게: GitHub Pages + Apps Script + Google Sheets. 별도 서버와 DB 없음
 
-![주요 화면 1~3](images/screens-flow-1.jpg)
+![주요 화면 1~3](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/screens-flow-1.jpg)
 
-![주요 화면 4~6](images/screens-flow-2.jpg)
+![주요 화면 4~6](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/screens-flow-2.jpg)
 
 | 숫자로 본 프로젝트 | |
 |---|---|
@@ -126,7 +126,7 @@
 
 ### 5.3 방향 선택: 캔들라이트
 
-![방향 3안](images/design-direction.jpg)
+![방향 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-direction.jpg)
 
 | 안 | 콘셉트 | 제작 스킬 |
 |---|---|---|
@@ -138,7 +138,7 @@
 - 콘셉트: 촛불처럼 지금 맛보는 병 하나에만 빛이 고임
 - 기본 다크, 라이트는 화면 버튼으로만 전환 (OS 설정 무시)
 
-![다크와 라이트](images/screens-mode.jpg)
+![다크와 라이트](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/screens-mode.jpg)
 
 ### 5.4 디자인 시스템 요약
 - 전체 규칙은 루트 `DESIGN.md`
@@ -155,47 +155,47 @@
 
 **기록 카드: A 카드 안 펼침**
 
-![기록 카드 3안](images/design-record.jpg)
+![기록 카드 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-record.jpg)
 
 - 탭 수가 가장 적음 (6병 35탭)
 - 인앱 브라우저 키보드에서 가장 안전
 
 **오늘의 결과: A 한 장 목록**
 
-![결과 3안](images/design-results.jpg)
+![결과 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-results.jpg)
 
 - 세로 스크롤 한 번으로 6병 비교
 - 병 블록이 화면에 들어올 때 막대가 왼쪽부터 드러나는 연출
 
 **취향 카드: A 한 병의 초상**
 
-![취향 카드 3안](images/design-taste-card.jpg)
+![취향 카드 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-taste-card.jpg)
 
 - 6병 중 한 병을 고르면 그 병이 카드 주인공 (1080x1350)
 - 고르기와 카드 만들기가 한 동작
 
 **오늘 코스: A PICB의 메뉴판 (수정본)**
 
-![코스 3안](images/design-course.jpg)
+![코스 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-course.jpg)
 
 - 피자 사진을 맨 위 대표 이미지로, 장식 문구 제거
 
 **어울리는 음식: B 코스와 집에서**
 
-![어울리는 음식 2안](images/design-pairing.jpg)
+![어울리는 음식 2안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-pairing.jpg)
 
 - "오늘 코스" 메뉴와 "집에서" 추천을 함께 표시: 귀가 후 구매 단계에서도 쓸모
 
 **운영(관리자): A 운영 일지**
 
-![관리자 3안](images/design-admin.jpg)
+![관리자 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-admin.jpg)
 
 - 명단 중심. 행사 중 이름이 가장 먼저 읽힘
 - 관리자 기기에만 하단 탭 5번째 칸 "운영" 표시
 
 **함께하는 레스토랑: A 서울 지도와 목록**
 
-![레스토랑 3안](images/design-places.jpg)
+![레스토랑 3안](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/design-places.jpg)
 
 - 처음 한 번만 회차 순서로 점이 켜지는 연출 (약 0.9초)
 
@@ -211,7 +211,7 @@
 
 ### 6.1 구성
 
-![시스템 구성도](images/system-architecture.png)
+![시스템 구성도](https://raw.githubusercontent.com/sguys99/olive-tasting/main/docs/whitepaper/images/system-architecture.png)
 
 | 구성 | 선택 | 역할 |
 |---|---|---|
