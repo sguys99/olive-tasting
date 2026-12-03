@@ -68,6 +68,12 @@
   z-index: 10;
 }
 
+/* 나가기 확인 영역이 펼쳐지면 대표 사진이 그 밑으로 끌어올려지는 만큼 띄운다 */
+.course-top .switch-panel {
+  margin-bottom: calc(var(--chrome-top) + var(--touch));
+  background: var(--bg);
+}
+
 .course-item {
   display: grid;
   grid-template-columns: var(--course-no-w) minmax(0, 1fr);

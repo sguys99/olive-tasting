@@ -1,9 +1,11 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Session } from '../api/index.ts'
 import { copy, fillCopy } from '../content/index.ts'
 import { BrandLogo } from './BrandLogo.tsx'
+import { TextLink } from './Buttons.tsx'
 import { SaveStatus, SessionSaveStatus } from './SaveStatus.tsx'
+import { SwitchPersonPanel } from './SwitchPerson.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
 /*
@@ -116,18 +118,32 @@ export function DetailTopBar({ closeTo, onClose, closeLabel, groupLabel, index, 
 }
 
 /**
- * 탭 화면(결과, 내 기록) 상단: 왼쪽 로고, 오른쪽 저장 상태와 모드 버튼(간격 16px). 고정하지 않는다
+ * 탭 화면(코스, 내 기록) 상단: 왼쪽 로고, 오른쪽 저장 상태, 나가기, 모드 버튼(간격 16px). 고정하지 않는다
  * 메인과 같은 로고 자리(위 chrome-top), 모드 버튼은 모든 화면 오른쪽 위 같은 자리 (5.3)
  * 저장 상태는 시음 순서와 같은 규칙으로 거른다 (등록 실패 세션에는 "저장 실패"를 보이지 않음)
+ * 나가기(decisions.md 2026-12-03): 누르면 바로 아래에 확인 영역을 펼친다. 취소하면 포커스를 나가기로 되돌린다
  */
 export function PageTopBar({ session }: { session: Session }) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLSpanElement>(null)
+  const cancel = () => {
+    setOpen(false)
+    // 닫힌 뒤 렌더된 버튼으로
+    requestAnimationFrame(() => triggerRef.current?.querySelector('button')?.focus())
+  }
   return (
-    <header className="flex items-center justify-between gap-4 px-gutter pt-(--chrome-top)">
-      <BrandLogo className="w-(--logo-w)" />
-      <div className="flex items-center gap-4">
-        <SessionSaveStatus session={session} />
-        <ThemeToggle />
-      </div>
-    </header>
+    <>
+      <header className="flex items-center justify-between gap-4 px-gutter pt-(--chrome-top)">
+        <BrandLogo className="w-(--logo-w)" />
+        <div className="flex items-center gap-4">
+          <SessionSaveStatus session={session} />
+          <span ref={triggerRef} className="contents">
+            <TextLink onClick={() => setOpen((v) => !v)}>{copy.records.switch.action}</TextLink>
+          </span>
+          <ThemeToggle />
+        </div>
+      </header>
+      {open ? <SwitchPersonPanel session={session} onCancel={cancel} /> : null}
+    </>
   )
 }

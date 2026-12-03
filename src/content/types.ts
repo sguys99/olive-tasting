@@ -481,7 +481,7 @@ export interface RecordsCopy {
   /** 반복되는 링크("제품 보기", "기록 고치기", 구매)에 붙는 읽기용 꼬리. {symbol}, {name} */
   itemSr: string
   /**
-   * "다른 사람으로 입장" (decisions.md 2026-12-02): 확인 한 번 뒤 세션을 지우고 입장 화면으로
+   * 나가기 (decisions.md 2026-12-02, 12-03): 탭 화면 상단 바. 확인 한 번 뒤 세션을 지우고 입장 화면으로
    * sending, offline은 {pending}(아직 서버에 가지 않은 병 수), unsaved는 등록 실패 상태
    */
   switch: {

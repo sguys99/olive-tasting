@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Navigate, useParams } from 'react-router'
-import { clearSession, flushAll, logClick, updateConsentSms, type Session } from '../api/index.ts'
+import { logClick, updateConsentSms, type Session } from '../api/index.ts'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { HomePick } from '../components/card/HomePick.tsx'
-import { ExternalTextLink, LineActionButton, RecordLink, SrLabel, TextLink } from '../components/Buttons.tsx'
+import { ExternalTextLink, RecordLink, SrLabel, TextLink } from '../components/Buttons.tsx'
 import { ConsentCheck } from '../components/Fields.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
 import { RecordSummary } from '../components/RecordSummary.tsx'
@@ -12,7 +12,6 @@ import { useEntryNotice, useRegistrationNotice, useSession } from '../components
 import { EmptyState } from '../components/States.tsx'
 import { showToast } from '../components/toast.ts'
 import { PageTopBar } from '../components/TopBars.tsx'
-import { usePendingProductIds, useSaveStatus } from '../components/useTastingRecords.ts'
 import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import {
   assetUrl,
@@ -32,11 +31,8 @@ import { getUnlockedGroups, isSessionWriteLocked } from '../lib/lock.ts'
 import {
   getFavoriteIds,
   getRecordEntries,
-  getSwitchNotice,
   summarizeRatings,
-  SWITCH_FLUSH_TIMEOUT_MS,
   type RatingSummary,
-  type SwitchNotice,
 } from '../lib/myRecords.ts'
 import { eventPath, productPath, tastingPath } from '../lib/paths.ts'
 import { isCircledSymbol } from '../lib/symbol.ts'
@@ -45,7 +41,7 @@ import { EventNotFound } from './EventNotFound.tsx'
 /*
  * 내 기록 (basic-plan 4.5, DESIGN.md 5.6, 5.11, 5.13, 5.14, decisions.md 2026-12-02)
  * - 순서: 회차 줄 → 제목 → n/6 → 집에서도 즐기고 싶은 한 병(선반) → 취향 카드 → 선호 분포 → 매우 좋음을 고른 병(병마다 자사몰 링크)
- *   → 전체 기록(시음 순서) → 문자 수신 동의 → 다른 사람으로 입장. 아래 둘은 기록이 아니라 이 휴대폰의 입장 정보라 맨 아래에 모은다
+ *   → 전체 기록(시음 순서) → 문자 수신 동의. 나가기는 상단 바 (decisions.md 2026-12-03)
  * - 한 병 고르기와 취향 카드(P2, 선택 4 A안 a.html 순서)는 components/card/. 기록 0병이면 두지 않는다(빈 상태가 맡음)
  * - 카드, 배지, 아이콘 없이 위쪽 1px 괘선, 여백, 글자 크기로만 구획한다. 기호 ①②③ A B C가 목록의 왼쪽 리듬
  * - 상세로 갈 때 출처(records)를 넘겨, 상세의 닫기와 뒤로 가기가 여기로 돌아온다. 돌아오면 보던 병의 기록 제목에 포커스
@@ -59,7 +55,7 @@ export function MyRecords() {
   const event = getEvent(eventId)
   const products = getProducts(eventId)
   if (!event || !products) return <EventNotFound />
-  // 입장 전이면(다른 사람으로 입장을 마친 뒤 포함) 메인(입장)으로
+  // 입장 전이면(나가기를 마친 뒤 포함) 메인(입장)으로
   if (!session) return <Navigate to={eventPath(eventId)} replace />
   return <RecordsScreen eventId={eventId} event={event} products={products} session={session} />
 }
@@ -191,8 +187,6 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
       )}
 
       {consent.kind !== 'hidden' ? <SmsConsent eventId={eventId} event={event} session={session} state={consent} /> : null}
-      {/* 수신 동의가 있으면 둘을 "이 휴대폰의 입장 정보" 한 묶음으로 가깝게 둔다 */}
-      <SwitchPerson eventId={eventId} session={session} done={summary.done} spacing={consent.kind !== 'hidden' ? 'mt-8' : 'mt-16'} />
     </PageFrame>
   )
 }
@@ -357,125 +351,3 @@ function SmsConsent({
   )
 }
 
-const NOTICE_TONE: Record<Exclude<SwitchNotice, 'none'>, string> = {
-  sending: 'text-text',
-  offline: 'text-brown',
-  unsaved: 'text-warn',
-}
-
-/**
- * 다른 사람으로 입장 (decisions.md 2026-12-02): 맨 아래 작은 텍스트 링크 → 같은 자리에 확인 한 번 → 세션을 지우고 입장 화면
- * - 브라우저 confirm 대신 화면 안의 확인 영역 (인앱 브라우저에서 confirm이 막히거나 모양이 제각각)
- * - 보내는 중인 기록이 있으면 마저 보낸 뒤(상한 10초) 지운다. 오프라인이면 기다리지 않는다 (큐가 연결되면 보냄)
- * - 등록 실패 세션이면 저장되지 않은 기록이 지워진다고 알린다
- * - 기존 기록은 서버에 남는다. 지우는 것은 이 휴대폰의 세션뿐
- */
-function SwitchPerson({
-  eventId,
-  session,
-  done,
-  spacing,
-}: {
-  eventId: string
-  session: Session
-  done: number
-  /** 위 여백. 바로 위가 수신 동의면 가깝게 */
-  spacing: 'mt-8' | 'mt-16'
-}) {
-  const t = copy.records.switch
-  const pending = usePendingProductIds(eventId).size
-  const saveState = useSaveStatus().state
-  const online = saveState !== 'offline' && (typeof navigator === 'undefined' || navigator.onLine !== false)
-  const notice = getSwitchNotice({ registration: session.registration, pending, done, online })
-
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const questionId = useId()
-  const questionRef = useRef<HTMLParagraphElement>(null)
-  const triggerRef = useRef<HTMLDivElement>(null)
-  const restoreFocus = useRef(false)
-
-  // 열면 질문으로 포커스(스크롤은 브라우저가 scroll-padding 안으로), 취소하면 링크로 되돌린다
-  useEffect(() => {
-    if (open) {
-      questionRef.current?.focus()
-      return
-    }
-    if (restoreFocus.current) {
-      restoreFocus.current = false
-      triggerRef.current?.querySelector('button')?.focus()
-    }
-  }, [open])
-
-  const cancel = () => {
-    if (busy) return
-    restoreFocus.current = true
-    setOpen(false)
-  }
-
-  const confirm = async () => {
-    if (busy) return
-    if (notice === 'sending') {
-      setBusy(true)
-      try {
-        await flushAll(eventId, { timeoutMs: SWITCH_FLUSH_TIMEOUT_MS })
-      } catch {
-        // 남은 기록은 큐가 계속 보낸다
-      }
-    }
-    // 세션이 사라지면 이 화면이 입장 화면으로 보낸다 (MyRecords의 Navigate)
-    clearSession(eventId)
-  }
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      cancel()
-    }
-  }
-
-  if (!open) {
-    return (
-      <div ref={triggerRef} className={spacing}>
-        {/* 누르면 이 링크 자리가 확인 영역으로 바뀌고 포커스가 질문으로 간다 */}
-        <TextLink onClick={() => setOpen(true)}>{t.action}</TextLink>
-      </div>
-    )
-  }
-
-  const noticeText =
-    notice === 'sending'
-      ? fillCopy(t.sending, { pending: String(pending) })
-      : notice === 'offline'
-        ? fillCopy(t.offline, { pending: String(pending) })
-        : notice === 'unsaved'
-          ? t.unsaved
-          : null
-
-  return (
-    <div
-      role="group"
-      aria-labelledby={questionId}
-      onKeyDown={onKeyDown}
-      className={`${spacing} border-t border-line pt-5`}
-    >
-      <p id={questionId} ref={questionRef} tabIndex={-1} className="text-heading-sm text-ink outline-none">
-        {t.question}
-      </p>
-      {/* 구절마다 한 줄 (문구의 \n). 균형 줄바꿈은 "같은 / 이름과"처럼 문장 중간에서 끊겨 쓰지 않는다 */}
-      <p className="mt-2 whitespace-pre-line text-label text-muted">{t.note}</p>
-      {noticeText !== null && notice !== 'none' ? (
-        <p className={`mt-2 text-label ${NOTICE_TONE[notice]}`}>{noticeText}</p>
-      ) : null}
-      <div className="mt-6 flex flex-col items-start gap-2">
-        <LineActionButton onClick={() => void confirm()} busy={busy} busyLabel={t.busy}>
-          {t.confirm}
-        </LineActionButton>
-        <TextLink onClick={cancel}>{t.cancel}</TextLink>
-      </div>
-      <p role="status" className="sr-only">
-        {busy ? t.busy : ''}
-      </p>
-    </div>
-  )
-}
