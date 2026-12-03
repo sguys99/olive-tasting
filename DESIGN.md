@@ -284,6 +284,7 @@ components:
 
 - 화면 전환은 해시 라우터. 화면이 바뀌면 맨 위로 스크롤
 - 메인: 위 440px 장면 사진(아래 62%부터 투명 마스크 페이드, 검정 오버레이 없음), 로고 왼쪽 위(gutter, 위 32px, 폭 112px), 모드 버튼 오른쪽 위. 본문은 사진 위로 64px 겹친다. 날짜 줄(brown, 사이 28px x 1px line-2 선), 제목 3줄, 리드(muted, 최대 30ch)
+  - 코스 링크(12/3): 회차에 코스가 있으면 날짜 줄 오른쪽 끝에 텍스트 링크 "오늘 코스 보기 →"(5.11). 터치 44px은 위아래로 겹쳐 잡아(`-my-3`) 폼 위치(5.12 첫 화면 끝)를 움직이지 않는다
 - 시음 순서 상단 바: 1행 영문 그룹명(label-en, "Olive oil", "Balsamic", aria-live) + 오른쪽 저장 상태와 모드 버튼(간격 16px. 정규화 18→16), 2행 기호 레일 + 진행률
 - 상세 상단 바: 왼쪽 닫기("시음 순서로", X 16px 선 1.2), 오른쪽 그룹 라벨 + "4 / 6" 위치 + 모드 버튼. 제목 위 eyebrow 라벨 없음
 
@@ -359,7 +360,7 @@ components:
 
 ### 5.10 하단 탭
 
-- 3칸 균등: 시음, 결과, 내 기록. body-sm muted, 현재 탭 ink + 위쪽 가운데 28px x 1px ink 선, `aria-current="page"`
+- 4칸 균등: 시음, 코스, 결과, 내 기록(12/3, 코스가 없는 회차는 코스 칸 없이 3칸). body-sm muted, 현재 탭 ink + 위쪽 가운데 28px x 1px ink 선, `aria-current="page"`
 - 아이콘 없음. 글자만
 - 결과 탭 부제(caption, 12/2 사용자 선택). 이 기기 기록 기준
   - 모두 잠김: "오일 3종 뒤". 결과 탭 dim 글자 + dim 부제, `aria-disabled="true"`. 누르면 토스트 "오일 3종을 모두 기록하면 결과가 열립니다"
@@ -560,6 +561,22 @@ components:
 **컴포넌트 상수와 토큰**
 - `--pick-floor-w/h` 96x16px, `--pick-contact-w/h` 48x5px, `--pick-sep-col` 17px, `--pick-mark-h` 40px(위 12px 포함), `--pick-shade-h` 10px와 `--pick-shade-y` 4px(라이트 그늘), `--pref-mark-3/2/1` 20/12/4px, `--develop-at` 50% 36%, `--card-enter-from` brightness(.08)(다크 고정), `--card-*`(frontmatter), `--mask` #000(7.4), `--t-develop` 800ms(7.1)
 
+### 5.17 오늘 코스 (12/3 운영진 요청, 시안 A 수정본)
+
+- 출처: `design/mockups/course/a.html`(수정본)과 `a.md` 0절. B, C는 보관 자료
+- 경로 `#/e/<회차>/course`. 입장 전후 같은 화면
+  - 입장 후: 탭 화면 상단 줄(로고, 저장 상태, 모드 버튼, 5.2) + 하단 탭(코스 칸 현재). 병 줄은 상세로(출처 course, 상세 닫기 "코스로", 뒤로 가기와 같음)
+  - 입장 전(메인의 코스 링크): 탭 없이 왼쪽 위 "입장 화면으로"(상세 닫기와 같은 X 16px). 상세는 세션이 있어야 열리므로 병 줄은 입장 화면으로 간다(읽기 이름 "…, 입장한 뒤 볼 수 있습니다")
+- 순서: 대표 사진 → 코스 목록. 화면 제목, 리드, 사진 캡션, 코스에 쓰이지 않은 병 안내는 두지 않는다(사용자 지시). 화면 이름은 sr-only h1 "오늘 코스"
+- 대표 사진: 화면 맨 위부터 본문 열 폭 전체(gutter 밖), 상단 줄 밑으로 끌어올린다. 파일을 7:5(780x557)로 잘라 흰 접시와 배경을 뺀다. 위 16~104px(`--course-fade-top-from/to`, 모드 버튼과 로고 자리), 아래 마지막 88px(`--course-fade-bottom`)을 마스크로 바탕에 녹인다. 오버레이, 필터, 모서리, 그림자 없음. 431px 이상은 좌우도 `hero-fade-side`로 녹인다
+- 목록: 사진 아래 24px(사진이 없으면 48px). 행 사이 32px, 괘선 없음
+  - 번호 열 `--course-no-w` 40px: numeral 22px muted(Bricolage wdth 85, tnum), 요리 이름 첫 줄 높이로 기준선 맞춤
+  - 요리 이름 title 25px ink
+  - 병 줄(위 4px, 44px, 줄 전체가 링크): 기호 mark-sm(원문자 22px) ink, 최소 폭 24px → 제품명 body-sm text → 점선 리더(1px dotted line-2, 남는 폭, 최소 16px, 좌우 4px, 아래로 4px) → 이동 화살표 muted. 호버: 리더와 화살표 ink + 화살표 3px. 눌림 wash-2
+  - 요리 설명(운영팀 제공, `course.items[].note`): 있을 때만 위 4px, body-sm muted, 최대 폭 lede. 없으면 줄을 만들지 않는다
+- 데이터: 회차 JSON `course`(대표 사진, 코스 순서와 제품 ID, 설명). 요리 이름은 `pairing[제품 ID].course`가 원천(상세 "오늘 코스" 행과 같은 값). 코스가 없는 회차는 탭 칸, 메인 링크 없음, 주소로 오면 회차 첫 화면으로
+- 모션: 화면 전환(t-view 불투명도)만. 연출 포인트가 아니다
+
 ## 6. 이미지
 
 - 형식: WebP, 장당 200KB 이하, `width`, `height` 속성 필수(레이아웃 밀림 방지). 구현 위치 `public/`, 시안 `design/mockups/assets/`
@@ -569,6 +586,7 @@ components:
   - 파일: `public/images/bottles/<제품 ID>.webp`, 알파 경계에 꼭 맞게 잘라 위아래 여백 0, 높이 472px(236px의 2배), 폭은 병마다 다름(142~187px). 경로, `width`, `height`, `alt`는 제품 JSON의 `image`
   - 여백이 없으므로 위치 보정 없이 아래 정렬만 하면 6병의 위아래 끝이 맞는다
 - 장면: 메인 히어로 한 곳에만. 그 밖의 화면에 장면 사진을 배경으로 깔지 않는다
+  - 예외(12/3): 코스 대표 사진(5.17). 배경이 아니라 요리 자체 사진 한 장. `public/images/course/<회차>-<요리>.webp`, 경로와 크기, alt는 회차 JSON `course.image`
 - 모드별 메인 장면
   - 다크: `scene-pouring-dark`(860x1120), `object-position: 50% 38%`, `fetchpriority="high"`
   - 라이트: `scene-vassilakis-table`(1600x1067), `object-position: 46% 62%`, `mix-blend-mode: multiply`로 청회색 벽을 아이보리에 물들인다. 사진 틀 배경은 bg
