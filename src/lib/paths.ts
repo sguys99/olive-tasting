@@ -1,7 +1,7 @@
 // 화면 경로 (해시 라우터). 모든 화면은 회차 코드 아래에 둔다 (#/e/<회차>/...)
 // 하단 탭, 상단 바 링크와 router.tsx가 같은 함수를 쓴다
 
-export type EventView = 'main' | 'tasting' | 'course' | 'results' | 'records' | 'places'
+export type EventView = 'main' | 'tasting' | 'course' | 'results' | 'records' | 'places' | 'admin'
 
 /** 시음 순서에서 지금 보는 병을 담는 쿼리 이름 (#/e/<회차>/tasting?p=<제품 ID>). 새로고침, 상세에서 돌아올 때 같은 병을 연다 */
 export const TASTING_PRODUCT_PARAM = 'p'

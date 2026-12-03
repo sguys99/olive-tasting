@@ -8,6 +8,7 @@ import { ProductDetail } from './pages/ProductDetail.tsx'
 import { Results } from './pages/Results.tsx'
 import { Course } from './pages/Course.tsx'
 import { Places } from './pages/Places.tsx'
+import { Admin } from './pages/Admin.tsx'
 
 // 해시 라우터. 모든 화면 경로는 회차 코드 아래에 둔다 (#/e/:eventId/...)
 // 시음 순서의 지금 보는 병은 쿼리 ?p=<제품 ID> (lib/paths.ts tastingPath)
@@ -26,6 +27,7 @@ export const router = createHashRouter([
   { path: '/e/:eventId/results', Component: Results },
   { path: '/e/:eventId/records', Component: MyRecords },
   { path: '/e/:eventId/places', Component: Places },
+  { path: '/e/:eventId/admin', Component: Admin },
   ...devRoutes,
   { path: '*', Component: EventNotFound },
 ])

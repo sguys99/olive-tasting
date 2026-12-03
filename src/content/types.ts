@@ -231,6 +231,8 @@ export interface SiteCopy {
   course: CourseCopy
   /** 협업 레스토랑 */
   places: PlacesCopy
+  /** 관리자 화면 (plan.md 7-a). 키가 많아 JSON 모양을 그대로 쓴다 */
+  admin: (typeof import('./copy.json'))['admin']
   /** 출처와 확인 대기 문구 (TODO(확정 필요)). 화면에 노출하지 않는다 */
   meta: ContentMeta
 }

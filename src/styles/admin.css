@@ -1,0 +1,457 @@
+/* =========================================================
+   운영 (관리자, plan.md 7-a, 선택 5 A "운영 일지"). 출처: design/mockups/admin/a.html. 값은 tokens.css만
+   - 명단 한 장: 입장 시각 열 + 이름/상태 줄 + 오른쪽 n/6. 멈춤만 warn 글자(DESIGN.md 2.3 warn 쓰임 확장, decisions.md 12/3)
+   - 아래 구역은 위 1px 괘선 + 여백(5.13), 제품별 선호는 결과 막대(5.15)를 한 줄로 줄인 모양
+   ========================================================= */
+
+/* 예외 줄: 멈춘 사람, 안 온 사람의 이름. 명단과 같은 시각 열 폭 */
+.admin-exc {
+  margin-top: var(--spacing-4);
+}
+
+.admin-exc > div {
+  display: grid;
+  grid-template-columns: var(--log-time-w) minmax(0, 1fr);
+  gap: var(--spacing-3);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+}
+
+.admin-exc > div + div {
+  margin-top: var(--spacing-1);
+}
+
+.admin-exc dt {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.admin-exc dt.text-warn {
+  color: var(--warn);
+}
+
+.admin-exc dd {
+  color: var(--ink);
+}
+
+/* 거름 줄: 상태별 인원이자 거름 버튼 */
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-4);
+  margin-top: var(--spacing-4);
+  border-top: 1px solid var(--line);
+}
+
+.admin-filters button {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  min-height: var(--touch);
+  padding-top: var(--spacing-3);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  color: var(--muted);
+  transition: color var(--t-fast) var(--ease-light);
+}
+
+.admin-filters button:hover,
+.admin-filters button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.admin-filters button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--ink);
+}
+
+.admin-filters button.is-stall:not([aria-pressed='true']) .font-en {
+  color: var(--warn);
+}
+
+/* 명단 */
+.admin-cols,
+.admin-row {
+  display: grid;
+  grid-template-columns: var(--log-time-w) minmax(0, 1fr) auto;
+  gap: var(--spacing-3);
+}
+
+.admin-cols {
+  margin-top: var(--spacing-3);
+  padding-bottom: var(--spacing-1);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.admin-log > li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-log > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-row {
+  align-items: center;
+  width: 100%;
+  min-height: var(--log-row-h);
+  padding: var(--spacing-2) 0;
+  text-align: left;
+  transition: background-color var(--t-fast) var(--ease-light);
+}
+
+button.admin-row:hover,
+button.admin-row[aria-expanded='true'] {
+  background: var(--wash-1);
+}
+
+button.admin-row:active {
+  background: var(--wash-2);
+}
+
+button.admin-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-time {
+  align-self: start;
+  padding-top: 2px;
+  font-size: var(--text-body-sm);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.admin-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.admin-l4 {
+  font-size: var(--text-body-sm);
+  color: var(--muted);
+}
+
+.admin-row.is-absent .admin-name {
+  color: var(--text);
+}
+
+button.admin-row[aria-expanded='true'] .admin-name > span:first-child {
+  text-decoration: underline 1px var(--ink);
+  text-underline-offset: 6px;
+}
+
+.admin-line {
+  display: block;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.admin-line.is-stall {
+  font-size: var(--text-body-sm);
+  color: var(--warn);
+}
+
+/* 펼친 기록: grid-template-rows 0fr → 1fr (7.3과 같은 방식) */
+.admin-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t-open) var(--ease-light);
+}
+
+.admin-more > div {
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s var(--t-open);
+}
+
+.admin-more.is-open {
+  grid-template-rows: 1fr;
+}
+
+.admin-more.is-open > div {
+  visibility: visible;
+  transition: none;
+}
+
+.admin-rec {
+  padding: var(--spacing-1) 0 var(--spacing-5) calc(var(--log-time-w) + var(--spacing-3));
+}
+
+.admin-rec li {
+  display: grid;
+  grid-template-columns: var(--log-mark-w) minmax(0, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-2);
+  align-items: baseline;
+  padding: var(--spacing-2) 0;
+}
+
+.admin-rec li + li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-span {
+  grid-column: 2 / -1;
+}
+
+/* 메모: 왼쪽 1px line-2 + 들여쓰기. 숨긴 메모는 dim 글자 + 점선 */
+.admin-memo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--spacing-3);
+  align-items: start;
+  margin-top: var(--spacing-1);
+  padding-left: var(--spacing-3);
+  border-left: 1px solid var(--line-2);
+}
+
+.admin-memo q {
+  quotes: none;
+  padding-top: var(--spacing-3);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.admin-memo-by {
+  grid-column: 1;
+}
+
+.admin-memo-btn {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: start;
+}
+
+.admin-memo.is-hidden {
+  border-left-style: dashed;
+  border-left-color: var(--dim);
+}
+
+.admin-memo.is-hidden q {
+  color: var(--dim);
+}
+
+.admin-memos {
+  margin-top: var(--spacing-3);
+}
+
+.admin-memos > li {
+  display: grid;
+  grid-template-columns: var(--log-mark-w) minmax(0, 1fr);
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) 0 var(--spacing-3);
+}
+
+.admin-memos > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-memos > li > span {
+  padding-top: var(--spacing-2);
+}
+
+.admin-memos .admin-memo {
+  margin-top: 0;
+}
+
+/* 제품별 선호 (5.15 막대 한 줄, 색 규칙 2.3 그대로) */
+.admin-dist {
+  margin-top: var(--spacing-3);
+}
+
+.admin-dist > li {
+  padding: var(--spacing-3) 0;
+}
+
+.admin-dist > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-dist-hd {
+  display: grid;
+  grid-template-columns: var(--log-mark-w) minmax(0, 1fr) auto;
+  gap: var(--spacing-2);
+  align-items: baseline;
+}
+
+.admin-bar {
+  display: flex;
+  gap: var(--dist-bar-gap);
+  height: var(--dist-bar-h);
+  margin: var(--spacing-2) 0 0 calc(var(--log-mark-w) + var(--spacing-2));
+}
+
+.admin-bar > span {
+  flex-basis: 0;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.admin-bar > span[data-r='3'] {
+  background: var(--ink);
+}
+
+.admin-bar > span[data-r='2'] {
+  background: var(--muted);
+}
+
+.admin-bar > span[data-r='1'] {
+  height: var(--dist-bar-thin);
+  align-self: center;
+  background: var(--line-2);
+}
+
+.admin-bar > span.is-zero {
+  margin-right: calc(-1 * var(--dist-bar-gap));
+}
+
+.admin-bar.is-empty {
+  height: 1px;
+  margin-top: var(--spacing-3);
+  margin-bottom: var(--spacing-1);
+  background: var(--line-2);
+}
+
+.admin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-4);
+  margin: var(--spacing-1) 0 0 calc(var(--log-mark-w) + var(--spacing-2));
+  font-size: var(--text-caption);
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.admin-legend .font-en {
+  margin-left: var(--spacing-1);
+  font-size: var(--text-body-sm);
+  color: var(--text);
+}
+
+.admin-legend .is-top .font-en {
+  color: var(--ink);
+}
+
+/* 정의 목록 (5.13 핵심 수치 2열) */
+.admin-dl {
+  margin-top: var(--spacing-3);
+}
+
+.admin-dl > div {
+  display: grid;
+  grid-template-columns: var(--admin-label-w) minmax(0, 1fr);
+  gap: var(--spacing-3);
+  align-items: baseline;
+  padding: var(--spacing-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-dl dt {
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.admin-dl dd {
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.admin-row2 {
+  display: grid;
+  grid-template-columns: var(--log-mark-w) minmax(0, 1fr) auto;
+  gap: var(--spacing-2);
+  align-items: baseline;
+}
+
+.admin-row2.is-zero {
+  color: var(--dim);
+}
+
+/* 회차 바꾸기: 기본 select(OS 선택기), 밑줄 입력 모양 5.12, 16px */
+.admin-select {
+  width: 100%;
+  min-height: var(--touch);
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--text-body);
+  color: var(--ink);
+}
+
+.admin-select:focus-visible {
+  outline: none;
+  border-bottom-color: var(--ink);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.admin-select option {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* PIN: 밑줄 입력 하나(22px 숫자) + 바로 아래 확인 버튼 */
+.admin-pin-input {
+  display: block;
+  width: 8.5em;
+  height: var(--input-h);
+  margin-top: var(--spacing-1);
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--f-en);
+  font-size: var(--text-input-lg);
+  letter-spacing: 0.5em;
+  color: var(--ink);
+  transition: border-color var(--t-fast) var(--ease-light);
+}
+
+.admin-pin-input:focus {
+  outline: none;
+  border-bottom-color: var(--ink);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.admin-pin-input[aria-invalid='true'] {
+  border-bottom-color: var(--warn);
+}
+
+.admin-pin-input:disabled {
+  color: var(--dim);
+  border-bottom-color: var(--line);
+}
+
+.admin-pin-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--touch-lg);
+  margin-top: var(--spacing-4);
+  border: 1px solid var(--muted);
+  background: var(--bg-2);
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.admin-pin-submit:disabled {
+  color: var(--dim);
+  border-color: var(--line-2);
+}

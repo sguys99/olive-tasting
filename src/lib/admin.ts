@@ -170,3 +170,19 @@ export function withMemoHidden(data: AdminOverviewData, ref: string, productId: 
     ),
   }
 }
+
+/** ISO 시각 → KST "HH:MM" (빈 값이면 빈 문자열) */
+export function kstTime(iso: string): string {
+  const t = Date.parse(iso)
+  return Number.isFinite(t) ? new Date(t + 9 * 60 * 60 * 1000).toISOString().slice(11, 16) : ''
+}
+
+/** ISO 시각 → KST "M.D" */
+export function kstMonthDay(iso: string): string {
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return ''
+  const d = new Date(t + 9 * 60 * 60 * 1000)
+  return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`
+}
+
+export type AdminFilter = 'all' | PersonStatus | 'absent'

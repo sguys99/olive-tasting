@@ -40,6 +40,8 @@ export const flushProduct: ApiClient['flushProduct'] = (...args) => getApiClient
 export const flushAll: ApiClient['flushAll'] = (...args) => getApiClient().flushAll(...args)
 export const getPendingProductIds: ApiClient['getPendingProductIds'] = (...args) => getApiClient().getPendingProductIds(...args)
 export const verifySession: ApiClient['verifySession'] = (...args) => getApiClient().verifySession(...args)
+export const adminOverview: ApiClient['adminOverview'] = (...args) => getApiClient().adminOverview(...args)
+export const adminSetHidden: ApiClient['adminSetHidden'] = (...args) => getApiClient().adminSetHidden(...args)
 
 /** 'mock'이면 목 API (개발 표시용) */
 export function getApiModeInUse(): ApiClient['mode'] {

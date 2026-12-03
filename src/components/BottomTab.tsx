@@ -3,6 +3,7 @@ import { copy, getEvent, getProducts, type ProductGroup } from '../content/index
 import { hasCourse } from '../lib/course.ts'
 import { getResultsTabState, type ResultsTabState } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
+import { useSession } from './session.ts'
 import { showToast } from './toast.ts'
 
 /*
@@ -17,7 +18,7 @@ import { showToast } from './toast.ts'
  * - 키보드가 열린 동안 숨는다 (data-tabbar, components.css). 자동 스크롤도 이 바의 위끝을 기준으로 잰다
  */
 
-export type TabKey = 'tasting' | 'course' | 'results' | 'records'
+export type TabKey = 'tasting' | 'course' | 'results' | 'records' | 'admin'
 
 export interface BottomTabProps {
   eventId: string
@@ -44,6 +45,9 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
   const event = getEvent(eventId)
   const products = getProducts(eventId)
   const withCourse = event && products ? hasCourse(event, products) : false
+  // 관리자 번호로 입장한 기기에만 5번째 칸 "운영" (decisions.md 2026-12-03 선택 5). 권한은 서버가 토큰 + PIN으로 확인한다
+  const admin = useSession(eventId)?.admin === true
+  const cols = (withCourse ? 4 : 3) + (admin ? 1 : 0)
 
   const cell = (key: TabKey, label: string, sub?: string) => {
     const isCurrent = key === current
@@ -95,11 +99,12 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
       data-tabbar
       className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-page border-t border-line bg-bg pb-(--safe-b) focus-inset"
     >
-      <div className={`grid h-tab-h ${withCourse ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid h-tab-h ${cols === 5 ? 'grid-cols-5' : cols === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {cell('tasting', t.tasting)}
         {withCourse ? cell('course', t.course) : null}
         {cell('results', t.results, note)}
         {cell('records', t.records)}
+        {admin ? cell('admin', copy.admin.tab) : null}
       </div>
     </nav>
   )

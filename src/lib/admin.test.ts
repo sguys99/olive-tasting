@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   isLive,
+  kstMonthDay,
+  kstTime,
   minutesSince,
   personStatus,
   productStats,
@@ -122,4 +124,10 @@ describe('제품별 결과와 메모', () => {
     expect(next.participants.map((p) => p.ratings[0]!.hidden)).toEqual([true, true])
     expect(people[0]!.ratings[0]!.hidden).toBe(false)
   })
+})
+
+it('KST 시각 표시', () => {
+  expect(kstTime('2026-12-08T10:42:10.000Z')).toBe('19:42')
+  expect(kstMonthDay('2026-12-08T15:30:00.000Z')).toBe('12.9')
+  expect(kstTime('')).toBe('')
 })

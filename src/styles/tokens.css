@@ -120,6 +120,11 @@
   --map-gu-tracking: 0.08em;
   --place-row-h: 72px;
   --places-mini-w: 132px;
+  /* 운영(관리자, plan.md 7-a 선택 5 A) */
+  --log-time-w: 48px;
+  --log-row-h: 64px;
+  --log-mark-w: 28px;
+  --admin-label-w: 112px;
   --course-fade-top-from: 16px;
   --course-fade-top-to: 104px;
   --course-fade-bottom: 88px;
