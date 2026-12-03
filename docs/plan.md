@@ -214,7 +214,10 @@
 - [x] 시안 3안씩, 교차 검수, 비교 페이지 → 선택 5 관리자 A 운영 일지, 선택 6 레스토랑 A 서울 지도와 목록(이름표 ①위계) (12/3, decisions.md)
 - [x] 관리자 서버: Code.gs 2026-12-04.1(join 플래그, adminOverview, adminSetHidden, reservations 시트, PIN 5회 10분 거부), code-gs 테스트, README 설정 절차 (12/3)
   - 클라이언트: api 타입과 오류 코드(forbidden, pin_wrong, pin_locked, info), 세션 admin, adminOverview/adminSetHidden, 목 API(가짜 관리자 010-0000-9999, PIN 0000), `lib/admin.ts`(요약, 멈춤 15분, 제품별 결과, 메모 숨김 먼저 반영)
-- [ ] (사용자) Script Properties `ADMIN_PHONES`, `ADMIN_PIN` 입력 → Code.gs 붙여넣기 → setup → 새 버전 배포 (apps-script/README.md 6절 2026-12-04.1)
+- [x] (사용자) Script Properties `ADMIN_PHONES`, `ADMIN_PIN` 입력 → Code.gs 붙여넣기 → setup → 새 버전 배포 (12/3, 서버 버전 2026-12-04.1 확인)
+  - 실서버: 비관리자 adminOverview, adminSetHidden은 forbidden, 잘못된 토큰은 invalid_token, 일반 join 응답에 admin 없음
+  - 부하 시험 A 조건(부하테스트C01~12): 72/72, 거부 0, 마지막 탭 → 저장 평균 18.1초, 최대 27.1초, busy 5 (이전과 같은 수준)
+- [ ] (사용자) deleteTestData 실행: 부하테스트C01~12, 관리자확인테스트
 - [ ] 관리자 클라이언트: api와 목 API, `pages/Admin.tsx`, 진입 링크, 문구, DESIGN.md 절 추가
 - [ ] 검증: `npm run check`, 390x844 다크/라이트/움직임 줄이기, 360/430, 콘솔 오류 0, impeccable audit, 대비와 44px. 서버를 고쳤으므로 12명 부하 시험(`scripts/load-test.mjs`) A 조건 재실행, 실서버 관리자 입장("관리자 번호" + PIN)과 비관리자 거부 확인, 응답 개인정보 점검(관리자 응답 외 이름, 번호 0)
 - [ ] (사용자) 실기기: 관리자 화면 휴대폰 확인, 지도 터치와 네이버 지도 앱 열림(iOS, Android, 카카오톡 인앱)
