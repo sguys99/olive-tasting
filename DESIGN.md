@@ -10,7 +10,7 @@ colors:
   muted: "#b3ae92"
   brown: "#bba692"
   dim: "#9b977d"
-  hint: "#898770"
+  hint: "#75725d"
   line: "#3a3b2d"
   line-2: "#6f705d"
   floor: "#4a4733"
@@ -27,7 +27,7 @@ colors:
   light-muted: "#5c5a42"
   light-brown: "#6d5e5c"
   light-dim: "#69654f"
-  light-hint: "#726e57"
+  light-hint: "#86816d"
   light-line: "#dcd1bf"
   light-line-2: "#797d58"
   light-floor: "#d8cab2"
@@ -126,7 +126,7 @@ components:
 | muted | #b3ae92 | 보조 글자, 라벨, 비선택 선호 | 7.6:1 (bg-2 6.8) |
 | brown | #bba692 | 날짜 줄, 산지, 오프라인 상태 | 7.3:1 |
 | dim | #9b977d | 잠금, 아직 안 연 기호 | 5.8:1 (bg-2 5.2) |
-| hint | #898770 | placeholder (15px). 입력 값, 라벨과 구분 | 4.7:1 (bg-2 4.2) |
+| hint | #75725d | placeholder (15px). 입력하면 사라지는 예시 글이라 4.5:1 예외, 칸 이름은 라벨이 맡는다 | 3.5:1 |
 | line | #3a3b2d | 구획 괘선 (장식) | 1.5:1 |
 | line-2 | #6f705d | 입력 밑줄, 버튼 선, 강조 괘선 | 3.4:1 (bg-2 3.0) |
 | floor | #4a4733 | 병 아래 테이블에 떨어진 빛 타원 | 장식 |
@@ -149,7 +149,7 @@ components:
 | muted | #5c5a42 | 보조 글자 | 6.3:1 (bg-2 5.7, stage 5.5) |
 | brown | #6d5e5c | 브랜드 보조 브라운 | 5.5:1 (stage 4.8) |
 | dim | #69654f | 잠금 | 5.3:1 (bg-2 4.8, stage 4.6) |
-| hint | #726e57 | placeholder (15px) | 4.6:1 (bg-2 4.2) |
+| hint | #86816d | placeholder (15px). 4.5:1 예외 | 3.5:1 |
 | line | #dcd1bf | 구획 괘선 (장식) | 1.4:1 |
 | line-2 | #797d58 | 올리브 선: 입력 밑줄, 버튼 선 | 3.8:1 (bg-2 3.5) |
 | floor, shade | #d8cab2, #a4977d | 빛 웅덩이 대신 병 아래 그늘, 접지 그림자 | 장식 |
