@@ -112,6 +112,7 @@ reference/       원본 자료 (git 제외)
 - 저장소는 공개된다. 커밋 금지: 시트 ID, Apps Script 편집 주소, 실제 참석자 이름과 전화번호, `.env*`(`.env.example` 제외), `reference/` 원본
 - Apps Script 실행 주소는 `VITE_API_URL` 환경 변수로 주입한다 (GitHub Actions 변수). 번들에 노출되는 값이므로 서버 검증을 전제로 설계한다
 - 전화번호는 participants 시트에만 저장한다. API 응답, 콘솔 로그, 시안, 테스트 코드에 넣지 않는다
+  - 유일한 예외: 관리자 조회(adminOverview)는 토큰 + PIN 확인 뒤 이름과 번호 뒤 4자리만 돌려준다. 관리자 번호와 PIN은 Script Properties에만 (decisions.md 12/3)
 - 테스트 데이터는 가짜 값만 쓴다 (예: 홍길동, 010-0000-0000)
 - 제품 문구: 건강 효능을 단정하지 않고 산지, 수치, 맛 중심. 없는 수치를 지어내지 않는다
 
