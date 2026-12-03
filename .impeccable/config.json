@@ -65,6 +65,15 @@
         ],
         "createdAt": "2026-12-02T14:47:27.501Z",
         "reason": "orchestrator: DESIGN.md 5.14 확정 로딩 표시(5px 점 숨쉬기)를 시안이 재사용, 시안 교차 검수에서도 기각"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "design/mockups/course/a.html"
+        ],
+        "createdAt": "2026-12-03T02:13:02.948Z",
+        "reason": "Claude 판단: DESIGN.md 3.2 확정 크기 단계(요리 이름 title 25px / 병 줄, 설명 15px = 1.67배). 큰 화면 제목은 사용자 지시(12/3)로 삭제했고 대표 사진이 첫 위계를 맡음"
       }
     ]
   }
