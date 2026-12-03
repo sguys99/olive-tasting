@@ -17,6 +17,7 @@
   --muted: #b3ae92;
   --brown: #bba692;
   --dim: #9b977d;
+  --hint: #898770; /* placeholder: 입력 값, 라벨(muted)보다 한 단계 아래 (12/3) */
   --line: #3a3b2d;
   --line-2: #6f705d;
   --floor: #4a4733;
@@ -227,6 +228,7 @@
   --muted: #5c5a42;
   --brown: #6d5e5c;
   --dim: #69654f;
+  --hint: #726e57;
   --line: #dcd1bf;
   --line-2: #797d58;
   --floor: #d8cab2;

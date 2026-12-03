@@ -10,6 +10,7 @@ colors:
   muted: "#b3ae92"
   brown: "#bba692"
   dim: "#9b977d"
+  hint: "#898770"
   line: "#3a3b2d"
   line-2: "#6f705d"
   floor: "#4a4733"
@@ -26,6 +27,7 @@ colors:
   light-muted: "#5c5a42"
   light-brown: "#6d5e5c"
   light-dim: "#69654f"
+  light-hint: "#726e57"
   light-line: "#dcd1bf"
   light-line-2: "#797d58"
   light-floor: "#d8cab2"
@@ -123,7 +125,8 @@ components:
 | text | #e2d8c9 | 본문. 아이보리를 한 단계 낮춰 눈부심 감소 | 12.1:1 |
 | muted | #b3ae92 | 보조 글자, 라벨, 비선택 선호 | 7.6:1 (bg-2 6.8) |
 | brown | #bba692 | 날짜 줄, 산지, 오프라인 상태 | 7.3:1 |
-| dim | #9b977d | 잠금, placeholder, 아직 안 연 기호 | 5.8:1 (bg-2 5.2) |
+| dim | #9b977d | 잠금, 아직 안 연 기호 | 5.8:1 (bg-2 5.2) |
+| hint | #898770 | placeholder (15px). 입력 값, 라벨과 구분 | 4.7:1 (bg-2 4.2) |
 | line | #3a3b2d | 구획 괘선 (장식) | 1.5:1 |
 | line-2 | #6f705d | 입력 밑줄, 버튼 선, 강조 괘선 | 3.4:1 (bg-2 3.0) |
 | floor | #4a4733 | 병 아래 테이블에 떨어진 빛 타원 | 장식 |
@@ -145,7 +148,8 @@ components:
 | text | #3b3a1f | 본문 | 10.4:1 |
 | muted | #5c5a42 | 보조 글자 | 6.3:1 (bg-2 5.7, stage 5.5) |
 | brown | #6d5e5c | 브랜드 보조 브라운 | 5.5:1 (stage 4.8) |
-| dim | #69654f | 잠금, placeholder | 5.3:1 (bg-2 4.8, stage 4.6) |
+| dim | #69654f | 잠금 | 5.3:1 (bg-2 4.8, stage 4.6) |
+| hint | #726e57 | placeholder (15px) | 4.6:1 (bg-2 4.2) |
 | line | #dcd1bf | 구획 괘선 (장식) | 1.4:1 |
 | line-2 | #797d58 | 올리브 선: 입력 밑줄, 버튼 선 | 3.8:1 (bg-2 3.5) |
 | floor, shade | #d8cab2, #a4977d | 빛 웅덩이 대신 병 아래 그늘, 접지 그림자 | 장식 |
@@ -340,7 +344,7 @@ components:
 ### 5.8 메모 (60자)
 
 - 라벨 줄: "한 줄 메모"(label muted) + 오른쪽 "n/60"(meta-en wdth 85)
-- 밑줄 입력: 높이 52px(정규화 50→52, 이름 입력과 통일), 1px line-2 밑줄, 16px ink, placeholder dim "첫맛, 끝맛, 떠오른 음식". 60자 제한은 JS로만(네이티브 maxlength 없음): 한글 조합 중에는 자르지 않고 조합이 끝난 뒤 60자로 자른다. 카운터는 60에서 멈춘다 (12/2 사용자 선택)
+- 밑줄 입력: 높이 52px(정규화 50→52, 이름 입력과 통일), 1px line-2 밑줄, 16px ink, placeholder hint 15px(body-sm) "첫맛, 끝맛, 떠오른 음식" (12/3: dim 16px은 입력 값처럼 보여 변경). 60자 제한은 JS로만(네이티브 maxlength 없음): 한글 조합 중에는 자르지 않고 조합이 끝난 뒤 60자로 자른다. 카운터는 60에서 멈춘다 (12/2 사용자 선택)
 - 아래 8px에 caption muted "익명으로 결과에 공유됩니다" (`aria-describedby`로 연결). 생략 금지
 
 ### 5.9 저장 상태

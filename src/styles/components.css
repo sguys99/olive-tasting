@@ -20,8 +20,10 @@
     border-color var(--t-fast) var(--ease-light),
     box-shadow var(--t-fast) var(--ease-light);
 
+  /* 예시 글: 입력 값(16px ink)과 구분되게 한 단계 작고 옅게 (12/3) */
   &::placeholder {
-    color: var(--dim);
+    color: var(--hint);
+    font-size: var(--text-body-sm);
     opacity: 1;
   }
 
