@@ -265,6 +265,14 @@ export function kakaoOpenExternalUrl(pageUrl: string): string {
   return `kakaotalk://web/openExternal?url=${encodeURIComponent(pageUrl)}`
 }
 
+/**
+ * 시작할 때 카카오톡 인앱이면 기본 브라우저로 넘길지.
+ * 이 브라우저에 vp- 기록(세션, 미전송 큐 등)이 하나라도 있으면 넘기지 않는다 (저장소가 브라우저마다 따로라 기록이 사라져 보임)
+ */
+export function shouldOpenExternal(userAgent: string, storageKeys: readonly string[]): boolean {
+  return detectInAppBrowser(userAgent) === 'kakao' && !storageKeys.some((key) => key.startsWith('vp-'))
+}
+
 /** 공유에 필요한 navigator 모양 (테스트는 가짜) */
 export interface ShareNavigatorLike {
   share?: (data: ShareData) => Promise<void>

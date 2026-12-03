@@ -31,6 +31,7 @@ import {
   josaWaGwa,
   kakaoOpenExternalUrl,
   markCardDeveloped,
+  shouldOpenExternal,
 } from './tasteCard.ts'
 
 const GROUPS = [
@@ -229,6 +230,15 @@ describe('인앱, 공유', () => {
     expect(kakaoOpenExternalUrl('https://x.test/#/e/a?b=1')).toBe(
       'kakaotalk://web/openExternal?url=https%3A%2F%2Fx.test%2F%23%2Fe%2Fa%3Fb%3D1',
     )
+  })
+  it('카카오톡 인앱이고 vp- 기록이 없을 때만 기본 브라우저로', () => {
+    const kakao = 'Mozilla/5.0 (iPhone) KAKAOTALK 10.4.5'
+    expect(shouldOpenExternal(kakao, [])).toBe(true)
+    expect(shouldOpenExternal(kakao, ['other-site'])).toBe(true)
+    expect(shouldOpenExternal(kakao, ['vp-session:20261208-picb'])).toBe(false)
+    expect(shouldOpenExternal(kakao, ['vp-queue'])).toBe(false)
+    expect(shouldOpenExternal('Mozilla/5.0 (Linux; Android 14) NAVER(inapp; search; 1000; 12.1.0)', [])).toBe(false)
+    expect(shouldOpenExternal('Mozilla/5.0 (iPhone) Safari/604.1', [])).toBe(false)
   })
   it('공유 API가 있을 때만 공유 버튼', () => {
     expect(isShareAvailable(undefined)).toBe(false)
