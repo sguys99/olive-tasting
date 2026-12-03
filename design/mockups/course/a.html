@@ -46,7 +46,7 @@
    - 코스 번호는 왼쪽 걸린 열(Bricolage 숫자 22px muted). 시음 기호(Plex, ink)와 서체, 색, 자리를 모두 달리해 섞이지 않게
    - 수정본(12/3 사용자 지시): 제목과 리드 없이 피자 사진이 화면 맨 위부터 폭 전체 대표 이미지. 크러스트 곡선이 보이게 넓게 자르고
      위아래를 마스크로 바탕에 녹여 어둠 속에서 접시가 떠오르게 한다(메인 장면 사진 5.2와 같은 방식, 오버레이 없음).
-     모드 버튼은 녹은 위쪽, 캡션 "3 마르게리타 피자"는 녹은 아래쪽에 얹는다
+     모드 버튼은 녹은 위쪽에 얹는다. 스크롤을 줄이려고 사진은 7:5 가로형(390px에서 약 280px), 캡션 없음
    - 입장 전후 구분 없이 한 화면
    ========================================================= */
 :root {
@@ -65,8 +65,8 @@
   --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-view: 360ms;
   /* 새 컴포넌트 상수 (a.md 4절 제안) */
   --course-no-w: 40px;     /* 코스 번호 열 */
-  --hero-fade-top: 8%, #000 30%; /* 위: 모드 버튼 자리는 거의 바탕 */
-  --hero-fade: 64%;        /* 아래: 바탕으로 녹기 시작하는 높이 (메인 장면 사진 62%와 거의 같음) */
+  --hero-fade-top: 20px, #000 84px; /* 위: 모드 버튼 자리(16~60px)는 거의 바탕 */
+  --hero-fade: calc(100% - 88px);    /* 아래: 마지막 88px을 바탕으로 녹인다 */
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -127,23 +127,16 @@ main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation:
   opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
 }
 
-/* 대표 사진: 화면 맨 위부터 본문 열 폭 전체(gutter 밖까지). 정사각 원본에서 x 10~100%, y 0~86%만 남긴다(90:86)
+/* 대표 사진: 화면 맨 위부터 본문 열 폭 전체(gutter 밖까지), 7:5. 정사각 원본에서 x 10~100%, y 6~70%만 남긴다
    크러스트 곡선은 남기고 흰 접시 모서리는 위아래 마스크가 녹인다. 검정 오버레이, 필터, 모서리, 그림자 없음
-   구현 때는 이 영역만 잘라 780x745(2배) WebP로 따로 만든다 */
+   구현 때는 이 영역만 잘라 780x557(2배) WebP로 따로 만든다 */
 .hero { position: relative; margin: calc(-1 * (var(--chrome-top) + 44px)) calc(var(--g) * -1) 0; }
-.hero .crop { aspect-ratio: 90 / 86; overflow: hidden;
+.hero .crop { aspect-ratio: 7 / 5; overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, transparent var(--hero-fade-top), #000 var(--hero-fade), transparent);
           mask-image: linear-gradient(to bottom, transparent var(--hero-fade-top), #000 var(--hero-fade), transparent); }
-.hero img { width: calc(100% / .90); height: auto; max-width: none; margin-left: calc(-100% * .10 / .90); }
-/* 캡션: 사진이 녹은 자리에 얹는다. 대표 사진이 3번 접시라는 것만 밝힌다 */
-.hero figcaption { position: absolute; left: var(--g); right: var(--g); bottom: 8px; display: flex; align-items: baseline; gap: 12px;
-  font-size: 15px; line-height: 1.5; color: var(--text); }
-.hero figcaption b { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-weight: 400; color: var(--muted); }
-.hero figcaption i { flex: none; width: var(--when-rule-w); height: 1px; background: var(--line-2); align-self: center; }
-.hero figcaption span[lang] { font-family: var(--f-en); font-variation-settings: "wdth" 90; letter-spacing: .02em; color: var(--brown); }
-
+.hero img { width: calc(100% / .90); height: auto; max-width: none; margin-left: calc(-100% * .10 / .90); margin-top: calc(-100% * .06 / .90); }
 /* ---------- 메뉴: 번호 열 + 요리 열 ---------- */
-.menu { margin-top: 40px; }
+.menu { margin-top: 24px; }
 .course { display: grid; grid-template-columns: var(--course-no-w) minmax(0, 1fr); }
 .course + .course { margin-top: 32px; }
 /* 코스 번호: Bricolage numeral 22px muted, 요리 이름 첫 줄(25px x 1.3)과 같은 줄 높이로 기준선을 맞춘다 */
@@ -170,11 +163,6 @@ a.bottle:active { background: var(--wash-2); }
 
 .how { margin-top: 4px; max-width: 34ch; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .no-desc .how { display: none; }
-
-/* ---------- 끝줄: 코스에 쓰이지 않은 병 ---------- */
-.rest { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 20px; font-size: 15px; line-height: 1.6; color: var(--muted); }
-.rest .m { color: var(--text); }
-.rest .m.c { font-size: 18px; }
 
 /* ---------- 하단 탭 4칸 (5.10 확장) ---------- */
 .tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
@@ -220,13 +208,11 @@ a.bottle:active { background: var(--wash-2); }
       </div>
       <figure class="hero">
         <div class="crop"><img src="../assets/scene-picb-pizza.webp" width="1200" height="1200" alt="바질 잎을 올린 마르게리타 피자를 가까이 찍은 사진." fetchpriority="high"></div>
-        <figcaption><b lang="en">3</b><span>마르게리타 피자</span><i aria-hidden="true"></i><span lang="en">PICB</span></figcaption>
       </figure>
     </header>
 
     <ol class="menu" id="menu" aria-label="저녁 코스"></ol>
 
-    <p class="rest" id="rest"></p>
 
     <aside class="mock" aria-label="시안 메모">
       <h2>시안 A 메모</h2>
@@ -235,7 +221,7 @@ a.bottle:active { background: var(--wash-2); }
         <li>병 줄을 누르면 실제 앱에서는 제품 상세(#/e/20261208-picb/tasting/제품 ID)로 갑니다. 시안에서는 토스트로 경로만 보입니다.</li>
       </ul>
       <nav aria-label="시안 상태">
-        <a href="?">기본</a><a href="?desc=0">설명 없음</a><a href="?theme=light">밝게 강제</a><a href="?static">움직임 없음</a>
+        <a href="?">기본</a><a href="?desc=0">요리 설명 없을 때</a>
       </nav>
     </aside>
   </main>
@@ -265,7 +251,6 @@ const COURSES = [
   { dish: "바닐라 아이스크림과 곶감, 늙은호박", id: "trofico-4drops", symbol: "①", name: "트로피코 4Drops",
     how: "아이스크림 위에 한 바퀴, 풀 내음이 곶감의 단맛과 겹칩니다." }
 ];
-const NOT_IN_COURSE = [{ symbol: "A", name: "발레리 다크" }, { symbol: "C", name: "카스텔리 이오티 다크" }];
 
 const $ = s => document.querySelector(s);
 const root = document.documentElement;
@@ -287,7 +272,6 @@ $("#menu").innerHTML = COURSES.map((c, i) => {
       </li>`;
 }).join("");
 
-$("#rest").innerHTML = `${mark(NOT_IN_COURSE[0].symbol)} ${esc(NOT_IN_COURSE[0].name)}와 ${mark(NOT_IN_COURSE[1].symbol)} ${esc(NOT_IN_COURSE[1].name)}는 코스 없이 시음으로만 맛봅니다`;
 
 let toastTimer;
 function toast(msg) {

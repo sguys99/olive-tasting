@@ -125,13 +125,13 @@ code { font-family: var(--f-en); font-size: 14px; color: var(--text); }
   <div class="opts">
     <section class="opt" aria-labelledby="a-h">
       <div class="opt-h"><span class="k" aria-hidden="true">A</span><h2 id="a-h">PICB의 메뉴판 (수정본)</h2></div>
-      <p class="opt-one">12/3 수정: 제목과 리드를 지우고 마르게리타 피자 사진을 화면 맨 위 대표 이미지로 두었습니다. 사진은 위아래가 바탕으로 녹아 어둠 속에서 접시가 떠오르고, 아래로 네 접시 메뉴가 이어집니다. 입장 전후 구분 없이 한 화면입니다.</p>
+      <p class="opt-one">12/3 수정: 제목, 리드, 사진 캡션, 코스에 없는 병 안내를 지우고 마르게리타 피자 사진을 화면 맨 위 대표 이미지(7:5 가로형)로 두었습니다. 사진은 위아래가 바탕으로 녹고, 첫 화면에 코스 1~3이 보입니다. 입장 전후 구분 없이 한 화면입니다.</p>
       <div class="shots"><figure><img src="shots/a-1-default.webp" width="390" height="844" alt="A 수정본 첫 화면. 위쪽에 피자 대표 사진, 아래로 1번, 2번 코스"><figcaption>첫 화면</figcaption></figure><figure><img src="shots/a-3-light.webp" width="390" height="844" alt="A 수정본 밝게 모드" loading="lazy"><figcaption>밝게</figcaption></figure><figure><img src="shots/a-4-nodesc.webp" width="390" height="844" alt="A 수정본 요리 설명 없이" loading="lazy"><figcaption>설명 없음</figcaption></figure></div>
       <a class="open" href="a.html">A 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
       <h3>장점</h3>
       <ul><li>사진 한 장이 첫 화면을 차지해 오늘 저녁의 인상이 바로 섭니다. 글자는 요리와 병 이름뿐입니다.</li><li>위계 3단계와 점선뿐이라 어두운 곳에서도 요리와 기호가 한눈에 읽힙니다.</li><li>가장 작은 구현(화면 약 100줄, CSS 50줄).</li></ul>
       <h3>단점</h3>
-      <ul><li>사진이 3번 접시라서 첫 화면이 피자 페이지로 읽힐 수 있습니다. 사진 아래 캡션 "3 마르게리타 피자"가 이를 밝힙니다.</li><li>병 누끼를 쓰지 않아 제품 노출이 약합니다.</li></ul>
+      <ul><li>사진이 3번 접시 하나라서, 피자 사진이 코스 전체를 대표합니다.</li><li>병 누끼를 쓰지 않아 제품 노출이 약합니다.</li></ul>
       <h3>문서와 다른 점</h3>
       <ul><li>5.17 코스 메뉴 신설(번호 열 40px, 1px dotted line-2 점선), 6장 대표 사진 예외(메인 장면 사진처럼 마스크로 위아래 녹임).</li></ul>
     </section>
@@ -167,7 +167,7 @@ code { font-family: var(--f-en); font-size: 14px; color: var(--text); }
   <section class="review" aria-labelledby="full-h">
     <h2 id="full-h">페이지 전체</h2>
     <div class="fulls">
-      <figure><img src="shots/a-5-full.webp" width="780" height="2568" alt="A 수정본 전체 페이지" loading="lazy"><figcaption>A 수정본 전체</figcaption></figure>
+      <figure><img src="shots/a-5-full.webp" width="780" height="2114" alt="A 수정본 전체 페이지" loading="lazy"><figcaption>A 수정본 전체</figcaption></figure>
       <figure><img src="shots/b-5-full.webp" width="390" height="3423" alt="B 시안 전체 페이지" loading="lazy"><figcaption>B 약 4화면</figcaption></figure>
       <figure><img src="shots/c-5-full.webp" width="780" height="3778" alt="C 시안 전체 페이지" loading="lazy"><figcaption>C 약 2.2화면</figcaption></figure>
     </div>
@@ -200,7 +200,7 @@ code { font-family: var(--f-en); font-size: 14px; color: var(--text); }
   <section class="how" aria-labelledby="how-h">
     <h2 id="how-h">시안 확인 방법</h2>
     <ul>
-      <li>주소 뒤 <code>?state=guest</code> 입장 전, <code>?desc=0</code> 요리 설명 없음, <code>?theme=light</code> 밝게, <code>?static</code> 움직임 없음.</li>
+      <li>주소 뒤 <code>?desc=0</code>을 붙이면 요리 설명이 없을 때 모양을 봅니다. 밝게 모드는 화면 오른쪽 위 "밝게" 버튼으로 바꿉니다.</li>
       <li>휴대폰에서는 어두운 곳에서 밝기를 낮추고 비교해 주세요. 식사 중 테이블 조명과 가깝습니다.</li>
     </ul>
   </section>
