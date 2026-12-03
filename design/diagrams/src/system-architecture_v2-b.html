@@ -6,15 +6,15 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
-    --bg: #1c1d14;
-    --card: #25261b;
-    --line: #3a3b2d;
-    --line-2: #55563f;
-    --ink: #f9f1e8;
-    --text: #e2d8c9;
-    --muted: #b3ae92;
-    --hint: #8a866e;
-    --gold: #eaaf06;
+    --bg: #ffffff;
+    --card: #f4f5f7;
+    --line: #dde0e5;
+    --line-2: #c9cdd3;
+    --ink: #15171c;
+    --text: #3a3f48;
+    --muted: #6d737e;
+    --hint: #6d737e;
+    --gold: #188038;
     --font: 'Pretendard Variable', Pretendard, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
@@ -25,9 +25,9 @@
   svg.wires { position: absolute; inset: 0; width: 1600px; height: 960px; }
   .lane-rule { stroke: var(--line); stroke-width: 1; }
   .save { stroke: var(--gold); stroke-width: 2; fill: none; }
-  .read { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .read { stroke: var(--muted); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
   .h-gold { fill: var(--gold); }
-  .h-ink { fill: var(--ink); }
+  .h-ink { fill: var(--muted); }
 
   h1 { font-size: 40px; font-weight: 700; color: var(--ink); letter-spacing: -0.03em; }
   .lead { font-size: 18px; line-height: 1.5; color: var(--text); }
@@ -38,17 +38,17 @@
   .lane-label b { font-size: 17px; font-weight: 700; color: var(--ink); }
   .lane-label span { font-size: 13px; color: var(--muted); }
 
-  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  .step { background: var(--card); border: 0; border-radius: 12px; padding: 20px; }
   .step .n { font-size: 14px; font-weight: 700; color: var(--gold); }
   .step .t { font-size: 20px; font-weight: 700; color: var(--ink); margin-top: 6px; }
   .step .d { font-size: 14px; line-height: 1.5; color: var(--text); margin-top: 6px; }
 
-  .bar { background: var(--card); border: 1px solid var(--line-2); border-radius: 10px; display: flex; align-items: center; gap: 16px; padding: 0 24px; }
+  .bar { background: var(--bg); border: 1.5px solid var(--ink); border-radius: 12px; display: flex; align-items: center; gap: 16px; padding: 0 24px; }
   .bar img { width: 28px; height: 28px; }
   .bar b { font-size: 17px; color: var(--ink); }
   .bar span { font-size: 14px; color: var(--muted); }
 
-  .chip { border: 1px solid var(--line-2); border-radius: 10px; padding: 18px 20px; }
+  .chip { background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px; padding: 18px 20px; }
   .chip .t { font-size: 17px; font-weight: 700; color: var(--ink); }
   .chip .e { font-size: 13px; color: var(--hint); margin-top: 2px; }
   .chip .d { font-size: 14px; line-height: 1.5; color: var(--text); margin-top: 10px; }
@@ -96,7 +96,7 @@
     <line x1="208" y1="812" x2="240" y2="812" class="read" marker-end="url(#hc)"/>
   </svg>
 
-  <h1 class="abs" style="left:80px; top:72px;">시음회 진행 순서별 기록 흐름</h1>
+  <h1 class="abs" style="left:80px; top:72px;">진행 순서별 기록 흐름</h1>
   <p class="lead abs" style="left:80px; top:132px; width:1100px;">화면별 기록은 아래 방향으로 시트에 저장, 결과와 운영 화면은 위 방향으로 시트에서 불러와 표시</p>
 
   <!-- 줄 이름 -->
