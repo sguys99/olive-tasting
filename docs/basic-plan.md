@@ -114,9 +114,12 @@
  
 | 시트 | 주요 컬럼 | 비고 |
 |---|---|---|
-| participants | id, event_id, name, phone, consent_privacy_at, consent_sms, created_at | 전화번호는 이 시트에만 저장 |
+| participants | id, event_id, name, phone, consent_privacy_at, consent_sms, created_at, home_pick, visit_no | 한 행 = 회차 한 번의 참석. 전화번호는 이 시트에만 저장. consent_sms는 번호 단위로 맞춤 |
 | ratings | participant_id, event_id, product_id, rating, tags, memo, hidden, updated_at | 참석자 x 제품당 1행, hidden으로 메모 숨김 |
 | clicks | participant_id, event_id, product_id, type, created_at | 자사몰 링크 클릭, 카드 공유 기록 |
+| events | event_id, starts_at, venue, title, guests, write_lock_at, products | 회차 정보(장소, 일시). setup이 Code.gs CONFIG로 다시 씀 |
+
+- 모든 회차를 스프레드시트 하나에 쌓는다. 같은 사람, 같은 장소가 여러 회차에 나올 수 있다 (12/3 변경, decisions.md)
  
 ### 5.3 API (Apps Script)
  
@@ -202,7 +205,7 @@
 |---|---|
 | 행사 전 | 테스트 데이터 삭제, 회차 설정 확인, QR 실기기 확인 |
 | 행사 중 | 시트로 참여 현황 확인, 부적절한 메모는 hidden 처리 |
-| D+1 (12/9) | 수신 동의자 명단 추출, 레시피 문자 발송 (내 기록 링크 포함) |
+| D+1 (12/9) | 수신 동의자 명단 추출(회차 문자는 그 회차 행, 다음 회차 안내는 전 회차에서 consent_sms TRUE인 번호를 중복 제거), 레시피 문자 발송 (내 기록 링크 포함) |
 | D+7 (12/15) | 기록 쓰기 잠금(읽기 전용), 구매와 신규 유입 집계 |
  
 - 장애 대비: 서버 응답이 없어도 기록은 휴대폰에 남아 재전송, 종이 엽서 병행

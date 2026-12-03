@@ -3,7 +3,7 @@
  *
  * - 컨테이너 바인딩 스크립트 전제: 기록용 스프레드시트의 확장 프로그램 > Apps Script에 붙여넣는다
  * - 시트 ID를 코드에 넣지 않는다 (SpreadsheetApp.getActiveSpreadsheet() 사용)
- * - 처음 한 번 setup()을 실행해 시트 3종, 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
+ * - 처음 한 번 setup()을 실행해 시트 4종(participants, ratings, clicks, events), 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
  * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행
  * - 시트에서 행을 직접 지우거나 끼워 넣었다면 setup()을 한 번 실행한다 (행 번호 할당기와 참석자 목록을 시트 기준으로 다시 맞춤)
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
@@ -16,9 +16,11 @@
  * 회차 설정
  * - 기준은 src/content/ JSON이다. 회차를 교체하거나 추가할 때 이 값도 함께 수정한다
  * - 지난 회차는 EVENTS에 남겨 두면 내 기록 열람과 결과 조회가 계속 동작한다 (쓰기는 writeLockAt 이후 거부)
+ * - 모든 회차를 스프레드시트 하나에 쌓는다. 시트의 행은 event_id로 회차를 구분하고, 회차의 장소와 일시는 events 시트에 있다
+ * - JSON과 어긋나면 src/api/code-gs.test.ts가 실패한다
  */
 const CONFIG = {
-  VERSION: '2026-12-03.1',
+  VERSION: '2026-12-03.2',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -33,8 +35,14 @@ const CONFIG = {
   },
 
   // 회차 코드별 설정. writeLockAt 이후 join(신규), saveRating, updateProfile(수신 동의, 집에서도 즐기고 싶은 한 병) 거부
+  // - 회차 코드: 날짜 8자리-장소 약칭. 같은 장소에서 같은 날 두 번이면 끝에 -2 (예 20270112-picb-2)
+  // - startsAt, venue, title, guests는 events 시트 표시용 (setup이 이 값으로 events 시트를 다시 쓴다. 2026-12-03.2)
   EVENTS: {
     '20261208-picb': {
+      startsAt: '2026-12-08T19:00:00+09:00',
+      venue: 'PICB',
+      title: '그리스의 오일과 모데나의 발사믹, 그리고 피아이씨비의 저녁',
+      guests: 12,
       writeLockAt: '2026-12-15T23:59:59+09:00',
       products: [
         { id: 'trofico-4drops', group: 'oil' },
@@ -66,10 +74,13 @@ const CONFIG = {
 /**
  * 시트 헤더 (순서 고정, API 계약 기준)
  * - 새 열은 맨 뒤에만 덧붙인다. setup이 기존 시트의 1행 끝에 빠진 헤더를 채운다 (기존 열과 행은 그대로)
+ * - participants 한 행 = 회차 한 번의 참석. 같은 사람이 여러 회차에 오면 회차마다 행과 id가 따로 생긴다
  * - participants.home_pick: 집에서도 즐기고 싶은 한 병 (회차 제품 ID, 없으면 빈 칸. 2026-12-02.6)
+ * - participants.visit_no: 같은 전화번호의 몇 번째 회차인지 (입장 때 기록, 1부터. 2026-12-03.2)
+ * - participants.consent_sms: 전화번호 단위로 가장 최근 값. 바뀌면 같은 번호의 다른 행도 같은 값으로 맞춘다 (2026-12-03.2)
  */
 const HEADERS = {
-  participants: ['id', 'event_id', 'name', 'phone', 'consent_privacy_at', 'consent_sms', 'created_at', 'home_pick'],
+  participants: ['id', 'event_id', 'name', 'phone', 'consent_privacy_at', 'consent_sms', 'created_at', 'home_pick', 'visit_no'],
   ratings: ['participant_id', 'event_id', 'product_id', 'rating', 'tags', 'memo', 'hidden', 'updated_at'],
   clicks: ['participant_id', 'event_id', 'product_id', 'type', 'created_at']
 };
@@ -110,6 +121,15 @@ const COL = Object.keys(HEADERS).reduce(function (acc, name) {
   });
   return acc;
 }, {});
+
+/**
+ * 회차 정보 시트 (운영팀 열람용, 2026-12-03.2)
+ * - setup이 CONFIG.EVENTS로 내용을 모두 다시 쓴다 (시작 일시 순). 직접 고친 값은 다음 setup에서 사라진다
+ * - API는 이 시트를 읽지 않는다. 다른 시트의 event_id로 회차의 장소와 일시를 찾아보는 용도
+ * - HEADERS에 넣지 않는다: 행 번호 할당기, deleteTestData, 헤더 계약 확인 대상이 아니다
+ */
+const EVENTS_SHEET = 'events';
+const EVENT_HEADERS = ['event_id', 'starts_at', 'venue', 'title', 'guests', 'write_lock_at', 'products'];
 
 const TAG_SEPARATOR = ', ';
 /**
@@ -156,7 +176,7 @@ function setup() {
   resetSheetCache_();
   withLock_(setupSheets_, CONFIG.ADMIN_LOCK_WAIT_MS);
   invalidateAllCaches_();
-  Logger.log('setup 완료: participants, ratings, clicks 시트 준비됨 (버전 ' + CONFIG.VERSION + ')');
+  Logger.log('setup 완료: participants, ratings, clicks, events 시트 준비됨 (버전 ' + CONFIG.VERSION + ')');
 }
 
 function setupSheets_() {
@@ -200,6 +220,7 @@ function setupSheets_() {
   });
 
   rebuildProperties_();
+  writeEventsSheet_(ss);
 
   // 새 스프레드시트의 기본 빈 시트(시트1, Sheet1) 정리
   ss.getSheets().forEach(function (sheet) {
@@ -208,6 +229,52 @@ function setupSheets_() {
       ss.deleteSheet(sheet);
     }
   });
+}
+
+/**
+ * events 시트를 CONFIG.EVENTS 내용으로 다시 쓴다 (setup 전용)
+ * - 지난 회차도 CONFIG에 남아 있으므로 모든 회차가 한 행씩 나온다. 같은 장소가 여러 행에 나와도 정상
+ * - 직접 고치지 않도록 경고형 보호를 건다 (편집하면 경고만 뜨고 막지는 않음)
+ */
+function writeEventsSheet_(ss) {
+  const sheet = ss.getSheetByName(EVENTS_SHEET) || ss.insertSheet(EVENTS_SHEET);
+  const rows = eventRows_(CONFIG.EVENTS);
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  if (rows.length) {
+    sheet.getRange(2, 1, rows.length, 1).setNumberFormat('@');
+    sheet.getRange(2, EVENT_HEADERS.indexOf('starts_at') + 1, rows.length, 1).setNumberFormat(CONFIG.DATE_FORMAT);
+    sheet.getRange(2, EVENT_HEADERS.indexOf('write_lock_at') + 1, rows.length, 1).setNumberFormat(CONFIG.DATE_FORMAT);
+    sheet.getRange(2, 1, rows.length, EVENT_HEADERS.length).setValues(rows);
+  }
+  if (!sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
+    sheet.protect().setDescription('setup이 CONFIG로 다시 씀 (직접 고치지 않음)').setWarningOnly(true);
+  }
+}
+
+/** CONFIG.EVENTS → events 시트 행 (EVENT_HEADERS 순서, 시작 일시 순) */
+function eventRows_(events) {
+  return Object.keys(events)
+    .map(function (id) {
+      const e = events[id];
+      return [
+        id,
+        new Date(e.startsAt),
+        e.venue,
+        e.title,
+        e.guests,
+        new Date(e.writeLockAt),
+        e.products
+          .map(function (p) {
+            return p.id;
+          })
+          .join(', ')
+      ];
+    })
+    .sort(function (a, b) {
+      return a[1].getTime() - b[1].getTime();
+    });
 }
 
 /**
@@ -379,6 +446,8 @@ const HANDLERS = {
  * - 새 행은 할당기가 준 행에 쓰고, 같은 잠금 안에서 참석자 id 목록(ids:회차)에 보탠다. 토큰 확인은 이 목록을 먼저 본다
  * - 시트 읽기가 직전 입장을 놓친 상태에서 같은 clientToken이 다시 오면(재전송) 목록에 있으므로 이미 등록된 것으로 보고 복원으로 응답한다
  * - 응답의 homePick: 집에서도 즐기고 싶은 한 병 (회차 제품 ID 또는 null. 2026-12-02.6)
+ * - 신규 등록 때 visit_no(같은 번호의 몇 번째 회차)를 적고, 같은 번호의 다른 행 수신 동의를 이번 값으로 맞춘다 (2026-12-03.2)
+ *   복원은 동의를 쓰지 않는다 (복원 때 켠 동의는 휴대폰이 updateProfile로 보낸다)
  */
 function handleJoin_(req, eventId, event) {
   const name = cleanName_(req.name);
@@ -411,17 +480,19 @@ function handleJoin_(req, eventId, event) {
     // 시트에서 다른 사람(이름, 번호가 다름)이 이미 쓴 clientToken이면 서버 UUID (id는 회차와 무관하게 유일)
     const id = clientToken && !tokenOnSheet ? clientToken : Utilities.getUuid();
     const now = new Date();
-    writeNewRows_(table, 'participants', [
-      {
-        id: id,
-        event_id: eventId,
-        name: escapeCell_(name),
-        phone: phone,
-        consent_privacy_at: now,
-        consent_sms: req.consentSms,
-        created_at: now
-      }
-    ]);
+    const row = {
+      id: id,
+      event_id: eventId,
+      name: escapeCell_(name),
+      phone: phone,
+      consent_privacy_at: now,
+      consent_sms: req.consentSms,
+      created_at: now
+    };
+    // visit_no 열이 아직 없으면(setup 전) 빈 칸으로 둔다. 값을 쓰면 setup이 새 열을 덧붙이지 못하고 멈춘다
+    if (table.width > COL.participants.visit_no) row.visit_no = visitNoOf_(table.rows, phone, eventId);
+    writeNewRows_(table, 'participants', [row]);
+    syncConsentByPhone_(table, samePhoneRows_(table.rows, phone), req.consentSms);
     known.push(id);
     writeIdList_(props, eventId, known);
     return { id: id };
@@ -602,7 +673,8 @@ function handleUpdateProfile_(req, eventId, event) {
   return withLock_(function () {
     // 행 번호가 필요하므로 잠금 안에서 읽는다 (한 병을 쓸 때만 home_pick까지: 헤더 확인으로 잘못된 열에 쓰지 않게)
     // 같은 id 행이 여러 개면(재전송이 겹쳐 생긴 중복) 모두 고쳐 어느 행을 봐도 같은 값이 되게 한다
-    const table = readColumns_('participants', hasPick ? 'home_pick' : 'event_id');
+    // 수신 동의는 같은 전화번호의 다른 행(다른 회차 포함)도 같은 값으로 맞춘다 (2026-12-03.2)
+    const table = readColumns_('participants', hasPick ? 'home_pick' : 'consent_sms');
     const rowIndexes = findParticipantRows_(table.rows, token, eventId);
     if (!rowIndexes.length) {
       // 참석자 목록에는 있는데 시트 읽기가 아직 그 행을 못 보면 busy로 돌려 휴대폰이 잠시 뒤 다시 보내게 한다
@@ -613,6 +685,15 @@ function handleUpdateProfile_(req, eventId, event) {
       if (hasConsent) table.sheet.getRange(i + 2, COL.participants.consent_sms + 1).setValue(req.consentSms);
       if (hasPick) table.sheet.getRange(i + 2, COL.participants.home_pick + 1).setValue(pick);
     });
+    if (hasConsent) {
+      const phone = normalizeStoredPhone_(table.rows[rowIndexes[0]][COL.participants.phone]);
+      const others = phone
+        ? samePhoneRows_(table.rows, phone).filter(function (i) {
+            return rowIndexes.indexOf(i) < 0;
+          })
+        : [];
+      syncConsentByPhone_(table, others, req.consentSms);
+    }
     return { ok: true };
   });
 }
@@ -930,6 +1011,39 @@ function findParticipantRows_(rows, token, eventId) {
   return out;
 }
 
+/** participants 행 중 전화번호가 같은 행의 인덱스(0부터) 목록. 1열(id)이 빈 행은 건너뛴다 (2026-12-03.2) */
+function samePhoneRows_(rows, phone) {
+  const c = COL.participants;
+  const out = [];
+  rows.forEach(function (r, i) {
+    if (String(r[c.id]).trim() && normalizeStoredPhone_(r[c.phone]) === phone) out.push(i);
+  });
+  return out;
+}
+
+/** 이번 회차가 이 전화번호의 몇 번째 회차인지: 같은 번호가 참석한 다른 회차 수 + 1 (2026-12-03.2) */
+function visitNoOf_(rows, phone, eventId) {
+  const c = COL.participants;
+  const seen = {};
+  samePhoneRows_(rows, phone).forEach(function (i) {
+    const id = String(rows[i][c.event_id]);
+    if (id !== eventId) seen[id] = true;
+  });
+  return Object.keys(seen).length + 1;
+}
+
+/**
+ * 수신 동의를 전화번호 단위로 맞춘다: indexes 행 중 consent_sms가 value와 다른 행만 고친다. 쓰기 잠금 안에서만 호출한다
+ * - 지난 회차(쓰기 잠금 이후) 행도 고친다. 동의 철회가 지난 회차 행에 남아 명단에 섞이지 않게 (2026-12-03.2)
+ * - table은 consent_sms 열까지 읽은 readColumns_ 결과
+ */
+function syncConsentByPhone_(table, indexes, value) {
+  const c = COL.participants;
+  indexes.forEach(function (i) {
+    if (toBool_(table.rows[i][c.consent_sms]) !== value) table.sheet.getRange(i + 2, c.consent_sms + 1).setValue(value);
+  });
+}
+
 /**
  * ratings 데이터 행 중 참석자 x 제품마다 대표 행 하나의 인덱스(0부터) 목록 (시트 위에서 아래 순서)
  * - 대표 행: updated_at이 가장 늦은 행, 같으면 아래쪽 행 (append는 늘 아래에 붙으므로 나중에 쓴 행)
@@ -1053,20 +1167,22 @@ function readColumns_(name, lastKey) {
     }
   }
   const lastDataRow = lastKeyRow_(values);
-  return { sheet: sheet, lastDataRow: lastDataRow, rows: values.slice(1, lastDataRow) };
+  return { sheet: sheet, lastDataRow: lastDataRow, rows: values.slice(1, lastDataRow), width: width };
 }
 
 /**
- * join용 participants 읽기: home_pick 열까지. 새 버전을 배포하고 setup을 아직 안 돌려 home_pick 헤더가 없으면
- * created_at까지만 읽는다 (입장이 막히지 않게. 그때 homePick은 null). 다른 열이 어긋나면 그대로 오류
+ * join용 participants 읽기: visit_no 열까지. 새 버전을 배포하고 setup을 아직 안 돌려 뒤쪽 새 열(home_pick, visit_no)의
+ * 헤더가 없으면 그 앞 열까지만 읽는다 (입장이 막히지 않게. homePick은 null, visit_no는 빈 칸). 다른 열이 어긋나면 그대로 오류
+ * - 결과의 width로 어느 열까지 읽었는지 확인한다
  */
 function readParticipants_() {
   try {
-    return readColumns_('participants', 'home_pick');
+    return readColumns_('participants', 'visit_no');
   } catch (err) {
-    if (!err || err.column !== 'home_pick') throw err;
-    console.warn('home_pick 열 없음: setup을 실행해 주세요');
-    return readColumns_('participants', 'created_at');
+    if (!err || (err.column !== 'visit_no' && err.column !== 'home_pick')) throw err;
+    console.warn(err.column + ' 열 없음: setup을 실행해 주세요');
+    const headers = HEADERS.participants;
+    return readColumns_('participants', headers[headers.indexOf(err.column) - 1]);
   }
 }
 

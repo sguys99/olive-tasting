@@ -1,6 +1,6 @@
 // 콘텐츠 로더. JSON에 타입을 입히고 회차별로 묶어 제공한다
 // 회차 추가: events/<회차 코드>.json, 새 제품은 products/<제품 ID>.json을 만들고 아래 목록에 등록한다
-// 회차 교체 시 apps-script/Code.gs의 CONFIG(회차 코드, 제품 ID, 쓰기 잠금 일시)도 함께 수정한다
+// 회차 교체 시 apps-script/Code.gs의 CONFIG(회차 코드, 일시, 장소, 제목, 인원, 제품 ID, 쓰기 잠금 일시)도 함께 수정한다 (어긋나면 src/api/code-gs.test.ts 실패)
 
 import event20261208Picb from './events/20261208-picb.json'
 import castelliDark from './products/castelli-dark.json'

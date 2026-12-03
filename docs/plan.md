@@ -202,6 +202,11 @@
 - 목표: 현장에서 장애 없이 운영하고 성과를 집계한다
 - 참조: basic-plan 1.5, 9.2, 10, 13.2 / CLAUDE.md 7
 
+- [ ] (12/3 추가) 다회차 시트 구조: 파일 하나에 모든 회차, decisions.md 12/3
+  - [ ] Code.gs 2026-12-03.2: `events` 시트(setup이 CONFIG로 다시 씀), participants.visit_no, 수신 동의 전화번호 단위 동기화(join 신규 등록, updateProfile)
+  - [ ] 회차 JSON과 CONFIG 일치 테스트, 새 도우미 함수 테스트
+  - [ ] 문서: basic-plan 5.2, 9.2, apps-script/README(올리기 절차, 회차 추가 절차, 운영팀 시트 사용법)
+  - [ ] (사용자) Code.gs 붙여넣기 → setup 실행 → 재배포 → 실서버 부하 테스트(`scripts/load-test.mjs`) → deleteTestData
 - [ ] 12/7 운영팀 리허설 → 수정 → 코드 동결. 이후 push는 사용자 승인 필요, `/mockups/`는 배포에서 제외
 - [ ] 행사 전: 테스트 데이터 삭제, 회차 설정 확인, QR 실기기 확인
   - (사용자, 6단계에서 이동) 운영팀 엽서 QR 실물 스캔: 기본 카메라, 카카오톡, 네이버로 찍어 `#/e/20261208-picb` 입장 화면이 열리는지. QR 이미지나 단축 주소를 주면 연결 대상 확인 가능
