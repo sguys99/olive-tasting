@@ -79,7 +79,7 @@ describe('전화번호 단위 참석 기록', () => {
   const rows = [
     participant({ id: 'p1', event_id: '20261208-picb', name: '홍길동', phone: PHONE, consent_sms: true }),
     participant({ id: '', event_id: '20261208-picb', phone: PHONE }), // 할당기 틈
-    participant({ id: 'p2', event_id: '20261208-picb', name: '김철수', phone: '01011112222', consent_sms: true }),
+    participant({ id: 'p2', event_id: '20261208-picb', name: '김철수', phone: '01000000001', consent_sms: true }),
     // 앞자리 0이 사라진 숫자 저장
     participant({ id: 'p3', event_id: '20270112-picb', name: '홍길동', phone: 1000000000, consent_sms: false }),
   ]
@@ -91,7 +91,7 @@ describe('전화번호 단위 참석 기록', () => {
   it('visit_no: 같은 번호가 참석한 다른 회차 수 + 1', () => {
     expect(server.visitNoOf_(rows, PHONE, '20270209-picb')).toBe(3)
     expect(server.visitNoOf_(rows, PHONE, '20270112-picb')).toBe(2) // 같은 회차 행은 세지 않는다
-    expect(server.visitNoOf_(rows, '01099998888', '20261208-picb')).toBe(1)
+    expect(server.visitNoOf_(rows, '01000000002', '20261208-picb')).toBe(1)
   })
 
   it('수신 동의 맞추기: 값이 다른 행만 고친다', () => {
