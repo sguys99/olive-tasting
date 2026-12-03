@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용)
+     시안 상태: ?state=default|after|empty, ?who=guest(입장 안 함), ?from=records, ?view=entry. 조합 가능 */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+    if (q.get('who') === 'guest') h.classList.add('is-guest');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/places/ → ../../../public/fonts/, 배포(dist/mockups/places/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(장소 이름, 새 문구)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<script src="map-data.js"></script>
+<title>레스토랑 C, 이름의 목록</title>
+<meta name="description" content="협업 레스토랑 페이지 시안 C. 큰 한글 이름의 목록이 주인공이고, 위에 붙은 작은 서울 지도의 점이 지금 읽는 이름을 따라 켜진다.">
+<style>
+/* =========================================================
+   레스토랑 C: 이름의 목록
+   - 여섯 곳의 이름(48px, 300)이 곧 그래픽. 사진도 소개도 없는 대신 글자 크기와 여백으로 한 장을 만든다
+   - 촛불 원칙(DESIGN 1장)을 목록에 옮김: 지금 읽는 이름 하나만 ink, 나머지는 muted. 지도의 점도 그 하나만 켜진다
+   - 작은 서울 지도는 제목 아래에서 위에 붙고(sticky), 목록을 내리면 점이 다음 이름으로 옮겨 켜진다
+   - 코스 페이지(5.17)와 같은 가족: 왼쪽 40px 걸린 열, 큰 이름, 아래 "구, 점선 리더, 네이버 지도 ↗" 한 줄
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --g: 24px; --tab-h: 64px; --tab-line-w: 28px; --when-rule-w: 28px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --chrome-top: calc(16px + var(--safe-t));
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-view: 360ms;
+  --course-no-w: 40px;      /* 5.17 코스 번호 열. 여기서는 점 열 */
+  /* 새 컴포넌트 상수 (c.md DESIGN.md 확장 제안) */
+  --place-name: 48px;       /* 장소 이름 */
+  --place-dot: 7px;         /* 지도와 목록의 장소 점 */
+  --map-ratio: 2 / 1;       /* 지도 띠 */
+  --mask: #000;             /* 마스크 알파 기준, 색 아님 (DESIGN 7.4) */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--safe-t) + min(100vw, 430px) / 2 + 16px); /* 지도 띠 높이(위 12 + 2:1 지도 + 아래 16 + 선 1) + 여유 약 11px */ scroll-padding-bottom: 132px; caret-color: var(--ink); scrollbar-color: var(--line-2) var(--bg); }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, p, ol, figure { margin: 0; }
+ol { padding: 0; list-style: none; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; font-size: 14px; }
+.skip-link:focus { top: calc(12px + var(--safe-t)); }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+.en { font-family: var(--f-en); font-variation-settings: "wdth" 90; }
+
+/* 화면 전환: 본문 불투명도만 t-view (DESIGN 7.4). 히어로 연출 없음 */
+main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation: view var(--t-view) var(--ease-light) both; }
+.is-guest main { padding-bottom: calc(48px + var(--safe-b)); }
+@keyframes view { from { opacity: 0; } }
+
+/* ---------- 머리: 돌아가기(입장함) 또는 로고(입장 안 함) + 모드 버튼, 제목, 안내 ---------- */
+.chrome { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: var(--chrome-top); }
+.close { min-height: 44px; display: inline-flex; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); text-decoration: none; transition: color var(--t-fast) ease; }
+.close:hover { color: var(--ink); }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.logo { display: none; min-height: 44px; align-items: center; }
+.logo img { width: 96px; height: auto; }
+.logo .on-light { display: none; }
+:root[data-theme="light"] .logo .on-light { display: block; }
+:root[data-theme="light"] .logo .on-dark { display: none; }
+.is-guest .close { display: none; }
+.is-guest .logo { display: inline-flex; }
+
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+.title { margin-top: 16px; font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.lede { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 지도 띠: 제목 아래에서 화면 위에 붙는다 ---------- */
+/* 서울 전체 대신 여섯 곳이 모인 도심을 2:1로 잘라, 겹치던 쎄떼와 더피타하우스 사이를 390px에서 약 10px로 벌린다
+   잘린 가장자리는 마스크로 바탕에 녹인다(메인 장면 사진 5.2와 같은 처리, 오버레이 없음) */
+.band { position: sticky; top: 0; z-index: 10; margin: 12px calc(var(--g) * -1) 0; padding: calc(12px + var(--safe-t)) var(--g) 16px;
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.map { position: relative; aspect-ratio: var(--map-ratio); }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--mask) 12%, var(--mask) 88%, transparent), linear-gradient(transparent, var(--mask) 14%, var(--mask) 86%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, var(--mask) 12%, var(--mask) 88%, transparent), linear-gradient(transparent, var(--mask) 14%, var(--mask) 86%, transparent);
+  mask-composite: intersect; }
+.map .gu { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.map .rim { fill: none; stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.map .river { fill: none; stroke: var(--line-2); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.map .han { position: absolute; transform: translate(-50%, 0); font-size: 13px; line-height: 1.5; color: var(--dim); pointer-events: none; }
+/* 점: 켜지지 않은 곳은 1px muted 고리(속은 바탕색으로 괘선을 가림), 지금 읽는 곳 하나만 ink로 찬다 */
+.pt { position: absolute; width: var(--place-dot); height: var(--place-dot); margin: calc(var(--place-dot) / -2) 0 0 calc(var(--place-dot) / -2);
+  border-radius: 50%; border: 1px solid var(--muted); background: var(--bg);
+  transition: background-color var(--t-base) var(--ease-light), border-color var(--t-base) var(--ease-light); }
+.pt.is-on { background: var(--ink); border-color: var(--ink); z-index: 2; }
+/* 이름표: 켜진 점 옆에만 */
+.pt-label { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 14px; line-height: 1.5; color: var(--ink);
+  opacity: 0; transition: opacity var(--t-base) var(--ease-light); pointer-events: none; }
+.pt-label.r { left: calc(100% + 8px); }
+.pt-label.l { right: calc(100% + 8px); }
+.pt-label.t, .pt-label.b { left: 50%; transform: translateX(-50%); }
+.pt-label.t { top: auto; bottom: calc(100% + 4px); }
+.pt-label.b { top: calc(100% + 4px); }
+.pt.is-on .pt-label { opacity: 1; }
+
+/* ---------- 목록: 점 열 40px + 이름. 이름 아래 "구, 점선 리더, 네이버 지도 ↗" 한 줄 ---------- */
+.places { margin-top: 8px; }
+.place + .place { margin-top: 8px; }
+.row { display: grid; grid-template-columns: var(--course-no-w) minmax(0, 1fr); padding-top: 16px; text-decoration: none; color: inherit; }
+.row:active { background: var(--wash-2); }
+.row .pin { width: var(--place-dot); height: var(--place-dot); margin-top: calc(var(--place-name) * 1.1 / 2 - var(--place-dot) / 2); border-radius: 50%;
+  border: 1px solid var(--muted); transition: background-color var(--t-base) var(--ease-light), border-color var(--t-base) var(--ease-light); }
+.head-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.nm { font-size: var(--place-name); line-height: 1.1; font-weight: 300; letter-spacing: -.035em; color: var(--muted);
+  transition: color var(--t-base) var(--ease-light); }
+.nm.en { letter-spacing: -.02em; }
+/* 회차: 이름 줄 오른쪽 끝, 메뉴의 가격 자리. 회차가 없는 곳은 비운다(지어내지 않음) */
+.round { flex: none; display: flex; flex-direction: column; align-items: flex-end; padding-bottom: 4px; font-size: 15px; line-height: 1.45; color: var(--brown); text-align: right; }
+.round b { font-weight: 500; color: var(--ink); }
+.foot-line { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.foot-line .lead-dots { flex: 1 1 auto; min-width: 16px; height: 1px; margin: 0 4px; transform: translateY(4px); border-bottom: 1px dotted var(--line-2); transition: border-color var(--t-fast) ease; }
+.foot-line .ext { flex: none; font-size: 14px; color: var(--text); }
+.foot-line .arr { display: inline-block; margin-left: 4px; color: var(--muted); transition: transform var(--t-fast) var(--ease-out), color var(--t-fast) ease; }
+.place.is-on .nm { color: var(--ink); }
+.place.is-on .pin { background: var(--ink); border-color: var(--ink); }
+/* 호버 신호는 5.11, 5.17과 같은 둘: 리더 ink, 화살표 3px */
+a.row:hover .lead-dots { border-bottom-color: var(--ink); }
+a.row:hover .arr { color: var(--ink); transform: translateX(3px); }
+a.row:focus-visible { outline-offset: 4px; }
+
+.empty { margin-top: 32px; font-size: 16px; color: var(--muted); }
+.tlink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text); text-decoration: none; }
+/* 밑줄은 글자에만, 화살표는 밑줄 밖 8px (5.11) */
+.tlink .t { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 9px; text-decoration-thickness: 1px; transition: text-decoration-color var(--t-fast) ease; }
+.tlink:hover .t { text-decoration-color: var(--ink); }
+.tlink .arr { transition: transform var(--t-fast) var(--ease-out); }
+.tlink:hover .arr { transform: translateX(3px); }
+
+/* 끝줄: 지도 출처, 입장 안 한 사람에게는 바나플레이스로 가는 링크 */
+.closing { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+.source { font-size: 13px; line-height: 1.5; color: var(--dim); }
+.to-shop { display: none; margin-top: 12px; }
+.is-guest .to-shop { display: inline-flex; }
+
+/* ---------- 진입 블록 (?view=entry): 결과, 내 기록 맨 아래 ---------- */
+.stub { margin: 0 calc(var(--g) * -1); padding: 20px var(--g); background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.entry { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line); }
+.entry h2 { font-size: 17px; line-height: 1.5; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.entry .names { margin-top: 12px; font-size: 21px; line-height: 1.5; letter-spacing: -.02em; color: var(--text); }
+.entry .names b { font-weight: 400; color: var(--ink); }
+.entry .tlink { margin-top: 8px; }
+
+/* ---------- 하단 탭 4칸 (5.10, 입장한 사람만). 이 화면은 탭이 아니라 현재 칸 없음 ---------- */
+.tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
+.tabs > div { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tab-h); }
+.tab { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
+.tab:hover { color: var(--ink); }
+.tab::before { content: ""; position: absolute; top: -1px; left: 50%; width: var(--tab-line-w); height: 1px; background: var(--ink); transform: translateX(-50%); opacity: 0; }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"]::before { opacity: 1; }
+.tab .lab { position: relative; }
+.tab .sub { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--dim); }
+.tab[aria-current="page"] .sub { color: var(--muted); }
+.tab:focus-visible { outline-offset: -2px; }
+.is-guest .tabs { display: none; }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--tab-h) + 12px + var(--safe-b)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.is-guest .toast { bottom: calc(16px + var(--safe-b)); }
+.toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- 시안 메모 (본문 아래, 제품 화면 아님. ?static이면 숨김) ---------- */
+.mock { margin: 48px calc(var(--g) * -1) 0; padding: 20px var(--g) 24px; background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock ul { margin: 8px 0 0; padding-left: 16px; }
+.mock li + li { margin-top: 4px; }
+.mock nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; }
+.mock nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
+.is-static .mock { display: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <main id="main" tabindex="-1">
+    <div class="chrome">
+      <a class="close" id="back" href="#/e/20261208-picb/results">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>
+        <span id="back-label">결과로</span>
+      </a>
+      <span class="logo"><img class="on-dark" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE"><img class="on-light" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE"></span>
+      <button type="button" class="theme-btn" data-theme-toggle>
+        <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+        <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+      </button>
+    </div>
+    <div id="body"></div>
+  </main>
+
+  <nav class="tabs fixed-w" aria-label="하단 메뉴">
+    <div id="tabs"></div>
+  </nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+/* 장소: map-data.js(window.PLACES_DATA)를 읽기만. 구현 때 src/content/places.json
+   순서: 회차가 있는 곳을 최근 순으로(PICB 12/8, 쎄떼 10월), 이어서 나머지를 서쪽에서 동쪽으로(지도 점이 한 방향으로 옮겨 감) */
+const D = window.PLACES_DATA;
+const ORDER = ["picb", "sette", "pitahouse", "takwol", "arouse", "eumeatery"];
+/* 이름표 자리: 쌍둥이 점(쎄떼, 더피타하우스)은 위아래로 갈라 서로의 점과 옆 점(어라우즈)을 가리지 않는다 */
+const LABEL_SIDE = { picb: "l", sette: "t", pitahouse: "b", takwol: "r", arouse: "r", eumeatery: "r" };
+const CROP = { x: 216, y: 346, w: 660, h: 330 }; /* 여섯 곳이 모인 도심만 2:1 */
+const HAN = { x: 318, y: 492 };                    /* "한강" 글자 자리(강 경계선 아래) */
+const EVENT = "20261208-picb";
+
+const q = new URLSearchParams(location.search);
+const state = ["after", "empty"].includes(q.get("state")) ? q.get("state") : "default";
+const fromRecords = q.get("from") === "records";
+const isGuest = q.get("who") === "guest";
+const root = document.documentElement;
+const $ = s => document.querySelector(s);
+const calm = () => root.classList.contains("is-static");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isLatin = s => /^[A-Za-z0-9 ]+$/.test(s);
+const places = state === "empty" ? [] : ORDER.map(id => D.places.find(p => p.id === id));
+const pct = p => ({ left: ((p.x - CROP.x) / CROP.w * 100).toFixed(2) + "%", top: ((p.y - CROP.y) / CROP.h * 100).toFixed(2) + "%" });
+
+/* 회차 표시: 당일(default)에는 PICB에 "오늘", 행사 뒤(after)에는 날짜만 */
+function roundHtml(p) {
+  return p.rounds.map(r => (r.today && state === "default" ? `<b>오늘</b>` : "") + `<span>${esc(r.label)}</span>`).join("");
+}
+function roundText(p) {
+  return p.rounds.map(r => (r.today && state === "default" ? "오늘, " : "") + r.label).join(", ");
+}
+
+/* ---------- 하단 탭 (입장한 사람만) ---------- */
+const view = q.get("view") === "entry" ? "entry" : "page";
+const cur = view === "entry" ? (fromRecords ? "records" : "results") : "";
+$("#tabs").innerHTML = [
+  ["tasting", "시음"], ["course", "코스"], ["results", "결과"], ["records", "내 기록"]
+].map(([k, t]) => {
+  const ac = k === cur ? ' aria-current="page"' : "";
+  if (k === "results") return `<a class="tab" href="#/e/${EVENT}/results"${ac}><span class="lab" aria-hidden="true">결과<span class="sub">열림</span></span><span class="sr-only">결과, 열림</span></a>`;
+  return `<a class="tab" href="#/e/${EVENT}/${k}"${ac}>${t}</a>`;
+}).join("");
+
+/* ---------- 돌아가기: 들어온 화면으로(결과 또는 내 기록). 구현은 history.back, 직접 열었으면 그 화면 주소로 ---------- */
+if (fromRecords) { $("#back-label").textContent = "내 기록으로"; $("#back").setAttribute("href", `#/e/${EVENT}/records`); }
+
+/* ---------- 본문 ---------- */
+function pageHtml() {
+  const svg = `
+    <svg viewBox="${CROP.x} ${CROP.y} ${CROP.w} ${CROP.h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="gu" d="${D.districts}"/>
+      <path class="rim" d="${D.outline}"/>
+      <path class="river" d="${D.river}"/>
+    </svg>`;
+  const pts = places.map(p => {
+    const c = pct(p);
+    return `<span class="pt" data-id="${p.id}" style="left:${c.left};top:${c.top}"><span class="pt-label ${LABEL_SIDE[p.id]}${isLatin(p.name) ? " en" : ""}">${esc(p.name)}</span></span>`;
+  }).join("");
+  const han = { left: ((HAN.x - CROP.x) / CROP.w * 100) + "%", top: ((HAN.y - CROP.y) / CROP.h * 100) + "%" };
+
+  const list = places.length ? `
+    <ol class="places" id="places" aria-label="협업 레스토랑">
+      ${places.map(p => `
+      <li class="place" data-id="${p.id}">
+        <a class="row" href="${esc(p.naverUrl)}" target="_blank" rel="noopener"
+           aria-label="${esc(p.name)}, ${esc(p.gu)}${p.rounds.length ? ", " + esc(roundText(p)) : ""}, 네이버 지도에서 보기, 새 창">
+          <span class="pin" aria-hidden="true"></span>
+          <span>
+            <span class="head-line">
+              <span class="nm${isLatin(p.name) ? " en" : ""}">${esc(p.name)}</span>
+              ${p.rounds.length ? `<span class="round">${roundHtml(p)}</span>` : ""}
+            </span>
+            <span class="foot-line">
+              <span>${esc(p.gu)}</span>
+              <span class="lead-dots" aria-hidden="true"></span>
+              <span class="ext">네이버 지도<span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span></span>
+            </span>
+          </span>
+        </a>
+      </li>`).join("")}
+    </ol>` : `
+    <p class="empty">장소 목록을 준비하고 있습니다</p>
+    ${isGuest ? "" : `<a class="tlink" href="#/e/${EVENT}/${fromRecords ? "records" : "results"}"><span class="t">${fromRecords ? "내 기록으로 돌아가기" : "결과로 돌아가기"}</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>`}`;
+
+  return `
+    <h1 class="title">함께하는 레스토랑</h1>
+    <p class="lede">이름을 누르면 네이버 지도가 새 창으로 열립니다</p>
+    <figure class="band" aria-label="서울 도심 지도. 목록에서 보고 있는 곳에 점이 켜집니다">
+      <div class="map" id="map">${svg}
+        <span class="han" style="left:${han.left};top:${han.top}" aria-hidden="true">한강</span>
+        ${pts}
+      </div>
+    </figure>
+    ${list}
+    <div class="closing">
+      <p class="source">지도는 통계청 행정구역경계(2013)를 단순화해 그렸습니다</p>
+      <a class="tlink to-shop" href="https://vanaplace.com/" target="_blank" rel="noopener"><span class="t">바나플레이스 둘러보기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 새 창</span></a>
+    </div>
+    ${mockHtml()}`;
+}
+
+function entryHtml() {
+  const names = ORDER.map(id => D.places.find(p => p.id === id)).map(p => {
+    const n = `<span${isLatin(p.name) ? ' class="en"' : ""}>${esc(p.name)}</span>`;
+    return p.rounds.some(r => r.today) && state === "default" ? `<b>${n}</b>` : n;
+  }).join(", ");
+  return `
+    <p class="stub">시안 메모: ${fromRecords ? "내 기록 화면 본문(문자 수신 동의 행까지)" : "결과 화면 본문(마지막 병 블록까지)"} 생략. 아래가 맨 끝에 붙는 진입 블록입니다.</p>
+    <section class="entry" aria-labelledby="entry-h">
+      <h2 id="entry-h">함께하는 레스토랑</h2>
+      <p class="names">${names}</p>
+      <a class="tlink" href="?state=${state}${fromRecords ? "&from=records" : ""}"><span class="t">지도와 함께 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+    </section>
+    ${mockHtml()}`;
+}
+
+function mockHtml() {
+  const l = (href, t) => `<a href="${href}">${t}</a>`;
+  return `
+    <aside class="mock" aria-label="시안 메모">
+      <h2>시안 C 메모</h2>
+      <ul>
+        <li>목록을 내리면 읽는 줄(지도 띠 아래 30% 지점)을 지난 이름이 밝아지고, 지도의 같은 점이 켜집니다. 이름을 누르면 네이버 지도가 새 창으로 열립니다.</li>
+        <li>회차는 확인된 두 곳(12월 8일 PICB, 10월 쎄떼)만 이름 줄 오른쪽에 적었습니다. 소개 문구와 사진은 받지 않아 두지 않았습니다.</li>
+        <li>구 이름은 2013 경계 기준이라 구현 때 다시 확인합니다.</li>
+      </ul>
+      <nav aria-label="시안 상태">
+        ${l("?", "12/8 당일")}${l("?state=after", "행사 뒤")}${l("?who=guest", "입장 안 함")}${l("?from=records", "내 기록에서 옴")}${l("?view=entry", "결과 아래 진입")}${l("?view=entry&from=records", "내 기록 아래 진입")}${l("?state=empty", "빈 상태")}
+      </nav>
+    </aside>`;
+}
+
+$("#body").innerHTML = view === "entry" ? entryHtml() : pageHtml();
+/* 진입 블록은 결과, 내 기록 화면 안이라 돌아가기가 없다(모드 버튼만) */
+if (view === "entry") { $("#back").style.visibility = "hidden"; $("#back").setAttribute("aria-hidden", "true"); $("#back").tabIndex = -1; }
+
+/* ---------- 스크롤 연동: 읽는 줄을 지난 마지막 이름 하나만 켠다 ---------- */
+const rows = [...document.querySelectorAll(".place")];
+const dots = Object.fromEntries([...document.querySelectorAll(".pt")].map(d => [d.dataset.id, d]));
+let active = -1, focusLock = false;
+function setActive(i) {
+  if (i === active || !rows[i]) return;
+  if (rows[active]) { rows[active].classList.remove("is-on"); dots[rows[active].dataset.id]?.classList.remove("is-on"); }
+  active = i;
+  rows[i].classList.add("is-on");
+  dots[rows[i].dataset.id]?.classList.add("is-on");
+}
+function readLine() {
+  const top = $(".band").getBoundingClientRect().bottom;
+  const tabH = isGuest ? 0 : document.querySelector(".tabs").offsetHeight;
+  return top + (innerHeight - top - tabH) * 0.3;
+}
+function pick() {
+  if (focusLock || !rows.length) return;
+  /* 지도 띠가 위에 붙기 전(맨 위)에는 첫 장소. 띠가 붙은 뒤부터 읽는 줄을 따른다 */
+  if ($(".band").getBoundingClientRect().top > 1) return setActive(0);
+  const line = readLine();
+  let idx = 0;
+  rows.forEach((r, i) => { if (r.getBoundingClientRect().top <= line) idx = i; });
+  setActive(idx);
+}
+/* 마지막 이름도 읽는 줄까지 올라올 수 있게 목록 끝 여백을 맞춘다(맨 아래에서 마지막 두 곳이 한꺼번에 바뀌지 않게) */
+function fitTail() {
+  if (!rows.length) return;
+  const list = $("#places"); list.style.paddingBottom = "0px"; /* margin은 끝줄 margin과 겹쳐 줄어들므로 padding */
+  const last = rows[rows.length - 1].getBoundingClientRect();
+  const docBottom = $("main").getBoundingClientRect().bottom - last.top;
+  const bandH = $(".band").offsetHeight;
+  const tabH = isGuest ? 0 : document.querySelector(".tabs").offsetHeight;
+  const need = innerHeight - (bandH + (innerHeight - bandH - tabH) * 0.3); /* 지도 띠가 위에 붙었을 때 읽는 줄 아래 남는 높이 */
+  list.style.paddingBottom = Math.max(0, Math.ceil(need - docBottom)) + "px";
+}
+if (rows.length) {
+  fitTail(); pick();
+  let raf = 0;
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pick(); }); }, { passive: true });
+  addEventListener("resize", () => { fitTail(); pick(); });
+  document.fonts?.ready.then(() => { fitTail(); pick(); });
+  /* 키보드: 포커스한 이름을 켠다(스크롤 위치와 무관하게). 포커스가 떠나면 다시 스크롤 기준 */
+  rows.forEach((r, i) => {
+    r.addEventListener("focusin", () => { focusLock = true; setActive(i); });
+    r.addEventListener("focusout", () => { focusLock = false; requestAnimationFrame(pick); });
+  });
+}
+
+/* ---------- 시안 동작: 앱 안 이동은 토스트로 경로만 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a) return;
+  e.preventDefault();
+  toast(`시안에서는 이동하지 않습니다 (${a.getAttribute("href")})`);
+});
+
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+</script>
+</body>
+</html>

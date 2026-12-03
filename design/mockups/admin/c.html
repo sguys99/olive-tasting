@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+    if (q.has('static')) h.classList.add('no-mock');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/admin/ → ../../../public/fonts/, 배포(dist/mockups/admin/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(참석자 이름, 메모, 운영 문구)는 Plex 조각이 같은 모양으로 그린다 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<script src="data.js"></script>
+<title>운영 C, 오늘의 테이블</title>
+<meta name="description" content="관리자 페이지 시안 C. 한 사람을 한 자리로 그린 세로 테이블 위에 입장과 기록 진행을 채움으로 보이고, 자리를 누르면 그 사람의 기록이 아래에 열린다.">
+<style>
+/* =========================================================
+   운영 C: 오늘의 테이블
+   - 12명 남짓이 한 테이블에 앉는 행사. 화면 위쪽에 세로로 긴 테이블(bg-2 면) 하나, 양옆에 예약 순서로 자리
+   - 자리 = 점 하나 + 이름 + 상태 한 줄. 점은 잔: 기록한 병 수만큼 아래에서 채워진다(n/6)
+     빈 자리(점선 원) = 미입장, brown = 멈춤, 가득 = 6병 마침. 예약 없이 온 사람은 테이블 끝자리
+   - 자리를 누르면 아래에 그 사람의 기록. 그 아래로 결과 전체(5.15 막대와 이름표), 메모와 숨김, 구매와 카드, 운영 정보
+   - 하단 탭 5번째 칸 "운영"(관리자 기기에만). 상단 줄의 "잠그기"가 PIN을 지운다(탭 화면의 나가기 자리)
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --hint: #75725d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px; --tab-line-w: 28px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --chrome-top: calc(16px + var(--safe-t));
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms; --t-view: 360ms;
+  /* 결과 블록 상수 (5.15 그대로) */
+  --result-col-w: 44px; --dist-bar-h: 6px; --dist-bar-thin: 2px; --dist-bar-gap: 4px; --dist-legend-h: 24px;
+  /* 새 컴포넌트 상수 (c.md "DESIGN.md 확장 제안") */
+  --table-w: 40px;    /* 세로 테이블 폭 */
+  --seat-h: 56px;     /* 자리 한 칸 높이 = 주요 행동 터치 높이(4.4) */
+  --seat-dot: 22px;   /* 자리 점(잔). 6단계 채움이 한 단계 약 3.3px로 읽히는 최소 */
+  --key-dot: 12px;    /* 범례 점 */
+  --pin-cell-w: 48px; /* PIN 칸 */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --hint: #86816d; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; caret-color: var(--ink); scrollbar-color: var(--line-2) var(--bg); }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, h3, h4, p, ol, ul, dl, dd, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; }
+::selection { background: var(--sel); color: var(--ink); }
+button, select, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; font-size: 14px; }
+.skip-link:focus { top: calc(12px + var(--safe-t)); }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.en { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; }
+.mk { font-family: var(--f-mark); font-weight: 400; font-size: 20px; line-height: 1; color: var(--ink); }
+.mk.c { font-size: 25px; }
+.mk.sm { font-size: 18px; }
+.mk.sm.c { font-size: 22px; }
+@keyframes breathe { from { opacity: .3; } to { opacity: 1; } }
+@keyframes view { from { opacity: 0; } }
+
+main { padding: 0 var(--g) calc(var(--tab-h) + 48px + var(--safe-b)); }
+main > .view { animation: view var(--t-view) var(--ease-light) both; }
+
+/* ---------- 상단 줄: 회차 | 잠그기, 모드 버튼 (탭 화면 상단 줄 5.2와 같은 자리, 나가기 자리에 잠그기) ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; margin-top: var(--chrome-top); }
+.top-r { display: flex; align-items: center; gap: 16px; }
+.event { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.event .lab { font-size: 14px; line-height: 1.5; color: var(--muted); }
+/* 회차 고르기: 네이티브 select(휴대폰 기본 고르개). 텍스트 링크 모양, 16px(iOS 확대 방지) */
+.event select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; min-height: 44px; padding: 0; border-radius: 0;
+  font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 16px; line-height: 1.45; letter-spacing: .02em; color: var(--text);
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat;
+  transition: background-image var(--t-fast) ease;
+}
+.event select:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.event select option { color: initial; }
+.tbtn { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--muted); transition: color var(--t-fast) ease; }
+.tbtn:hover, .tbtn:active { color: var(--ink); }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* ---------- 머리: 제목, 기준 시각 줄 ---------- */
+h1 { margin-top: 16px; font-size: 30px; font-weight: 300; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); }
+.meta { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 15px; line-height: 1.45; color: var(--brown); }
+.meta .rule { width: 28px; height: 1px; background: var(--line-2); }
+.meta .en { font-size: 15px; }
+.meta .push { margin-left: auto; }
+.status { display: inline-flex; align-items: center; gap: 8px; }
+.status i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: none; }
+.status[data-state="loading"] { color: var(--text); }
+.status[data-state="loading"] i { display: block; animation: breathe 900ms ease-in-out infinite alternate; }
+.meta .warn { flex-basis: 100%; display: inline-flex; align-items: center; gap: 8px; color: var(--warn); }
+.meta .warn i { flex: none; width: 5px; height: 5px; border-radius: 50%; border: 1px solid var(--warn); }
+/* 텍스트 링크 (5.11) */
+.tlink {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat;
+  transition: background-image var(--t-fast) ease;
+}
+.tlink:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.tlink[aria-busy="true"] { color: var(--dim); pointer-events: none; }
+.meta .tlink { margin: -12px 0; }
+
+/* ---------- 머릿수: 진행률 n/6과 같은 모양(분자 numeral ink, 분모 meta-en muted) ---------- */
+.tally { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.tally > div { display: inline-flex; align-items: baseline; gap: 8px; }
+.tally dt { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.tally dd { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-size: 22px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+.tally dd small { font-size: 15px; letter-spacing: .02em; color: var(--muted); }
+.tally dd.zero { color: var(--dim); }
+/* 부를 사람: 멈춤, 미입장을 이름으로. "누가"는 자리를 훑지 않고 이 두 줄에서 읽는다 */
+.calls { margin-top: 16px; }
+.calls > div { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; padding: 4px 0; }
+.calls dt { font-size: 14px; line-height: 1.6; color: var(--muted); }
+.calls dd { font-size: 15px; line-height: 1.6; color: var(--text); min-width: 0; }
+.calls dd .en { font-size: 15px; }
+.calls dd .me { font-size: 13px; color: var(--muted); }
+.calls dd.off { color: var(--dim); }
+/* 멈춤 글자: brown은 muted와 명도가 거의 같아(7.3 대 7.6) 어두운 곳에서 묻힌다. 색을 더하지 않고 ink + 500으로 한 단계 올림 */
+.stall-t { color: var(--ink); font-weight: 500; }
+
+/* ---------- 테이블: 세로로 긴 bg-2 면 하나 + 양옆 자리 ---------- */
+.table { position: relative; margin-top: 24px; }
+.table .board { position: absolute; top: -12px; bottom: -12px; left: 50%; width: var(--table-w); margin-left: calc(var(--table-w) / -2); background: var(--bg-2); }
+.seats { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--table-w) minmax(0, 1fr); column-gap: 12px; grid-auto-rows: var(--seat-h); }
+.seats > li { min-width: 0; }
+.seats > li.l { grid-column: 1; }
+.seats > li.r { grid-column: 3; }
+.seat {
+  width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 8px; text-align: left;
+  transition: background-color var(--t-fast) ease;
+}
+.seats > li.l .seat { flex-direction: row-reverse; text-align: right; padding-right: 0; }
+.seats > li.r .seat { padding-left: 0; }
+.seat:hover { background: var(--wash-1); }
+.seat:active { background: var(--wash-2); }
+.seat[aria-expanded="true"] { background: var(--bg-2); }
+.seat .tx { min-width: 0; flex: 1 1 auto; }
+.seat .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 1.4; color: var(--text); }
+.seat .nm .en, .who-name .en, .by .en { font-size: 13px; color: var(--muted); }
+.seat .nm .me, .who-name .me { font-size: 13px; color: var(--muted); }
+.seat .st { display: flex; gap: 8px; white-space: nowrap; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.seats > li.l .st { justify-content: flex-end; }
+.seat .st .en { font-size: 13px; }
+.seat .st .n { color: var(--text); }
+.seat[aria-expanded="true"] .nm { color: var(--ink); }
+
+/* 점 = 잔. 기록한 병 수만큼 아래에서 채운다(n/6). 갱신 때 채움 높이만 t-fast (값만 바뀜, 7.4) */
+.dot { flex: none; position: relative; display: block; width: var(--seat-dot); height: var(--seat-dot); border-radius: 50%; border: 1px solid var(--muted); overflow: hidden; }
+.dot i { position: absolute; inset: 0; background: var(--ink); transform-origin: 50% 100%; transform: scaleY(calc(var(--n, 0) / 6)); transition: transform var(--t-fast) ease; }
+.dot.done { border-color: var(--ink); }
+.dot.stall { border-color: var(--brown); }
+.dot.stall i { background: var(--brown); }
+.dot.empty { border: 1px dashed var(--line-2); }
+.dot.empty i { display: none; }
+.seat.is-away .nm { color: var(--dim); }
+.seat.is-away .st { color: var(--dim); }
+.seat.is-stall .st { color: var(--brown); }
+
+/* 예약 외: 테이블 끝자리. 점은 테이블 축에, 이름은 오른쪽 */
+.foot { position: relative; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) var(--table-w) minmax(0, 1fr); column-gap: 12px; }
+.foot .flab { grid-column: 1; grid-row: 1; height: var(--seat-h); display: flex; align-items: center; justify-self: end; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.foot ol { grid-column: 2 / 4; grid-row: 1; }
+.foot li { height: var(--seat-h); }
+.foot .seat { display: grid; grid-template-columns: var(--table-w) minmax(0, 1fr); column-gap: 12px; padding: 0 8px 0 0; }
+.foot .seat .dot { justify-self: center; }
+
+/* 범례: 점 모양이 무엇을 뜻하는지. 읽기는 자리마다 읽기 이름이 맡아 aria-hidden */
+.key { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.key > span { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
+.key .dot { width: var(--key-dot); height: var(--key-dot); }
+.note-line { margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 한 사람의 기록 (자리를 누르면 열림) ---------- */
+.who { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 24px; }
+.who-hint { margin-top: 24px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.who-swap { animation: view var(--t-view) var(--ease-light) both; }
+.who-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.who-name { font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.who-name .en { font-size: 15px; margin-left: 8px; }
+.who-name .me { font-size: 14px; margin-left: 8px; letter-spacing: 0; }
+.close { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px -4px 0 0; padding: 0 4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.close:hover { color: var(--ink); }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+.who .meta { margin-top: 8px; }
+.prog { margin-top: 20px; display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--muted); }
+.prog .num { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-size: 22px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+.prog .den { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 15px; letter-spacing: .02em; color: var(--muted); }
+/* 정의 목록 2열 (5.13 핵심 수치 모양) */
+.facts { margin-top: 16px; }
+.facts > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.facts > div:first-child { border-top: 1px solid var(--line); }
+.facts dt { font-size: 14px; line-height: 1.6; color: var(--muted); }
+.facts dd { font-size: 15px; line-height: 1.6; color: var(--text); min-width: 0; }
+.facts dd .en { font-size: 15px; }
+.facts dd .mk { margin-right: 8px; }
+.facts dd.off { color: var(--dim); }
+.recs { margin-top: 24px; }
+.rec { display: grid; grid-template-columns: var(--result-col-w) minmax(0, 1fr); column-gap: 16px; padding: 12px 0; }
+.rec + .rec { border-top: 1px solid var(--line); }
+.rec .mk { line-height: 22px; }
+.rec.is-none .mk { color: var(--dim); }
+.rec-l1 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; line-height: 22px; color: var(--text); }
+.rec-l1 b { flex: none; font-weight: 400; color: var(--ink); }
+.rec.is-none .rec-l1 b { color: var(--dim); }
+.rec-tags { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.rec-memo { margin-top: 8px; padding-left: 16px; border-left: 1px solid var(--line-2); font-size: 15px; line-height: 1.6; color: var(--text); }
+.rec-memo.is-hidden { color: var(--dim); }
+.rec-memo small { display: block; font-size: 13px; line-height: 1.5; color: var(--brown); }
+
+/* ---------- 구역 ---------- */
+.sec { margin-top: 64px; }
+.sec-h { display: flex; align-items: baseline; gap: 12px; }
+.sec h2 { font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.sec-h .en { font-size: 15px; color: var(--muted); }
+.sec-note { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.grp { margin-top: 32px; }
+.grp-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.grp h3 { font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.grp-h p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.grp-h p .en { font-size: 15px; color: var(--text); }
+
+/* 병 블록 (5.15 축약: 병 사진 대신 기호 칸, 나머지 같은 막대와 이름표) */
+.item { margin-top: 16px; padding: 20px 0 8px; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: var(--result-col-w) minmax(0, 1fr); column-gap: 16px; }
+.row > .mk { line-height: 27px; }
+.iname { font-size: 19px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; color: var(--ink); }
+.resp { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.resp .en { font-size: 15px; color: var(--text); }
+.dist { margin-top: 16px; }
+.bar { display: flex; gap: var(--dist-bar-gap); height: var(--dist-bar-h); }
+.bar span { flex: var(--n, 0) 1 0px; min-width: 0; transition: flex-grow var(--t-fast) ease; }
+.bar span[data-r="3"] { background: var(--ink); }
+.bar span[data-r="2"] { background: var(--muted); }
+.bar span[data-r="1"] { height: var(--dist-bar-thin); align-self: center; background: var(--line-2); }
+.bar span.is-zero { flex-grow: 0; margin-right: calc(var(--dist-bar-gap) * -1); }
+.bar.is-empty { height: 1px; margin: 3px 0 2px; background: var(--line-2); }
+.legend { position: relative; height: var(--dist-legend-h); margin-top: 8px; font-size: 13px; line-height: 24px; color: var(--muted); white-space: nowrap; }
+.legend li { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 8px; transition: transform var(--t-fast) ease; }
+.legend.is-flow { display: flex; gap: 16px; }
+.legend.is-flow li { position: static; transform: none !important; }
+.legend .en { font-size: 15px; color: var(--text); }
+.legend li[data-r="3"] .en { color: var(--ink); }
+.tagline { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 15px; line-height: 22px; color: var(--text); }
+.tagline .en { font-size: 15px; color: var(--muted); margin-left: 4px; }
+.empty { margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--muted); }
+
+/* 메모: 기호 칸 | 메모와 쓴 사람 | 숨김 체크(5.12 동의 체크 22px) */
+.memos { margin-top: 20px; }
+.memo { display: grid; grid-template-columns: var(--result-col-w) minmax(0, 1fr) auto; column-gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+.memo:last-child { border-bottom: 1px solid var(--line); }
+.memo .mk { line-height: 24px; }
+.memo .mt { font-size: 15px; line-height: 1.6; color: var(--text); }
+.memo .by { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 8px; }
+.memo .by .flag { color: var(--brown); }
+.memo .by .saving { color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
+.memo .by .saving i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: breathe 900ms ease-in-out infinite alternate; }
+.memo.is-hidden .mt { color: var(--dim); }
+.chk { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: -10px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.chk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chk .box { flex: none; width: 22px; height: 22px; border: 1px solid var(--line-2); display: grid; place-items: center; transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease; }
+.chk .box svg { width: 14px; height: 14px; fill: none; stroke: var(--bg); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.chk input:checked + .box { background: var(--ink); border-color: var(--ink); }
+.chk input:checked + .box svg { opacity: 1; }
+.chk input:checked ~ .cl { color: var(--ink); }
+.chk input:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* 구매와 카드: 장부 표. 숫자 열은 오른쪽, tnum */
+.ledger { margin-top: 20px; width: 100%; border-collapse: collapse; }
+.ledger th, .ledger td { padding: 0; height: 48px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+.ledger thead th { height: 32px; font-size: 13px; line-height: 1.5; color: var(--muted); vertical-align: bottom; padding-bottom: 8px; }
+.ledger .num { width: 64px; text-align: right; }
+.ledger td.num { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-size: 17px; letter-spacing: .02em; color: var(--ink); }
+.ledger td.num.zero { color: var(--dim); }
+.ledger th[scope="row"] { font-size: 15px; line-height: 1.4; color: var(--text); }
+.ledger th[scope="row"] .mk { display: inline-block; min-width: 28px; }
+.ledger tfoot th, .ledger tfoot td { border-bottom: 0; }
+.ledger tfoot th { font-size: 14px; color: var(--muted); }
+.ledger-note { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- PIN ---------- */
+.pin-lead { margin-top: 8px; font-size: 16px; line-height: 1.65; color: var(--muted); max-width: 30ch; }
+.pin { position: relative; margin-top: 40px; display: flex; gap: 12px; width: max-content; }
+.pin .cell { width: var(--pin-cell-w); height: 52px; display: grid; place-items: center; border-bottom: 1px solid var(--line-2); transition: border-color var(--t-fast) ease; }
+.pin .cell i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: 0; transform: scale(.3); transition: opacity var(--t-fast) ease, transform var(--t-fast) var(--ease-out); }
+.pin .cell.is-on i { opacity: 1; transform: none; }
+/* 실제 입력은 칸 위에 겹친 투명 입력 하나(16px 이상, 숫자 키패드). 칸은 그림 */
+.pin input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; cursor: text; }
+.pin:focus-within .cell.is-cur { border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.pin:focus-within { outline: 2px solid var(--ink); outline-offset: 8px; }
+.pin.is-error .cell { border-bottom-color: var(--warn); }
+.pin.is-locked .cell { border-bottom-color: var(--line); }
+.pin-msg { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--warn); }
+.pin-msg + .pin-msg { margin-top: 4px; }
+.pin-msg.calm { color: var(--muted); }
+.pin-help { margin-top: 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.btn-primary {
+  display: flex; align-items: center; justify-content: flex-start; width: 100%; height: 56px; margin-top: 40px; padding: 0 20px;
+  background: var(--bg-2); border: 1px solid var(--muted); color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.005em;
+  transition: transform var(--t-press) ease, background-color var(--t-fast) ease;
+}
+.btn-primary:active { transform: scale(.985); }
+.btn-primary[aria-disabled="true"] { color: var(--dim); border-color: var(--line-2); cursor: default; }
+
+/* ---------- 진입점 보기(?view=entry): 내 기록 탭 화면 머리 ---------- */
+.ent-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; margin-top: var(--chrome-top); }
+.ent-top img { width: 112px; height: auto; }
+:root[data-theme="light"] .ent-top .logo-l, :root:not([data-theme="light"]) .ent-top .logo-d { display: none; }
+.ent-top .r { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
+.ent-top .saved { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.ent-top .saved i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.ent-h1 { margin-top: 24px; }
+.ent-prog { margin-top: 12px; }
+
+/* ---------- 하단 탭 5칸 (5.10 확장. 운영 칸은 관리자 기기에만) ---------- */
+.tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
+.tabs > div { display: grid; grid-template-columns: repeat(var(--tabs, 5), 1fr); height: var(--tab-h); }
+.tab { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; white-space: nowrap; transition: color var(--t-fast) ease; }
+.tab:hover { color: var(--ink); }
+.tab::before { content: ""; position: absolute; top: -1px; left: 50%; width: var(--tab-line-w); height: 1px; background: var(--ink); transform: translateX(-50%); opacity: 0; }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"]::before { opacity: 1; }
+.tab .lab { position: relative; }
+.tab .sub { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--dim); }
+.tab:focus-visible { outline-offset: -2px; }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--tab-h) + 12px + var(--safe-b)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- 시안 메모 (제품 화면 아님. ?static이면 숨김) ---------- */
+.mock { margin: 64px calc(var(--g) * -1) 0; padding: 20px var(--g) 24px; background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock ul { margin: 8px 0 0; padding-left: 16px; list-style: disc; }
+.mock li + li { margin-top: 4px; }
+.mock nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; }
+.mock nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
+.no-mock .mock:not(.keep) { display: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <main id="main" tabindex="-1"></main>
+  <nav class="tabs fixed-w" id="tabs" aria-label="하단 메뉴"></nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+const Q = new URLSearchParams(location.search);
+const STATE = window.ADMIN_STATE, VIEW = Q.get("view");
+let D = window.ADMIN_DATA;
+const P = window.ADMIN_PRODUCTS;
+const EVENT = "20261208-picb";
+const RAT = [3, 2, 1], RNAME = { 3: "매우 좋음", 2: "좋음", 1: "보통" };
+const GROUPS = [{ key: "oil", name: "올리브오일" }, { key: "balsamic", name: "발사믹" }];
+
+const $ = (s, el = document) => el.querySelector(s);
+const root = document.documentElement;
+const calm = () => root.classList.contains("is-static");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mark = (s, sm) => `<span class="mk${sm ? " sm" : ""}${/[①-⑨]/.test(s) ? " c" : ""}" aria-hidden="true">${s}</span>`;
+const prod = id => P.find(p => p.id === id);
+
+const SUN = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg>';
+const MOON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg>';
+const themeBtn = `<button type="button" class="theme-btn" data-theme-toggle>
+  <span class="face f-light">${SUN}<span>밝게</span><span class="sr-only"> 보기</span></span>
+  <span class="face f-dark">${MOON}<span>어둡게</span><span class="sr-only"> 보기</span></span></button>`;
+const X = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
+const CHECK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.4l3 3 6-6.6"/></svg>';
+
+/* ---------- 시각 ---------- */
+// 기준 시각: 응답의 now + 화면을 연 뒤 흐른 시간(30초 갱신 흉내). ?static이면 멈춤
+const T0 = Date.now();
+const baseNow = D ? new Date(D.now) : null;
+const nowD = () => new Date(baseNow.getTime() + (calm() ? 0 : Math.floor((Date.now() - T0) / 30000) * 30000));
+const kst = d => new Date(d.getTime() + 9 * 3600e3);
+const pad = n => String(n).padStart(2, "0");
+const hhmmss = d => { const k = kst(d); return `${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}:${pad(k.getUTCSeconds())}`; };
+const sameDay = (a, b) => kst(a).toISOString().slice(0, 10) === kst(b).toISOString().slice(0, 10);
+const evStart = D ? new Date(D.event.startsAt) : null;
+const md = d => { const k = kst(d); return `${k.getUTCMonth() + 1}.${k.getUTCDate()}`; };
+// 'HH:MM'(행사 당일) → 지금과의 분 차이. 같은 날이 아니면 null
+function minsAgo(hm) {
+  if (!hm) return null;
+  const n = kst(nowD());
+  if (!sameDay(nowD(), evStart)) return null;
+  const [h, m] = hm.split(":").map(Number);
+  return n.getUTCHours() * 60 + n.getUTCMinutes() - (h * 60 + m);
+}
+function rel(hm) {
+  const m = minsAgo(hm);
+  if (m === null || m < 0 || m >= 60) return { vis: `<span class="en">${hm}</span>`, sr: hm };
+  if (m < 1) return { vis: "방금", sr: "방금" };
+  return { vis: `<span class="en">${m}</span>분 전`, sr: `${m}분 전` };
+}
+
+/* ---------- 사람 ---------- */
+let people = [], dupNames = new Set();
+function prep() {
+  const ps = D.participants;
+  const cnt = {}; ps.forEach(p => cnt[p.name] = (cnt[p.name] || 0) + 1);
+  dupNames = new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
+  people = ps;
+}
+const isDup = p => dupNames.has(p.name);
+const nameVis = p => `${esc(p.name)}${isDup(p) ? ` <span class="en">${p.phoneLast4}</span>` : ""}${p.isAdmin ? ` <span class="me">나</span>` : ""}`;
+const nameSr = p => `${p.name}${isDup(p) ? " " + p.phoneLast4 : ""}${p.isAdmin ? ", 나" : ""}`;
+
+function seatHTML(p, side, walk) {
+  const joined = !!p.joinedAt;
+  const ex = sel === p.phoneLast4;
+  let dot, st, sr, cls = "seat";
+  if (!joined) {
+    cls += " is-away"; dot = `<span class="dot empty" aria-hidden="true"><i></i></span>`;
+    st = `<span>미입장</span>`; sr = `${nameSr(p)}, 미입장`;
+  } else {
+    const r = rel(p.lastActiveAt);
+    const stall = p.stalled ? minsAgo(p.lastActiveAt) : null;
+    cls += p.stalled ? " is-stall" : "";
+    dot = `<span class="dot${p.done ? " done" : ""}${p.stalled ? " stall" : ""}" aria-hidden="true" style="--n:${p.recorded}"><i></i></span>`;
+    st = `<span><span class="en n">${p.recorded}</span><span class="en">/6</span></span>` +
+      (p.stalled && stall !== null ? `<span class="stall-t"><span class="en">${stall}</span>분째 멈춤</span>` : `<span>${r.vis}</span>`);
+    sr = `${nameSr(p)}, ${p.done ? "6병 모두 기록" : `6병 중 ${p.recorded}병 기록`}` +
+      (p.stalled && stall !== null ? `, ${stall}분째 멈춤` : `, 마지막 활동 ${r.sr}`) + (walk ? ", 예약 외 입장" : "");
+  }
+  return `<li class="${side || ""}"><button type="button" class="${cls}" data-who="${p.phoneLast4}" aria-expanded="${ex}" aria-controls="who" aria-label="${esc(sr)}">
+    ${dot}<span class="tx" aria-hidden="true"><span class="nm">${nameVis(p)}</span><span class="st">${st}</span></span></button></li>`;
+}
+
+/* ---------- 결과 집계 ---------- */
+function topTags(pid) {
+  const c = {};
+  people.forEach(p => { const r = p.ratings[pid]; if (r) r.tags.forEach(t => c[t] = (c[t] || 0) + 1); });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3);
+}
+
+/* ---------- 화면 ---------- */
+let sel = null;
+function header(opts = {}) {
+  const events = D ? D.events : [{ eventId: EVENT, label: "12.8 PICB" }, { eventId: "20261013-sette", label: "10.13 쎄떼 (가상)" }];
+  const evSel = opts.noEvent ? "<span></span>" : `<label class="event"><span class="lab">회차</span>
+      <select id="event" aria-label="회차 바꾸기">${events.map(e => `<option value="${e.eventId}"${e.eventId === EVENT ? " selected" : ""}>${esc(e.label)}</option>`).join("")}</select></label>`;
+  return `<div class="top">${evSel}<div class="top-r">${opts.noLock ? "" : `<button type="button" class="tbtn" id="lock">잠그기</button>`}${themeBtn}</div></div>`;
+}
+
+function titleText() {
+  if (!D) return "오늘의 테이블";
+  return sameDay(nowD(), evStart) ? "오늘의 테이블" : `${md(evStart).replace(".", "월 ")}일의 테이블`;
+}
+
+function metaHTML(state) {
+  const at = D ? `${sameDay(nowD(), evStart) ? "" : `<span class="en">${md(nowD())}</span> `}<span class="en">${hhmmss(nowD())}</span> 기준` : "";
+  const loading = state === "loading" || state === "refresh";
+  return `<div class="meta">
+      <span class="status" role="status" data-state="${loading ? "loading" : "ok"}"><i aria-hidden="true"></i><span>${loading ? "불러오는 중" : at}</span></span>
+      ${D ? `<span class="rule" aria-hidden="true"></span><span>30초마다 갱신</span>` : ""}
+      ${D ? `<button type="button" class="tlink push" id="refresh"${loading ? ' aria-busy="true"' : ""}>지금 갱신</button>` : ""}
+      ${STATE === "error" && state !== "refresh" ? `<span class="warn" role="status"><i aria-hidden="true"></i>갱신 실패, 다시 시도하는 중</span>` : ""}
+    </div>`;
+}
+
+function tallyHTML() {
+  const s = D.summary, resv = D.reservationsLoaded;
+  const item = (dt, dd, sr, zero) => `<div><dt>${dt}</dt><dd class="${zero ? "zero" : ""}"><span aria-hidden="true">${dd}</span><span class="sr-only">${sr}</span></dd></div>`;
+  const joinedResv = people.filter(p => p.reserved && p.joinedAt).length;
+  return `<dl class="tally">
+      ${resv ? item("입장", `${joinedResv}<small>/${s.reserved}</small>`, `예약 ${s.reserved}명 중 ${joinedResv}명`)
+             : item("입장", `${s.joined}`, `${s.joined}명`)}
+      ${resv ? item("예약 외", s.walkIn, `${s.walkIn}명`, !s.walkIn) : ""}
+      ${item("6병 마침", s.done, `${s.done}명`, !s.done)}
+    </dl>${callsHTML()}`;
+}
+
+// 멈춤(행사 당일만)과 미입장(예약 명단이 있을 때만)을 이름으로. 없으면 "없음"
+function callsHTML() {
+  const today = sameDay(nowD(), evStart), resv = D.reservationsLoaded;
+  const row = (dt, list, fmt) => `<div><dt>${dt}</dt><dd${list.length ? "" : ' class="off"'}>${list.length ? list.map(fmt).join(", ") : "없음"}</dd></div>`;
+  const rows = (today ? row("멈춤", people.filter(p => p.stalled), p => `${nameVis(p)} <span class="stall-t"><span class="en">${minsAgo(p.lastActiveAt)}</span>분째</span>`) : "") +
+    (resv ? row("미입장", people.filter(p => p.reserved && !p.joinedAt), nameVis) : "");
+  return rows ? `<dl class="calls">${rows}</dl>` : "";
+}
+
+function tableHTML() {
+  const resv = D.reservationsLoaded;
+  let seated, walk = [];
+  if (resv) {
+    seated = people.filter(p => p.reserved);                        // 예약 순서 = 자리 순서(입장해도 자리가 움직이지 않게)
+    walk = people.filter(p => !p.reserved && p.joinedAt);
+  } else {
+    seated = people.filter(p => p.joinedAt).slice().sort((a, b) => a.joinedAt.localeCompare(b.joinedAt)); // 명단 없음: 입장 순서
+  }
+  const seats = seated.map((p, i) => seatHTML(p, i % 2 ? "r" : "l", false)).join("");
+  const foot = walk.length ? `<div class="foot"><span class="flab" aria-hidden="true">예약 외</span>
+      <ol aria-label="예약 외 입장 ${walk.length}명">${walk.map(p => seatHTML(p, "", true)).join("")}</ol></div>` : "";
+  return `<div class="table">
+      <div class="board" aria-hidden="true"></div>
+      <ol class="seats" aria-label="${resv ? "자리, 예약 순서" : "자리, 입장 순서"}">${seats}</ol>
+    </div>${foot}
+    <div class="key" aria-hidden="true">
+      <span><span class="dot" style="--n:3"><i></i></span>기록한 병만큼 채움</span>
+      <span><span class="dot done" style="--n:6"><i></i></span>6병 마침</span>
+      ${resv ? `<span><span class="dot empty"><i></i></span>미입장</span>` : ""}
+      <span><span class="dot stall" style="--n:2"><i></i></span>멈춤</span>
+    </div>
+    ${resv ? "" : `<p class="note-line">예약 명단이 없어 입장한 사람만 입장 순서로 보입니다</p>`}`;
+}
+
+function whoHTML() {
+  const p = people.find(x => x.phoneLast4 === sel);
+  if (!p) return `<p class="who-hint" id="who-hint">자리를 누르면 그 사람의 기록이 여기에 열립니다</p><section id="who" hidden></section>`;
+  const head = `<div class="who-head"><h2 class="who-name" id="who-name">${nameVis(p)}</h2>
+      <button type="button" class="close" id="who-close">${X}<span>닫기</span></button></div>`;
+  if (!p.joinedAt) {
+    return `<section class="who who-swap" id="who" aria-labelledby="who-name">${head}
+      <p class="sec-note">${p.reserved ? "예약했지만 아직 입장하지 않았습니다" : "입장 기록이 없습니다"}</p>
+      <dl class="facts"><div><dt>번호 뒤 4자리</dt><dd class="en">${p.phoneLast4}</dd></div></dl></section>`;
+  }
+  const r = rel(p.lastActiveAt);
+  const pick = p.homePick ? prod(p.homePick) : null;
+  const recs = P.map(pr => {
+    const x = p.ratings[pr.id];
+    if (!x) return `<li class="rec is-none">${mark(pr.symbol, true)}<div><p class="rec-l1"><span>${esc(pr.nameKo)}</span><b>기록 전</b></p></div></li>`;
+    return `<li class="rec">${mark(pr.symbol, true)}<div>
+        <p class="rec-l1"><span>${esc(pr.nameKo)}</span><b>${RNAME[x.rating]}</b></p>
+        ${x.tags.length ? `<p class="rec-tags">${x.tags.map(esc).join(", ")}</p>` : ""}
+        ${x.memo ? `<p class="rec-memo${x.hidden ? " is-hidden" : ""}">${esc(x.memo)}${x.hidden ? "<small>결과에서 숨김</small>" : ""}</p>` : ""}
+      </div></li>`;
+  }).join("");
+  return `<section class="who who-swap" id="who" aria-labelledby="who-name">${head}
+    <p class="meta"><span>입장 <span class="en">${p.joinedAt}</span></span><span class="rule" aria-hidden="true"></span>${p.stalled && minsAgo(p.lastActiveAt) !== null ? `<span class="stall-t"><span class="en">${minsAgo(p.lastActiveAt)}</span>분째 멈춤</span>` : `<span>${r.vis} 활동</span>`}${p.reserved ? "" : `<span class="rule" aria-hidden="true"></span><span>예약 외</span>`}</p>
+    <p class="prog"><span><span class="num">${p.recorded}</span><span class="den">/6</span></span><span>${p.done ? "6병 모두 기록" : "기록"}</span></p>
+    <dl class="facts">
+      <div><dt>번호 뒤 4자리</dt><dd class="en">${p.phoneLast4}</dd></div>
+      <div><dt>문자 수신</dt><dd>${p.consentSms ? "동의" : "동의 안 함"}</dd></div>
+      <div><dt>방문</dt><dd>${p.visitNo >= 2 ? `<span class="en">${p.visitNo}</span>번째 방문` : "첫 방문"}</dd></div>
+      <div><dt>한 병</dt><dd${pick ? "" : ' class="off"'}>${pick ? `${mark(pick.symbol, true)}${esc(pick.nameKo)}` : "아직 고르지 않음"}</dd></div>
+    </dl>
+    <h3 class="sr-only">병별 기록</h3>
+    <ol class="recs">${recs}</ol></section>`;
+}
+
+function resultsHTML() {
+  const joined = D.summary.joined;
+  const blocks = GROUPS.map(g => {
+    const items = P.filter(p => p.group === g.key).map(pr => {
+      const b = D.products.find(x => x.productId === pr.id);
+      const n = b.responses;
+      const bar = n ? `<div class="bar" aria-hidden="true">${RAT.map(r => `<span data-r="${r}" class="${b.counts[r] ? "" : "is-zero"}" style="--n:${b.counts[r]}"></span>`).join("")}</div>`
+                    : `<div class="bar is-empty" aria-hidden="true"></div>`;
+      const legend = n ? `<ol class="legend" aria-label="${esc(pr.nameKo)} 선호 분포" data-total="${n}" data-c="${RAT.map(r => b.counts[r]).join(",")}">${RAT.map(r =>
+        `<li data-r="${r}">${RNAME[r]}<span class="en">${b.counts[r]}</span><span class="sr-only">명</span></li>`).join("")}</ol>`
+        : `<p class="empty">아직 기록이 없습니다</p>`;
+      const tags = topTags(pr.id);
+      return `<article class="item" aria-labelledby="r-${pr.id}"><div class="row">${mark(pr.symbol)}<div>
+          <h4 class="iname" id="r-${pr.id}"><span class="sr-only">${pr.symbol} </span>${esc(pr.nameKo)}</h4>
+          <p class="resp"><span class="en">${joined}</span>명 중 <span class="en">${n}</span>명 기록</p>
+          <div class="dist">${bar}${legend}</div>
+          ${tags.length ? `<p class="tagline"><span class="sr-only">많이 고른 향미: </span>${tags.map(([t, c]) => `<span>${esc(t)}<span class="en">${c}</span><span class="sr-only">명</span></span>`).join("")}</p>` : ""}
+        </div></div></article>`;
+    }).join("");
+    const open = D.groups[g.key].openFor;
+    return `<div class="grp"><div class="grp-h"><h3>${g.name} 3종</h3><p>결과가 열린 사람 <span class="en">${open}</span>명</p></div>${items}</div>`;
+  }).join("");
+  return `<section class="sec" aria-labelledby="h-res"><div class="sec-h"><h2 id="h-res">결과 전체</h2></div>
+    <p class="sec-note">관리자는 기록 진행과 상관없이 모든 병을 봅니다</p>${blocks}</section>`;
+}
+
+function memosHTML() {
+  const list = [];
+  D.products.forEach(b => b.memos.forEach((m, i) => list.push({ pid: b.productId, i, ...m })));
+  const items = list.map(m => {
+    const pr = prod(m.pid);
+    const who = people.find(p => p.name === m.by && p.phoneLast4 === m.last4);
+    const key = `${m.pid}:${m.last4}`;
+    const hidden = hiddenMap.has(key) ? hiddenMap.get(key) : m.hidden;
+    const saving = savingKey === key;
+    return `<li class="memo${hidden ? " is-hidden" : ""}">${mark(pr.symbol, true)}
+      <div><p class="mt"><span class="sr-only">${pr.symbol} ${esc(pr.nameKo)}, </span>${esc(m.text)}</p>
+        <p class="by"><span>${who ? nameVis(who) : esc(m.by)}</span>${saving ? `<span class="saving" role="status"><i aria-hidden="true"></i>저장 중</span>` : hidden ? `<span class="flag">결과에서 숨김</span>` : ""}</p></div>
+      <label class="chk"><input type="checkbox" data-memo="${key}"${hidden ? " checked" : ""} aria-label="숨김, ${esc(who ? nameSr(who) : m.by)}의 ${pr.symbol} 메모"><span class="box" aria-hidden="true">${CHECK}</span><span class="cl" aria-hidden="true">숨김</span></label></li>`;
+  }).join("");
+  return `<section class="sec" aria-labelledby="h-memo"><div class="sec-h"><h2 id="h-memo">메모</h2><span class="en">${list.length}</span></div>
+    <p class="sec-note">숨긴 메모는 참석자 결과 화면에서 빠집니다</p>
+    ${list.length ? `<ul class="memos">${items}</ul>` : `<p class="empty">아직 남긴 메모가 없습니다</p>`}</section>`;
+}
+
+function clicksHTML() {
+  const shop = D.clicks.shop, picks = {};
+  people.forEach(p => { if (p.homePick) picks[p.homePick] = (picks[p.homePick] || 0) + 1; });
+  const td = n => `<td class="num${n ? "" : " zero"}">${n}</td>`;
+  let ts = 0, tp = 0;
+  const rows = P.map(pr => { const s = shop[pr.id] || 0, k = picks[pr.id] || 0; ts += s; tp += k;
+    return `<tr><th scope="row">${mark(pr.symbol, true)}${esc(pr.nameKo)}</th>${td(s)}${td(k)}</tr>`; }).join("");
+  return `<section class="sec" aria-labelledby="h-click"><div class="sec-h"><h2 id="h-click">구매와 카드</h2></div>
+    <table class="ledger"><caption class="sr-only">제품별 구매 클릭과 집에서도 즐기고 싶은 한 병</caption>
+      <thead><tr><th scope="col"><span class="sr-only">제품</span></th><th scope="col" class="num">구매 클릭</th><th scope="col" class="num">한 병<span class="sr-only">, 집에서도 즐기고 싶은 한 병으로 고른 사람</span></th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><th scope="row">합계</th>${td(ts)}${td(tp)}</tr></tfoot></table>
+    <p class="ledger-note">한 병은 집에서도 즐기고 싶은 한 병으로 고른 사람 수입니다</p>
+    <dl class="facts" style="margin-top:24px">
+      <div><dt>카드 저장</dt><dd${D.clicks.cardSave ? "" : ' class="off"'}><span class="en">${D.clicks.cardSave}</span>번</dd></div>
+      <div><dt>카드 공유</dt><dd${D.clicks.cardShare ? "" : ' class="off"'}><span class="en">${D.clicks.cardShare}</span>번</dd></div>
+    </dl></section>`;
+}
+
+function infoHTML() {
+  const s = D.summary, lock = new Date(D.event.writeLockAt), k = kst(lock);
+  return `<section class="sec" aria-labelledby="h-info"><div class="sec-h"><h2 id="h-info">운영 정보</h2></div>
+    <dl class="facts" style="margin-top:20px">
+      <div><dt>문자 수신</dt><dd>입장 <span class="en">${s.joined}</span>명 중 <span class="en">${s.consentSms}</span>명 동의</dd></div>
+      <div><dt>재방문</dt><dd><span class="en">${s.returning}</span>명</dd></div>
+      <div><dt>쓰기 잠금</dt><dd><span class="en">${md(lock)} ${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}</span>까지 기록 가능</dd></div>
+      <div><dt>서버 버전</dt><dd class="en">${D.serverVersion}</dd></div>
+      <div><dt>마지막 갱신</dt><dd><span class="en">${hhmmss(nowD())}</span>, 30초마다</dd></div>
+    </dl></section>`;
+}
+
+function mockHTML() {
+  const t = Q.get("theme") ? `&theme=${Q.get("theme")}` : "";
+  const links = [["?", "행사 중(live)"], ["?state=early", "막 시작"], ["?state=after", "행사 다음 날"], ["?state=noresv", "예약 명단 없음"],
+    ["?state=loading", "불러오는 중"], ["?state=error", "갱신 실패"], ["?who=0006", "멈춘 사람 열림"], ["?who=0001", "동명이인 열림"],
+    ["?state=pin", "PIN"], ["?state=pinwrong", "PIN 틀림"], ["?state=pinlocked", "PIN 잠김"], ["?view=entry", "진입점"]];
+  return `<aside class="mock" aria-label="시안 메모"><h2>시안 C 메모</h2><ul>
+      <li>자리는 예약 순서로 고정됩니다(입장해도 움직이지 않음). 예약 없이 온 사람은 테이블 끝자리, 명단이 없으면 입장 순서입니다.</li>
+      <li>점은 잔입니다. 기록한 병 수만큼 아래에서 채워지고, 6병이면 가득, 점선 원은 빈 자리(미입장), brown은 멈춤입니다.</li>
+      <li>"잠그기"는 이 창의 PIN을 지우고 PIN 화면으로 돌아갑니다. 운영 화면을 떠나는 길은 하단 탭입니다.</li>
+      <li>숨김 체크, 갱신, 회차 바꾸기는 시안에서 흉내만 냅니다.</li></ul>
+    <nav aria-label="시안 상태">${links.map(([h, l]) => `<a href="${h}${h === "?" ? t.slice(1) : t}">${l}</a>`).join("")}</nav></aside>`;
+}
+
+function tabsHTML(current) {
+  const me = D && people.find(p => p.isAdmin);
+  const rec = me ? me.recorded : 6, oil = me ? P.slice(0, 3).every(pr => me.ratings[pr.id]) : true;
+  const sub = rec === 6 ? "열림" : oil ? "오일 열림" : "오일 3종 뒤";
+  const tab = (k, l, extra = "") => `<a class="tab" href="#/e/${EVENT}/${k}"${k === current ? ' aria-current="page"' : ""}${extra}>${l}</a>`;
+  return `<div>${tab("tasting", "시음")}${tab("course", "코스")}
+    ${tab("results", `<span class="lab" aria-hidden="true">결과<span class="sub">${sub}</span></span><span class="sr-only">결과, ${sub}</span>`)}
+    ${tab("records", "내 기록")}${tab("admin", "운영")}</div>`;
+}
+
+/* ---------- 그리기 ---------- */
+let hiddenMap = new Map(), savingKey = null, refreshing = false;
+
+function renderAdmin(keepScroll) {
+  const y = scrollY;
+  const st = refreshing ? "refresh" : STATE === "loading" ? "loading" : "ok";
+  let html = `<div class="view">${header()}<h1>${titleText()}</h1>${metaHTML(st)}`;
+  if (D) html += tallyHTML() + tableHTML() + whoHTML() + resultsHTML() + memosHTML() + clicksHTML() + infoHTML();
+  html += mockHTML() + "</div>";
+  $("#main").innerHTML = html;
+  if (keepScroll) { $("#main > .view").style.animation = "none"; scrollTo(0, y); }
+  placeLegends();
+}
+
+function renderPin() {
+  const wrong = STATE === "pinwrong", locked = STATE === "pinlocked";
+  $("#main").innerHTML = `<div class="view">${header({ noEvent: true, noLock: true })}
+    <h1>운영 화면</h1>
+    <p class="pin-lead">관리자 PIN 4자리를 입력해 주세요</p>
+    <div class="pin${wrong ? " is-error" : ""}${locked ? " is-locked" : ""}" id="pin">
+      ${[0, 1, 2, 3].map(i => `<span class="cell${i === 0 ? " is-cur" : ""}" aria-hidden="true"><i></i></span>`).join("")}
+      <input id="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="관리자 PIN 4자리"
+        aria-describedby="pin-msg pin-help"${wrong ? ' aria-invalid="true"' : ""}${locked ? " disabled" : ""}>
+    </div>
+    <div id="pin-msg" role="status">${wrong ? `<p class="pin-msg">PIN이 맞지 않습니다. 3번 더 틀리면 10분 동안 잠깁니다.</p>`
+      : locked ? `<p class="pin-msg">PIN을 5번 틀렸습니다</p><p class="pin-msg calm">10분 뒤에 다시 입력해 주세요</p>` : ""}</div>
+    <p class="pin-help" id="pin-help">이 창을 닫기 전까지 다시 묻지 않습니다</p>
+    <button type="button" class="btn-primary" id="pin-go"${locked ? ' aria-disabled="true"' : ""}>열기</button>
+    ${mockHTML()}</div>`;
+  const inp = $("#pin-in");
+  const paint = () => {
+    const v = inp.value.replace(/\D/g, "").slice(0, 4); inp.value = v;
+    document.querySelectorAll("#pin .cell").forEach((c, i) => { c.classList.toggle("is-on", i < v.length); c.classList.toggle("is-cur", i === Math.min(v.length, 3)); });
+    if (v.length === 4) go();
+  };
+  const go = () => {
+    if (locked) return;
+    if (inp.value.length < 4) { $("#pin-msg").innerHTML = `<p class="pin-msg">PIN 4자리를 모두 입력해 주세요</p>`; $("#pin").classList.add("is-error"); inp.focus(); return; }
+    $("#pin-msg").innerHTML = `<p class="pin-msg calm">확인하는 중</p>`;
+    setTimeout(() => { location.search = Q.get("theme") ? `?theme=${Q.get("theme")}` : ""; }, calm() ? 0 : 500);
+  };
+  inp.addEventListener("input", () => { $("#pin").classList.remove("is-error"); paint(); });
+  $("#pin-go").addEventListener("click", go);
+}
+
+function renderEntry() {
+  $("#main").innerHTML = `<div class="view">
+    <div class="ent-top"><img class="logo-l" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE"><img class="logo-d" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE">
+      <div class="r"><span class="saved"><i aria-hidden="true"></i>저장됨</span><span>나가기</span>${themeBtn}</div></div>
+    <h1 class="ent-h1">내 기록</h1>
+    <p class="prog ent-prog"><span><span class="num">6</span><span class="den">/6</span></span><span>6병 모두 기록</span></p>
+    <aside class="mock keep" aria-label="시안 메모"><h2>진입점: 하단 탭 다섯째 칸 "운영"</h2><ul>
+      <li>서버가 관리자로 확인한 기기(입장 응답 admin: true)에만 다섯째 칸이 생깁니다. 참석자 기기는 지금처럼 4칸입니다.</li>
+      <li>탭을 고른 이유: 시음, 코스, 결과, 내 기록 어디서든 한 번에 닿습니다. 탭 화면 상단 줄은 저장 상태, 나가기, 모드 버튼으로 360px에서 이미 꽉 차고, 결과 화면에는 상단 줄이 없습니다.</li>
+      <li>360px에서 칸 72px. "내 기록"(약 45px)과 결과 부제 "오일 열림"(약 55px)이 잘리지 않습니다.</li>
+      <li>처음 누르면 PIN 화면, 맞으면 운영 화면. PIN은 이 창(sessionStorage)에만 남고, 운영 화면 상단의 "잠그기"가 지웁니다.</li>
+      <li>운영 화면에서 나가는 길은 다른 탭입니다. 운영 화면은 쓰지 않으므로(메모 숨김 제외) 확인 없이 떠납니다.</li></ul>
+      <nav aria-label="시안 상태"><a href="?state=pin">운영 칸을 누르면(PIN)</a><a href="?">운영 화면</a></nav></aside></div>`;
+}
+
+/* 이름표 줄: 자기 칸 시작점에, 겹치면 밀고, 넘치면 끝에 붙이고, 그래도 겹치면 차례로 (5.15) */
+function placeLegends() {
+  document.querySelectorAll(".legend[data-total]").forEach(ol => {
+    ol.classList.remove("is-flow");
+    const W = ol.clientWidth, total = +ol.dataset.total, c = ol.dataset.c.split(",").map(Number);
+    const lis = [...ol.children], w = lis.map(li => li.offsetWidth);
+    let acc = 0; const x = c.map(n => { const v = acc / total * W; acc += n; return v; });
+    for (let i = 1; i < 3; i++) x[i] = Math.max(x[i], x[i - 1] + w[i - 1] + 12);
+    if (x[2] + w[2] > W) { x[2] = W - w[2]; x[1] = Math.min(x[1], x[2] - 12 - w[1]); }
+    if (x[1] < x[0] + w[0] + 12 || x[0] < 0) { ol.classList.add("is-flow"); return; }
+    lis.forEach((li, i) => li.style.transform = `translateX(${x[i]}px)`);
+  });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener("click", e => {
+  const seat = e.target.closest("[data-who]");
+  if (seat) {
+    const k = seat.dataset.who; sel = sel === k ? null : k;
+    renderAdmin(true);
+    const b = document.querySelector(`[data-who="${k}"]`); b && b.focus({ preventScroll: true });
+    const w = $("#who");
+    if (sel && w) { const r = w.getBoundingClientRect(); if (r.top > innerHeight - 160) w.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }); }
+    return;
+  }
+  if (e.target.closest("#who-close")) { const k = sel; sel = null; renderAdmin(true); const b = document.querySelector(`[data-who="${k}"]`); b && b.focus(); return; }
+  if (e.target.closest("#lock")) { location.search = "?state=pin" + (Q.get("theme") ? `&theme=${Q.get("theme")}` : ""); return; }
+  if (e.target.closest("#refresh")) {
+    refreshing = true; renderAdmin(true);
+    setTimeout(() => { refreshing = false; renderAdmin(true); $("#refresh") && $("#refresh").focus({ preventScroll: true }); }, calm() ? 0 : 800);
+    return;
+  }
+  const a = e.target.closest('a[href^="#/"]');
+  if (a) { e.preventDefault(); toast(`시안에서는 이동하지 않습니다 (${a.getAttribute("href")})`); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "event") { toast(`시안에서는 회차를 바꾸지 않습니다 (${e.target.selectedOptions[0].text})`); return; }
+  const k = e.target.dataset && e.target.dataset.memo;
+  if (k) {
+    const v = e.target.checked; savingKey = k; hiddenMap.set(k, v);
+    // 시안: 서버(adminSetHidden) 응답을 흉내. 실패하면 되돌리고 warn 한 줄
+    renderAdmin(true); $(`[data-memo="${k}"]`).focus({ preventScroll: true });
+    setTimeout(() => { savingKey = null; renderAdmin(true); $(`[data-memo="${k}"]`).focus({ preventScroll: true }); }, calm() ? 0 : 700);
+  }
+});
+
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-theme-toggle]")) setTheme(root.dataset.theme === "light" ? "dark" : "light"); });
+
+/* ---------- 시작 ---------- */
+if (D) prep();
+const qWho = Q.get("who"); if (qWho && people.some(p => p.phoneLast4 === qWho)) sel = qWho;
+if (VIEW === "entry") { renderEntry(); $("#tabs").innerHTML = tabsHTML("records"); }
+else if (["pin", "pinwrong", "pinlocked"].includes(STATE)) { renderPin(); $("#tabs").innerHTML = tabsHTML("admin"); }
+else { renderAdmin(); $("#tabs").innerHTML = tabsHTML("admin"); }
+// 보일 때만 30초 갱신(시안: 기준 시각과 상대 시각만 다시 그림)
+if (D && !calm() && !VIEW) setInterval(() => { if (!document.hidden && !refreshing && !savingKey) renderAdmin(true); }, 30000);
+if (document.fonts) document.fonts.ready.then(placeLegends);
+addEventListener("resize", placeLegends);
+</script>
+</body>
+</html>

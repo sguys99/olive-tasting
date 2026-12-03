@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/admin/ → ../../../public/fonts/, 배포(dist/mockups/admin/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [200, 300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(관리자 문구, 참석자 이름과 메모)는 Plex 조각이 같은 모양으로 그린다 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<script src="data.js"></script>
+<title>관리자 B, 계기판과 펼침</title>
+<meta name="description" content="관리자 페이지 시안 B. 맨 위에 지금 상황을 큰 숫자와 두 문장으로 말하고, 아래 여섯 구역(참석, 기록, 결과 전체, 메모, 클릭, 기타)을 하나씩 펼쳐 읽는다.">
+<style>
+/* =========================================================
+   관리자 B: 계기판과 펼침
+   - 위(계기판): 행사 중에 보는 곳. 큰 숫자 하나(mark-xl, 무대의 큰 기호와 같은 Plex 200) + 상황을 말하는 두 문장 + 지금 살펴볼 사람
+   - 아래(펼침): 행사 뒤 집계 때 읽는 곳. 구역 이름(lead 21)과 요약 한 줄이 접힌 상태로 줄지어 있고, 누르면 그 자리에서 펼친다
+   - KPI 타일, 카드, 배지, 아이콘 없음. 구획은 1px 괘선과 여백, 위계는 크기와 굵기
+   - 진입은 하단 탭 5번째 칸 "운영"(관리자 기기에만). 나가기는 다른 탭, PIN 다시 묻기는 기타 구역
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --hint: #75725d; --line: #3a3b2d; --line-2: #6f705d; --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-mark: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --g: 24px; --tab-h: 64px; --tab-line-w: 28px; --when-rule-w: 28px; --logo-w: 96px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --chrome-top: calc(16px + var(--safe-t));
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-open: 320ms; --t-view: 360ms;
+  /* 새 컴포넌트 상수 (b.md DESIGN.md 확장 제안) */
+  --rail-cell: 20px;        /* 기록 구역 사람별 기호 줄 한 칸 */
+  --admin-time-w: 56px;     /* 명단의 시각 열 (hh:mm, en 15px) */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --hint: #86816d; --line: #dcd1bf; --line-2: #797d58;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: 132px; caret-color: var(--ink); scrollbar-color: var(--line-2) var(--bg); }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 0; text-align: left; font-weight: 400; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; font-size: 14px; }
+.skip-link:focus { top: calc(12px + var(--safe-t)); }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+
+/* 숫자: 문장 안 숫자는 en(wdth 85, tnum), 글자색만 한 단계 올린다. 굵게 하지 않는다 */
+.n { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; font-weight: 400; color: var(--ink); }
+.l4 { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; font-size: 15px; color: var(--muted); }
+.m { font-family: var(--f-mark); font-weight: 400; font-size: 18px; line-height: 1; color: var(--ink); }
+.m.c { font-size: 22px; }
+
+main { padding: 0 var(--g) calc(var(--tab-h) + 48px + var(--safe-b)); animation: view var(--t-view) var(--ease-light) both; }
+@keyframes view { from { opacity: 0; } }
+
+/* ---------- 머리: 로고 + 모드 버튼 (탭 화면과 같은 chrome-top) ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: var(--chrome-top); }
+.logo { width: var(--logo-w); height: auto; }
+:root[data-theme="light"] .logo.on-dark, :root:not([data-theme="light"]) .logo.on-light { display: none; }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* 날짜 줄(5.2와 같은 모양): 회차 + 선 + 기준 시각. 오른쪽 끝 "지금 갱신" */
+.when { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; min-height: 44px; }
+.when-l { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 15px; line-height: 1.45; color: var(--brown); }
+.when-l .rule { width: var(--when-rule-w); height: 1px; background: var(--line-2); }
+/* 회차 표기는 영문 서체 wdth 90(3.1 날짜 줄), 시각 숫자는 wdth 85 */
+.when-l .ev-l { font-family: var(--f-en); font-variation-settings: "wdth" 90; letter-spacing: .02em; }
+.when-l .t { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; }
+.auto { margin-top: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--text); margin-right: 8px; vertical-align: middle; }
+.dot.breath { animation: breath 900ms var(--ease-light) infinite alternate; }
+@keyframes breath { from { opacity: .3; } to { opacity: 1; } }
+.dot.hollow { background: none; border: 1px solid var(--warn); }
+.status { display: flex; align-items: center; font-size: 14px; line-height: 1.5; color: var(--text); }
+.status.err { color: var(--warn); margin-top: 8px; font-size: 15px; }
+
+/* 텍스트 링크 (5.11) */
+.tlink { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--text); white-space: nowrap; }
+.tlink > span { border-bottom: 1px solid var(--line-2); padding-bottom: 2px; transition: border-color var(--t-fast) ease; }
+.tlink:hover > span { border-bottom-color: var(--ink); }
+.tlink:disabled { color: var(--dim); cursor: default; }
+.tlink:disabled > span { border-bottom-color: transparent; }
+
+/* ---------- 계기판 ---------- */
+.gauge { margin-top: 32px; }
+/* 큰 숫자: mark-xl(Plex 200, 92px). 분모와 단위는 display 크기 300 muted. 카운트업 없이 처음부터 최종값 */
+.big { display: flex; align-items: baseline; gap: 8px; color: var(--ink); }
+.big .v { font-family: var(--f-mark); font-weight: 200; font-size: 92px; line-height: 1; letter-spacing: -.04em; font-feature-settings: "tnum"; }
+.big .of { font-family: var(--f-mark); font-weight: 300; font-size: 30px; line-height: 1; letter-spacing: -.03em; color: var(--muted); }
+.say { margin-top: 20px; font-size: 21px; line-height: 1.5; letter-spacing: -.02em; color: var(--text); max-width: 30ch; }
+.say + .say { margin-top: 12px; }
+.say .n { font-size: 21px; }
+.note-resv { margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 34ch; }
+
+/* 지금 살펴볼 사람: 괘선 행. 왼쪽 이름과 사정, 오른쪽 숫자 하나 */
+.watch { margin-top: 40px; }
+.watch-h { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+.watch-h .n { color: var(--text); font-size: 15px; }
+.who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--line); }
+.who:last-child { border-bottom: 1px solid var(--line); }
+.who .nm { font-size: 17px; line-height: 1.5; color: var(--ink); }
+.who .nm .l4 { margin-left: 8px; }
+.who .why { grid-column: 1; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.who .big-r { grid-row: 1; grid-column: 2; font-size: 15px; line-height: 1.5; color: var(--muted); text-align: right; }
+.who .big-r .n { font-size: 21px; }
+.calm { font-size: 15px; line-height: 1.5; color: var(--muted); padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+/* ---------- 펼침 ---------- */
+.folds { margin-top: 64px; }
+.folds-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.folds-h h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.fold { position: relative; border-top: 1px solid var(--line); }
+.fold:last-child { border-bottom: 1px solid var(--line); }
+/* 펼친 구역: 탭 현재 표시와 같은 28px x 1px ink 선을 위 괘선 왼쪽에 얹는다(아이콘 대신) */
+.fold::before { content: ""; position: absolute; top: -1px; left: 0; width: var(--tab-line-w); height: 1px; background: var(--ink); opacity: 0; transition: opacity var(--t-fast) ease; }
+.fold.is-open::before { opacity: 1; }
+.fold > h2 { font-size: inherit; font-weight: inherit; }
+.f-btn { width: 100%; min-height: 64px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0; text-align: left; }
+.f-btn:active { background: var(--wash-2); }
+.f-name { font-size: 21px; line-height: 1.5; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.f-sum { font-size: 15px; line-height: 1.5; color: var(--muted); text-align: right; }
+.f-sum .n { font-size: 15px; color: var(--text); }
+.f-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-open) var(--ease-light); }
+.fold.is-open .f-body { grid-template-rows: 1fr; }
+.f-in { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s var(--t-open); }
+.fold.is-open .f-in { visibility: visible; transition: visibility 0s; }
+.f-pad { padding: 4px 0 40px; }
+
+/* 구역 안 소제목과 안내 */
+.sub { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); margin-top: 32px; margin-bottom: 8px; }
+.sub:first-child { margin-top: 8px; }
+.sub .n { font-size: 15px; color: var(--text); }
+.hint { font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 34ch; }
+.empty { font-size: 15px; line-height: 1.5; color: var(--muted); padding: 12px 0; }
+
+/* 명단 행: 이름 + 4자리 / 오른쪽 시각 열 */
+.rows > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--admin-time-w) var(--admin-time-w); gap: 0 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.rows > li:last-child { border-bottom: 1px solid var(--line); }
+.rows .nm { font-size: 16px; line-height: 1.5; color: var(--text); }
+.rows .nm .l4 { margin-left: 8px; }
+.rows .tag { display: block; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.rows .tm { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; font-size: 15px; line-height: 1.5; color: var(--text); text-align: right; }
+.rows .tm.no { color: var(--dim); }
+.rows-head { display: grid; grid-template-columns: minmax(0, 1fr) var(--admin-time-w) var(--admin-time-w); gap: 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); padding-bottom: 4px; }
+.rows-head span + span { text-align: right; }
+.rows.simple > li { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* 기록: 사람별 기호 줄 (5.4 레일 언어: 기록함 ink + 밑선, 기록 전 dim) */
+.prog > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.prog > li:last-child { border-bottom: 1px solid var(--line); }
+.prog .nm { font-size: 16px; line-height: 1.5; color: var(--text); }
+.prog .nm .l4 { margin-left: 8px; }
+.prog .tag { display: block; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.prog .right { display: flex; align-items: center; gap: 12px; }
+.rail6 { display: flex; align-items: flex-end; }
+.rail6 span { display: inline-flex; justify-content: center; align-items: flex-end; width: var(--rail-cell); height: 28px; padding-bottom: 4px; font-family: var(--f-mark); font-size: 15px; line-height: 1; color: var(--dim); position: relative; }
+.rail6 span.c { font-size: 19px; }
+.rail6 span.on { color: var(--ink); }
+.rail6 span.on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 12px; height: 1px; background: var(--ink); transform: translateX(-50%); }
+.rail6 i { width: 1px; height: 16px; background: var(--line-2); margin: 0 4px 4px; }
+.prog .cnt { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; font-size: 15px; line-height: 1.5; color: var(--muted); min-width: 28px; text-align: right; }
+.prog .cnt.done { color: var(--ink); }
+
+/* 결과 전체: 5.15 막대 그대로(매우 좋음 ink, 좋음 muted, 보통 line-2 2px), 이름표는 왼쪽부터 차례로 */
+.grp { margin-top: 32px; }
+.grp:first-child { margin-top: 8px; }
+.grp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* 묶음 이름은 구역 안 소제목(.sub)과 같은 단계. 21px이면 접힌 구역 이름(f-name 21)과 같아져 모두 펼쳤을 때 구역 경계가 흐려진다 */
+.grp-h h3 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.grp-h p { font-size: 13px; line-height: 1.5; color: var(--muted); text-align: right; }
+.grp-h p .n { font-size: 15px; color: var(--text); }
+.pr { padding: 20px 0 16px; border-top: 1px solid var(--line); margin-top: 12px; }
+.pr + .pr { margin-top: 0; }
+.pr-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pr-h h4 { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 17px; line-height: 1.5; font-weight: 400; color: var(--ink); }
+.pr-h .m { font-size: 18px; }
+.pr-h .m.c { font-size: 22px; }
+.pr-h p { font-size: 13px; line-height: 1.5; color: var(--muted); white-space: nowrap; }
+.pr-h p .n { font-size: 15px; color: var(--text); }
+.bar { display: flex; align-items: center; gap: 4px; height: 6px; margin-top: 16px; }
+.bar span { height: 6px; min-width: 0; }
+.bar .v3 { background: var(--ink); }
+.bar .v2 { background: var(--muted); }
+.bar .v1 { background: var(--line-2); height: 2px; }
+.bar.none { height: 6px; gap: 0; }
+.bar.none::before { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; font-size: 13px; line-height: 24px; color: var(--muted); }
+.legend .n { font-size: 15px; margin-left: 8px; color: var(--text); }
+.legend li:first-child .n { color: var(--ink); }
+
+/* 메모: 병별 묶음, 한 메모 한 행. 숨긴 메모는 dim 글자 + 앞에 "숨김" */
+.memo-pr { margin-top: 24px; }
+.memo-pr h3 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; line-height: 1.5; font-weight: 400; color: var(--ink); padding-bottom: 8px; }
+.memo-pr h3 .m { font-size: 18px; }
+.memo-pr h3 .m.c { font-size: 22px; }
+.memo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.memo:last-child { border-bottom: 1px solid var(--line); }
+.memo .tx { font-size: 15px; line-height: 1.6; color: var(--text); padding-left: 16px; border-left: 1px solid var(--line-2); }
+.memo .by { grid-column: 1; padding-left: 16px; border-left: 1px solid transparent; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.memo .by .l4 { font-size: 13px; margin-left: 4px; }
+.memo .act { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.memo.is-hidden .tx { color: var(--dim); border-left-color: var(--line); }
+.memo .flag { display: none; color: var(--text); }
+.memo.is-hidden .flag { display: inline; }
+
+/* 클릭, 기타: 2열 정의 목록 (5.13 핵심 수치와 같은 짜임) */
+.kv > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.kv > div:last-child { border-bottom: 1px solid var(--line); }
+.kv dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 15px; line-height: 1.5; color: var(--text); }
+.kv dt .m { font-size: 16px; color: var(--ink); min-width: 20px; }
+.kv dt .m.c { font-size: 20px; }
+.kv dt small { flex-basis: 100%; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.kv dd { font-size: 15px; line-height: 1.5; color: var(--muted); text-align: right; }
+.kv dd .n { font-size: 21px; }
+.kv dd .n.zero { color: var(--dim); }
+.kv dd .t { font-family: var(--f-en); font-variation-settings: "wdth" 85; font-feature-settings: "tnum"; letter-spacing: .02em; font-size: 15px; color: var(--text); }
+
+/* 회차 */
+.ev > li { border-top: 1px solid var(--line); }
+.ev > li:last-child { border-bottom: 1px solid var(--line); }
+.ev a { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 56px; padding: 16px 0; text-decoration: none; font-size: 17px; line-height: 1.5; color: var(--text); }
+.ev a[aria-current] { color: var(--ink); }
+.ev a span:last-child { font-size: 13px; color: var(--muted); }
+.ev a:not([aria-current]) .arr { color: var(--muted); transition: transform var(--t-fast) var(--ease-out); }
+.ev a:hover .arr { transform: translateX(3px); color: var(--ink); }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+
+.lock-row { margin-top: 24px; }
+
+/* ---------- PIN ---------- */
+.pin { margin-top: 48px; }
+.pin h1 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.pin .lead { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--muted); max-width: 30ch; }
+.field { margin-top: 40px; }
+.field label { display: block; font-size: 14px; line-height: 1.5; color: var(--muted); margin-bottom: 4px; }
+.field input {
+  width: 100%; height: 52px; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent; outline: none;
+  font-family: var(--f-en); font-variation-settings: "wdth" 85; font-size: 19px; letter-spacing: .5em; color: var(--ink);
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+}
+.field input::placeholder { color: var(--hint); font-size: 15px; letter-spacing: .02em; font-family: var(--f-ko); }
+.field input:focus { border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.field input[aria-invalid="true"] { border-bottom-color: var(--warn); }
+.field input:disabled { border-bottom-color: var(--line); color: var(--dim); }
+.field .err { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--warn); }
+.field .help { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; margin-top: 32px; padding: 0 20px;
+  background: var(--bg-2); border: 1px solid var(--muted); color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.005em;
+  transition: transform var(--t-press) ease, background-color var(--t-fast) ease; }
+.btn:active { transform: scale(.985); background: var(--wash-2); }
+.btn:disabled { border-color: var(--line-2); color: var(--dim); cursor: default; transform: none; }
+
+/* ---------- 진입점 보기 (?view=entry): 내 기록 탭 화면 머리 ---------- */
+.ent-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; margin-top: var(--chrome-top); }
+.ent-top .r { display: flex; align-items: center; gap: 16px; }
+.save { display: inline-flex; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.save .dot { background: var(--muted); }
+.ent h1 { margin-top: 32px; font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.ent .sum { margin-top: 8px; font-size: 15px; color: var(--muted); }
+
+/* ---------- 하단 탭 (5.10 + 관리자 기기에만 5번째 칸) ---------- */
+.tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
+.tabs > div { display: grid; grid-template-columns: repeat(var(--tab-n, 4), 1fr); height: var(--tab-h); }
+.tab { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
+.tab:hover { color: var(--ink); }
+.tab::before { content: ""; position: absolute; top: -1px; left: 50%; width: var(--tab-line-w); height: 1px; background: var(--ink); transform: translateX(-50%); opacity: 0; }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"]::before { opacity: 1; }
+.tab .lab { position: relative; }
+.tab .sub-t { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--dim); }
+.tab:focus-visible { outline-offset: -2px; }
+/* 운영 칸: 참석자 4칸과 같은 모양. 왼쪽 1px line 세로선(18px)으로 참석자 탭과 나눈다(레일의 묶음 구분선과 같은 언어) */
+.tab.admin::after { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 18px; background: var(--line-2); transform: translateY(-50%); }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--tab-h) + 12px + var(--safe-b)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- 시안 메모 (본문 아래, 제품 화면 아님. ?static이면 숨김) ---------- */
+.mock { margin: 64px calc(var(--g) * -1) 0; padding: 20px var(--g) 24px; background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock ul { margin: 8px 0 0; padding-left: 16px; list-style: disc; }
+.mock li + li { margin-top: 4px; }
+.mock nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; }
+.mock nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
+.mock nav a[aria-current] { color: var(--ink); text-decoration-thickness: 2px; }
+.is-static .mock { display: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <main id="main" tabindex="-1"></main>
+  <nav class="tabs fixed-w" id="tabs" aria-label="하단 메뉴"></nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+/* 시안 렌더: data.js의 ADMIN_DATA(adminOverview 응답 초안)만 읽는다. 문구는 구현 때 copy.json admin으로 옮긴다 */
+const D = window.ADMIN_DATA, STATE = window.ADMIN_STATE, PIN = window.ADMIN_PIN, PRODUCTS = window.ADMIN_PRODUCTS;
+const Q = new URLSearchParams(location.search);
+const VIEW = Q.get("view");
+const EVENT = "20261208-picb";
+const $ = s => document.querySelector(s);
+const root = document.documentElement;
+const calm = () => root.classList.contains("is-static");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const mark = (s, cls = "m") => `<span class="${cls}${/[①-⑨]/.test(s) ? " c" : ""}">${s}</span>`;
+const n = v => `<span class="n">${v}</span>`;
+const l4 = p => `<span class="l4">${esc(p.phoneLast4)}</span>`;
+const who = p => `${esc(p.name)}${l4(p)}`;
+const hm = iso => iso.slice(11, 16);
+const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const PREF = { 3: "매우 좋음", 2: "좋음", 1: "보통" };
+const GROUP = { oil: "올리브오일", balsamic: "발사믹" };
+const prodById = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+
+/* 상태 링크: 지금 주소의 theme, static은 유지 */
+function href(params) {
+  const q = new URLSearchParams();
+  ["theme", "static"].forEach(k => { if (Q.has(k)) q.set(k, Q.get(k)); });
+  Object.entries(params).forEach(([k, v]) => v && q.set(k, v));
+  const s = q.toString(); return s ? `?${s}` : "?";
+}
+
+const SUN = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg>`;
+const MOON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg>`;
+const themeBtn = `<button type="button" class="theme-btn" data-theme-toggle>
+  <span class="face f-light">${SUN}<span>밝게</span><span class="sr-only"> 보기</span></span>
+  <span class="face f-dark">${MOON}<span>어둡게</span><span class="sr-only"> 보기</span></span>
+</button>`;
+const logo = `<span><img class="logo on-dark" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE"><img class="logo on-light" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE"></span>`;
+
+/* ---------- 하단 탭: 관리자 기기에만 5번째 칸 "운영" ---------- */
+function tabs(current, sub = "열림") {
+  const t = (key, label, path, extra = "") =>
+    `<a class="tab${key === "admin" ? " admin" : ""}" href="#/e/${EVENT}/${path}"${key === current ? ' aria-current="page"' : ""}>${extra || label}</a>`;
+  $("#tabs").style.setProperty("--tab-n", 5);
+  $("#tabs").innerHTML = `<div>
+    ${t("tasting", "시음", "tasting")}
+    ${t("course", "코스", "course")}
+    ${t("results", "결과", "results", `<span class="lab" aria-hidden="true">결과<span class="sub-t">${sub}</span></span><span class="sr-only">결과, ${sub}</span>`)}
+    ${t("records", "내 기록", "records")}
+    ${t("admin", "운영", "admin")}
+  </div>`;
+}
+
+/* ---------- 계산 ---------- */
+function derive() {
+  const ps = D.participants;
+  const nowHm = hm(D.now);
+  const joined = ps.filter(p => p.joinedAt);
+  const resv = D.reservationsLoaded;
+  const reservedJoined = resv ? ps.filter(p => p.reserved && p.joinedAt).length : null;
+  const missing = resv ? ps.filter(p => p.reserved && !p.joinedAt) : [];
+  const walkIns = resv ? ps.filter(p => p.reserved === false && p.joinedAt) : [];
+  const stalled = joined.filter(p => p.stalled);
+  const done = joined.filter(p => p.done).length;
+  const started = joined.filter(p => p.recorded > 0).length;
+  const shopTotal = Object.values(D.clicks.shop).reduce((a, b) => a + b, 0);
+  const memos = D.products.flatMap(b => b.memos);
+  const hiddenN = memos.filter(m => m.hidden).length;
+  return { ps, nowHm, joined, resv, reservedJoined, missing, walkIns, stalled, done, started, shopTotal, memos, hiddenN };
+}
+/* 다음에 기록할 병 = 기록하지 않은 첫 병 */
+const nextSymbol = p => (PRODUCTS.find(pr => !p.ratings[pr.id]) || {}).symbol;
+/* 같은 이름이 또 있으면 그 사람을 알려 준다(동명이인 구분) */
+const twin = (p, ps) => ps.find(o => o !== p && o.name === p.name);
+
+/* ---------- 머리 ---------- */
+function head(x, { loading = false } = {}) {
+  // 기준 시각이 행사 날이 아니면(행사 뒤) 날짜를 붙인다. "12.8 PICB ── 10:15 기준"이 행사 날 오전으로 읽히지 않게
+  const day = iso => `${+iso.slice(5, 7)}.${+iso.slice(8, 10)}`;
+  const otherDay = !loading && D.now.slice(0, 10) !== D.event.startsAt.slice(0, 10) ? `${day(D.now)} ` : "";
+  const time = loading ? "" : `<span class="rule" aria-hidden="true"></span><span><span class="t">${otherDay}${x.nowHm}</span> 기준</span>`;
+  const err = STATE === "error"
+    ? `<p class="status err" role="status"><span class="dot hollow" aria-hidden="true"></span>갱신 실패, 30초 뒤 다시 시도합니다</p>` : "";
+  const status = loading
+    ? `<p class="status" role="status"><span class="dot breath" aria-hidden="true"></span>불러오는 중</p>`
+    : STATE === "error" ? "" : `<p class="auto" id="auto" role="status">30초마다 자동 갱신</p>`;
+  return `
+    <header>
+      <h1 class="sr-only">운영 현황</h1>
+      <div class="top">${logo}${themeBtn}</div>
+      <div class="when">
+        <p class="when-l"><span class="ev-l">12.8 PICB</span>${time}</p>
+        <button type="button" class="tlink" id="refresh"${loading ? " disabled" : ""}><span>지금 갱신</span></button>
+      </div>
+      ${status}${err}
+    </header>`;
+}
+
+/* ---------- 계기판 ---------- */
+function gauge(x) {
+  const after = STATE === "after";
+  let big, say1;
+  if (x.resv) {
+    // p의 aria-label은 읽히지 않는 기기가 있어 보이는 숫자는 숨기고 sr-only 문장으로 읽힌다
+    big = `<p class="big"><span class="v" aria-hidden="true">${x.reservedJoined}</span><span class="of" aria-hidden="true">/ ${D.summary.reserved}</span><span class="sr-only">예약 ${D.summary.reserved}명 중 ${x.reservedJoined}명 입장</span></p>`;
+    // 큰 숫자를 다시 쓰지 않고, 숫자의 기준과 숫자가 말하지 않는 것(예약 외 포함 전체, 남은 인원)만
+    const left = D.summary.reserved - x.reservedJoined;
+    say1 = x.walkIns.length
+      ? `예약한 사람 기준입니다. 예약 없이 온 ${n(x.walkIns.length)}명까지 모두 ${n(x.joined.length)}명이 와 있습니다.`
+      : left ? `예약한 사람 기준이고, ${n(left)}명이 아직 오지 않았습니다` : `예약한 사람이 모두 왔습니다`;
+  } else {
+    big = `<p class="big"><span class="v" aria-hidden="true">${x.joined.length}</span><span class="of" aria-hidden="true">명 입장</span><span class="sr-only">${x.joined.length}명 입장</span></p>`;
+    say1 = `예약 명단 없이 입장한 사람만 셉니다`;
+  }
+  let say2;
+  const rec = x.joined.length - x.done;
+  if (after) say2 = `${n(x.done)}명 모두 6병을 마쳤습니다. 구매 클릭은 ${n(x.shopTotal)}회, 취향 카드는 저장 ${n(D.clicks.cardSave)}회와 공유 ${n(D.clicks.cardShare)}회입니다.`;
+  else if (!x.done) say2 = `${n(x.started)}명이 기록을 시작했습니다`;
+  else {
+    const going = rec - x.stalled.length;
+    say2 = x.stalled.length
+      ? `${n(x.done)}명이 6병을 모두 마쳤고 ${n(going)}명이 기록하고 있습니다. ${n(x.stalled.length)}명은 멈춰 있습니다.`
+      : `${n(x.done)}명이 6병을 모두 마쳤고 ${n(going)}명이 기록하고 있습니다`;
+  }
+
+  // 살펴볼 사람: 멈춘 사람 먼저, 그다음 아직 안 온 사람
+  const rows = [];
+  x.stalled.forEach(p => {
+    const gap = mins(x.nowHm) - mins(p.lastActiveAt);
+    rows.push(`<li class="who"><span class="nm">${who(p)}</span>
+      <span class="big-r">${n(gap)}분째</span>
+      <span class="why">${mark(nextSymbol(p), "")} 앞에서 멈춤, 마지막 활동 ${p.lastActiveAt}</span></li>`);
+  });
+  x.missing.forEach(p => {
+    const t = twin(p, x.ps);
+    // 사정 줄은 동명이인일 때만. "예약 명단에 있음"은 이 목록의 정의라 2초 읽기에 소음
+    const tw = t ? `<span class="why">같은 이름 ${esc(t.name)} ${esc(t.phoneLast4)}${t.joinedAt ? `은 ${t.joinedAt} 입장` : "도 입장 전"}</span>` : "";
+    rows.push(`<li class="who"><span class="nm">${who(p)}</span>
+      <span class="big-r">${after ? "오지 않음" : "입장 전"}</span>
+      ${tw}</li>`);
+  });
+  const watchTitle = after ? "오지 않은 사람" : "지금 살펴볼 사람";
+  const watch = rows.length
+    ? `<h2 class="watch-h">${watchTitle} ${n(rows.length)}</h2><ul>${rows.join("")}</ul>`
+    : `<h2 class="watch-h">${watchTitle}</h2><p class="calm">${after ? "예약한 사람이 모두 왔습니다" : "멈추거나 아직 오지 않은 사람이 없습니다"}</p>`;
+  const resvNote = x.resv ? "" : `<p class="note-resv">reservations 시트에 예약 명단을 붙여 넣으면 예약 대비 입장과 아직 오지 않은 사람이 보입니다</p>`;
+
+  return `
+    <section class="gauge" aria-labelledby="g-h">
+      <h2 class="sr-only" id="g-h">지금 상황</h2>
+      ${big}
+      <p class="say">${say1}</p>
+      <p class="say">${say2}</p>
+      ${resvNote}
+    </section>
+    <section class="watch">${watch}</section>`;
+}
+
+/* ---------- 펼침 구역 ---------- */
+function fold(id, name, sum, body, open) {
+  return `
+    <section class="fold${open ? " is-open" : ""}" id="f-${id}">
+      <h2><button type="button" class="f-btn" aria-expanded="${open}" aria-controls="fb-${id}">
+        <span class="f-name">${name}</span><span class="f-sum">${sum}</span>
+      </button></h2>
+      <div class="f-body" id="fb-${id}"><div class="f-in"><div class="f-pad">${body}</div></div></div>
+    </section>`;
+}
+
+function attendBody(x) {
+  const order = [...x.ps].sort((a, b) => (a.joinedAt || "99") < (b.joinedAt || "99") ? -1 : 1);
+  const tags = p => [p.isAdmin ? "관리자 본인" : "", p.reserved === false ? "예약 외" : "", p.stalled ? "멈춤" : ""].filter(Boolean).join(", ");
+  const row = p => `<li><span class="nm">${who(p)}${tags(p) ? `<span class="tag">${tags(p)}</span>` : ""}</span>
+    <span class="tm${p.joinedAt ? "" : " no"}">${p.joinedAt || "없음"}</span><span class="tm${p.lastActiveAt ? "" : " no"}">${p.lastActiveAt || "없음"}</span></li>`;
+  let out = "";
+  if (x.resv) {
+    out += `<h3 class="sub">아직 오지 않은 사람 ${n(x.missing.length)}</h3>`;
+    out += x.missing.length
+      ? `<ul class="rows simple">${x.missing.map(p => `<li><span class="nm">${who(p)}</span><span class="tm no">입장 전</span></li>`).join("")}</ul>`
+      : `<p class="empty">예약한 사람이 모두 왔습니다</p>`;
+    out += `<h3 class="sub">예약 없이 온 사람 ${n(x.walkIns.length)}</h3>`;
+    out += x.walkIns.length
+      ? `<ul class="rows simple">${x.walkIns.map(p => `<li><span class="nm">${who(p)}</span><span class="tm">${p.joinedAt}</span></li>`).join("")}</ul>`
+      : `<p class="empty">예약 없이 온 사람은 없습니다</p>`;
+  } else {
+    out += `<p class="hint" style="margin-top:8px">예약 명단이 없어 입장한 사람만 보입니다</p>`;
+  }
+  out += `<h3 class="sub">${x.resv ? "전체 명단" : "입장한 사람"} ${n(order.length)}</h3>
+    <div class="rows-head" aria-hidden="true"><span>이름과 번호 뒤 4자리</span><span>입장</span><span>마지막</span></div>
+    <ul class="rows" aria-label="명단, 이름, 번호 뒤 4자리, 입장 시각, 마지막 활동 시각">${order.map(row).join("")}</ul>`;
+  return out;
+}
+
+function recordBody(x) {
+  const order = x.joined.slice().sort((a, b) => a.recorded - b.recorded);
+  const rail = p => {
+    const cells = PRODUCTS.map((pr, i) =>
+      `${i === 3 ? '<i aria-hidden="true"></i>' : ""}<span class="${/[①-⑨]/.test(pr.symbol) ? "c " : ""}${p.ratings[pr.id] ? "on" : ""}">${pr.symbol}</span>`).join("");
+    const left = PRODUCTS.filter(pr => !p.ratings[pr.id]).map(pr => pr.symbol).join(" ");
+    return `<span class="rail6" aria-hidden="true">${cells}</span><span class="sr-only">${left ? `기록 전 ${left}` : "모두 기록"}</span>`;
+  };
+  const tag = p => p.done ? "마침" : p.stalled ? `멈춤, ${p.lastActiveAt} 이후` : p.recorded ? `${nextSymbol(p)} 차례` : "아직 기록 없음";
+  return `
+    <p class="hint" style="margin-top:8px">적게 기록한 사람부터. 밑줄 있는 기호가 기록한 병입니다.</p>
+    <ul class="prog" style="margin-top:16px">${order.map(p => `<li>
+      <span class="nm">${who(p)}<span class="tag">${tag(p)}${p.isAdmin ? ", 관리자 본인" : ""}</span></span>
+      <span class="right">${rail(p)}<span class="cnt${p.done ? " done" : ""}">${p.recorded}/6</span></span></li>`).join("")}</ul>`;
+}
+
+function resultBody(x) {
+  const open = { oil: D.groups.oil.openFor, balsamic: D.groups.balsamic.openFor };
+  return `<p class="hint" style="margin-top:8px">참석자 결과 화면과 달리 기록 수와 관계없이 6병을 모두 보여 줍니다</p>` +
+    ["oil", "balsamic"].map(g => `
+    <div class="grp">
+      <div class="grp-h"><h3>${GROUP[g]}</h3><p>결과가 열린 사람 ${n(open[g])}명</p></div>
+      ${D.products.filter(b => prodById[b.productId].group === g).map(b => {
+        const pr = prodById[b.productId], c = b.counts, tot = b.responses;
+        const bar = tot
+          ? `<div class="bar" aria-hidden="true">${[3, 2, 1].filter(k => c[k]).map(k => `<span class="v${k}" style="flex:${c[k]} 1 0px"></span>`).join("")}</div>
+             <ol class="legend" aria-label="${esc(pr.nameKo)} 선호 분포">${[3, 2, 1].map(k => `<li>${PREF[k]}<span class="n">${c[k]}</span><span class="sr-only">명</span></li>`).join("")}</ol>`
+          : `<div class="bar none" aria-hidden="true"></div><p class="empty" style="padding:8px 0 0">아직 기록이 없습니다</p>`;
+        return `<article class="pr" aria-labelledby="pr-${pr.id}">
+          <div class="pr-h"><h4 id="pr-${pr.id}">${mark(pr.symbol)}${esc(pr.nameKo)}</h4><p>${n(tot)}명 기록</p></div>${bar}</article>`;
+      }).join("")}
+    </div>`).join("");
+}
+
+function memoBody(x) {
+  const withMemo = D.products.filter(b => b.memos.length);
+  if (!withMemo.length) return `<p class="empty">아직 남긴 메모가 없습니다</p>`;
+  return `<p class="hint" style="margin-top:8px">숨긴 메모는 참석자 결과 화면에서 빠집니다. 메모를 쓴 사람의 내 기록에는 그대로 남습니다.</p>` +
+    withMemo.map(b => {
+      const pr = prodById[b.productId];
+      return `<div class="memo-pr"><h3>${mark(pr.symbol)}${esc(pr.nameKo)}</h3><ul>${b.memos.map((m, i) => `
+        <li class="memo${m.hidden ? " is-hidden" : ""}" data-memo="${pr.id}-${i}">
+          <p class="tx"><span class="flag">숨김 </span>${esc(m.text)}</p>
+          <p class="by">${esc(m.by)}<span class="l4">${esc(m.last4)}</span></p>
+          <button type="button" class="tlink act" data-hide aria-label="${m.hidden ? "다시 보이기" : "숨기기"}, ${esc(m.by)} ${esc(m.last4)}의 메모"><span>${m.hidden ? "다시 보이기" : "숨기기"}</span></button>
+        </li>`).join("")}</ul></div>`;
+    }).join("");
+}
+
+function clickBody(x) {
+  const shop = D.clicks.shop;
+  const picks = {}; x.joined.forEach(p => { if (p.homePick) picks[p.homePick] = (picks[p.homePick] || 0) + 1; });
+  const pickN = Object.values(picks).reduce((a, b) => a + b, 0);
+  const prodRows = (src) => PRODUCTS.map(pr => `<div><dt>${mark(pr.symbol)}${esc(pr.nameKo)}</dt><dd><span class="n${src[pr.id] ? "" : " zero"}">${src[pr.id] || 0}</span></dd></div>`).join("");
+  return `
+    <h3 class="sub">바나플레이스 구매 클릭 ${n(x.shopTotal)}</h3>
+    <dl class="kv">${prodRows(shop)}</dl>
+    <h3 class="sub">취향 카드</h3>
+    <dl class="kv">
+      <div><dt>이미지 저장</dt><dd><span class="n${D.clicks.cardSave ? "" : " zero"}">${D.clicks.cardSave}</span></dd></div>
+      <div><dt>공유하기</dt><dd><span class="n${D.clicks.cardShare ? "" : " zero"}">${D.clicks.cardShare}</span></dd></div>
+    </dl>
+    <h3 class="sub">집에서도 즐기고 싶은 한 병 ${pickN ? n(pickN) : ""}</h3>
+    ${pickN ? `<dl class="kv">${prodRows(picks)}</dl>` : `<p class="empty">아직 고른 사람이 없습니다. 6병을 모두 기록한 사람만 고를 수 있습니다.</p>`}`;
+}
+
+function etcBody(x) {
+  const lock = D.event.writeLockAt;
+  return `
+    <dl class="kv" style="margin-top:8px">
+      <div><dt>문자 수신 동의</dt><dd>입장 ${x.joined.length}명 중 ${n(D.summary.consentSms)}명</dd></div>
+      <div><dt>다시 온 사람<small>지난 회차에도 참석</small></dt><dd>${n(D.summary.returning)}명</dd></div>
+      <div><dt>기록 잠금</dt><dd><span class="t">${lock.slice(5, 7)}.${lock.slice(8, 10)} ${lock.slice(11, 16)}</span></dd></div>
+      <div><dt>마지막 갱신</dt><dd><span class="t">${D.now.slice(11, 19)}</span></dd></div>
+      <div><dt>자동 갱신<small>이 화면이 보일 때만</small></dt><dd><span class="t">30</span>초마다</dd></div>
+      <div><dt>서버 버전</dt><dd><span class="t">${esc(D.serverVersion)}</span></dd></div>
+    </dl>
+    <div class="lock-row">
+      <button type="button" class="tlink" id="relock"><span>이 기기에서 PIN 다시 묻기</span></button>
+      <p class="hint">휴대폰을 다른 사람에게 건넬 때 눌러 주세요</p>
+    </div>`;
+}
+
+function eventBody() {
+  return `<ul class="ev" style="margin-top:8px">${D.events.map(e => {
+    const cur = e.eventId === D.event.eventId;
+    return `<li><a href="#/e/${e.eventId}/admin"${cur ? ' aria-current="page"' : ""}><span>${esc(e.label)}</span><span>${cur ? "보는 중" : '<span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span><span class="sr-only">이 회차 보기</span>'}</span></a></li>`;
+  }).join("")}</ul>`;
+}
+
+/* ---------- 화면 ---------- */
+function renderAdmin() {
+  const x = derive();
+  const after = STATE === "after";
+  const mfold = x.hiddenN ? `${n(x.memos.length)}개, 숨김 ${n(x.hiddenN)}` : `${n(x.memos.length)}개`;
+  const homeN = x.joined.filter(p => p.homePick).length;
+  // 행사 뒤에는 집계에 쓰는 두 구역을 펼친 채로 연다
+  const html = head(x) + gauge(x) + `
+    <div class="folds" aria-labelledby="folds-h">
+      <div class="folds-h"><h2 id="folds-h">펼쳐 보기</h2><button type="button" class="tlink" id="all"><span>모두 펼치기</span></button></div>
+      ${fold("attend", "참석", x.resv ? `${n(x.joined.length)}명 입장, ${n(x.missing.length)}명 아직` : `${n(x.joined.length)}명 입장`, attendBody(x), false)}
+      ${fold("record", "기록", `${n(D.summary.records)}개, 마침 ${n(x.done)}명`, recordBody(x), false)}
+      ${fold("result", "결과 전체", `6병 분포`, resultBody(x), after)}
+      ${fold("memo", "메모", mfold, memoBody(x), false)}
+      ${fold("click", "클릭", `구매 ${n(x.shopTotal)}${homeN ? `, 한 병 ${n(homeN)}` : ""}`, clickBody(x), after)}
+      ${fold("etc", "기타", `동의 ${n(D.summary.consentSms)}, 재방문 ${n(D.summary.returning)}`, etcBody(x), false)}
+      ${fold("event", "회차", esc(D.events[0].label), eventBody(), false)}
+    </div>` + mock();
+  $("#main").innerHTML = html;
+  syncAll();
+}
+
+function renderLoading() {
+  $("#main").innerHTML = head(null, { loading: true }) + mock();
+}
+
+function renderPin() {
+  const wrong = PIN && PIN.error === "wrong", locked = PIN && PIN.error === "locked";
+  const err = wrong ? `PIN이 맞지 않습니다. ${PIN.remaining}번 더 틀리면 10분 동안 막힙니다.`
+    : locked ? `PIN을 5번 틀려 ${PIN.retryAfterMin}분 동안 막혔습니다. ${PIN.retryAfterMin}분 뒤 다시 적어 주세요.` : "";
+  $("#main").innerHTML = `
+    <div class="top">${logo}${themeBtn}</div>
+    <form class="pin" id="pin" novalidate>
+      <h1>운영 현황을 열려면<br>PIN이 필요합니다</h1>
+      <p class="lead">관리자 번호로 입장한 기기에서만 열립니다</p>
+      <div class="field">
+        <label for="pin-in">관리자 PIN 4자리</label>
+        <input id="pin-in" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"
+          placeholder="숫자 4자리"${err ? ` aria-invalid="true" aria-describedby="pin-err pin-help"` : ' aria-describedby="pin-help"'}${locked ? " disabled" : ""}${wrong ? ' value="1234"' : ""}>
+        ${err ? `<p class="err" id="pin-err" role="alert">${err}</p>` : ""}
+        <p class="help" id="pin-help">브라우저를 닫기 전까지 다시 묻지 않습니다</p>
+      </div>
+      <button type="submit" class="btn"${locked ? " disabled" : ""}>확인</button>
+    </form>` + mock();
+  const f = $("#pin"), inp = $("#pin-in");
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 4); });
+  f.addEventListener("submit", e => {
+    e.preventDefault();
+    if (inp.value.length !== 4) { toast("숫자 4자리를 적어 주세요"); inp.focus(); return; }
+    location.search = href({ state: "live" }); // 시안: 맞았다고 보고 현황으로
+  });
+}
+
+function renderEntry() {
+  $("#main").innerHTML = `
+    <header class="ent-top">${logo}<span class="r">
+      <span class="save"><span class="dot" aria-hidden="true"></span>저장됨</span>
+      <button type="button" class="tlink"><span>나가기</span></button>${themeBtn}</span></header>
+    <section class="ent">
+      <h1>한별 님의 기록</h1>
+      <p class="sum">6병 중 0병 기록</p>
+    </section>` + mock();
+}
+
+/* ---------- 시안 메모 ---------- */
+function mock() {
+  const st = [["live", "행사 중"], ["early", "막 시작"], ["after", "행사 뒤"], ["noresv", "예약 명단 없음"], ["loading", "불러오는 중"], ["error", "갱신 실패"], ["pin", "PIN"], ["pinwrong", "PIN 틀림"], ["pinlocked", "PIN 막힘"]];
+  const cur = VIEW === "entry" ? "entry" : STATE;
+  const links = st.map(([k, l]) => `<a href="${href({ state: k === "live" ? "" : k })}"${cur === k ? ' aria-current="true"' : ""}>${l}</a>`).join("")
+    + `<a href="${href({ view: "entry" })}"${cur === "entry" ? ' aria-current="true"' : ""}>진입점</a>`;
+  const entryNote = VIEW === "entry" ? `
+    <li>관리자로 입장한 기기에만 하단 탭 5번째 칸 "운영"이 생깁니다. 다른 참석자의 탭은 그대로 4칸입니다.</li>
+    <li>상단 바에 링크를 두지 않은 이유: 로고, 저장 상태, 나가기, 모드 버튼이 이미 있어 360px에서 한 줄에 들어가지 않습니다. 탭은 어느 화면에서든 한 번에 닿습니다.</li>
+    <li>운영 칸은 왼쪽 1px 세로선으로 참석자 탭과 나뉩니다(기호 레일의 오일과 발사믹 구분선과 같은 언어). 처음 누르면 PIN을 묻고, 브라우저를 닫기 전까지 다시 묻지 않습니다.</li>
+    <li>관리자 화면의 나가기는 다른 탭을 누르는 것입니다. 휴대폰을 남에게 건넬 때는 기타 구역의 "이 기기에서 PIN 다시 묻기".</li>` : `
+    <li>위(계기판)는 행사 중에 봅니다. 큰 숫자 하나, 상황을 말하는 두 문장, 지금 살펴볼 사람.</li>
+    <li>아래(펼쳐 보기)는 행사 뒤 집계 때 읽습니다. 행사 뒤 상태에서는 결과 전체와 클릭을 펼친 채로 엽니다.</li>
+    <li>동명이인 홍길동은 번호 뒤 4자리(0001, 0011)로만 나뉩니다. 전체 번호는 화면과 응답 어디에도 없습니다.</li>
+    <li>숨기기는 시안에서도 눌러 볼 수 있습니다(서지혜 0009의 메모가 숨김 상태).</li>`;
+  return `
+    <aside class="mock" aria-label="시안 메모">
+      <h2>시안 B 메모</h2>
+      <ul>${entryNote}</ul>
+      <nav aria-label="시안 상태">${links}</nav>
+    </aside>`;
+}
+
+/* ---------- 동작 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+function setOpen(sec, open) {
+  sec.classList.toggle("is-open", open);
+  sec.querySelector(".f-btn").setAttribute("aria-expanded", open);
+}
+function syncAll() {
+  const all = $("#all"); if (!all) return;
+  const allOpen = [...document.querySelectorAll(".fold")].every(s => s.classList.contains("is-open"));
+  all.querySelector("span").textContent = allOpen ? "모두 접기" : "모두 펼치기";
+}
+document.addEventListener("click", e => {
+  const fb = e.target.closest(".f-btn");
+  if (fb) { const s = fb.closest(".fold"); setOpen(s, !s.classList.contains("is-open")); syncAll(); return; }
+  if (e.target.closest("#all")) {
+    const folds = [...document.querySelectorAll(".fold")];
+    const open = !folds.every(s => s.classList.contains("is-open"));
+    folds.forEach(s => setOpen(s, open)); syncAll(); return;
+  }
+  const hb = e.target.closest("[data-hide]");
+  if (hb) {
+    const li = hb.closest(".memo"), hide = !li.classList.contains("is-hidden");
+    li.classList.toggle("is-hidden", hide);
+    const label = hide ? "다시 보이기" : "숨기기";
+    hb.querySelector("span").textContent = label;
+    hb.setAttribute("aria-label", hb.getAttribute("aria-label").replace(/^[^,]+/, label));
+    toast(hide ? "메모를 숨겼습니다" : "메모를 다시 보이게 했습니다");
+    return;
+  }
+  if (e.target.closest("#refresh")) {
+    const a = $("#auto"); if (!a) return;
+    a.innerHTML = `<span class="dot breath" aria-hidden="true"></span>갱신 중`;
+    setTimeout(() => { a.textContent = "30초마다 자동 갱신"; }, 900);
+    return;
+  }
+  if (e.target.closest("#relock")) { toast("다음에 운영 칸을 누르면 PIN을 묻습니다"); return; }
+  const a = e.target.closest('a[href^="#/"]');
+  if (a) { e.preventDefault(); toast(`시안에서는 이동하지 않습니다 (${a.getAttribute("href")})`); }
+});
+
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-theme-toggle]")) setTheme(root.dataset.theme === "light" ? "dark" : "light"); });
+
+/* ---------- 시작 ---------- */
+/* 진입점 보기는 가장 긴 결과 부제("오일 3종 뒤")로 5칸 폭을 확인한다 */
+if (VIEW === "entry") { tabs("records", "오일 3종 뒤"); renderEntry(); }
+else {
+  tabs("admin");
+  if (STATE === "pin" || STATE === "pinwrong" || STATE === "pinlocked") renderPin();
+  else if (STATE === "loading" || !D) renderLoading();
+  else renderAdmin();
+}
+</script>
+</body>
+</html>

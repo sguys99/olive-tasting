@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<title>관리자 페이지 3안 비교</title>
+<meta name="description" content="VANAPLACE 시음 노트 관리자 페이지 3안 비교 (선택 5)">
+<script>
+  /* 서체: 저장소에서는 ../../../public/fonts/, 배포(dist/mockups/admin/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<style>
+/* 비교 페이지: 캔들라이트 라이트 토큰(DESIGN.md 2.2)으로 조용하게. 시안 자체가 주인공 */
+:root {
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42; --brown: #6d5e5c;
+  --line: #dcd1bf; --line-2: #797d58; --gold: #a87700; --sel: #cccfab;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", sans-serif;
+  --g: 24px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--f-ko); font-size: 16px; line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--sel); color: var(--ink); }
+h1, h2, h3, p, ul, figure { margin: 0; }
+ul { padding-left: 20px; }
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 48px var(--g) 64px; }
+
+.head { max-width: 640px; }
+.when { font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 15px; letter-spacing: .02em; color: var(--brown); }
+h1 { margin-top: 16px; font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
+h1 b { font-weight: 500; }
+.lead { margin-top: 20px; color: var(--muted); max-width: 36em; text-wrap: pretty; }
+
+.pick { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 720px; }
+.pick h2 { display: flex; align-items: center; gap: 12px; font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.pick h2 i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.pick ul { margin-top: 12px; }
+.pick li + li { margin-top: 4px; }
+
+.opts { display: grid; gap: 64px; margin-top: 64px; }
+@media (min-width: 960px) { .opts { grid-template-columns: repeat(3, 1fr); gap: 40px; } }
+.opt { border-top: 1px solid var(--line); padding-top: 20px; }
+.opt-h { display: flex; align-items: baseline; gap: 16px; }
+.opt-h .k { font-size: 30px; line-height: 1; font-weight: 300; color: var(--ink); }
+.opt-h h2 { font-size: 21px; line-height: 1.4; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.opt-one { margin-top: 12px; color: var(--text); }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+.shots img { display: block; width: 100%; height: auto; aspect-ratio: 390 / 844; border: 1px solid var(--line); background: var(--bg-2); }
+.shots figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: 15px; color: var(--text); text-decoration: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) left calc(100% - 9px) / 100% 1px no-repeat; }
+.open:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
+.open .arr { font-weight: 300; }
+.opt h3 { margin-top: 24px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.opt ul { margin-top: 8px; font-size: 15px; line-height: 1.6; }
+.opt li + li { margin-top: 4px; }
+
+.review { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 820px; }
+.review h2 { font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.review h3 { margin-top: 32px; font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--muted); }
+.review > p { margin-top: 8px; font-size: 15px; color: var(--muted); max-width: 40em; }
+.rv { display: grid; gap: 16px; margin-top: 12px; }
+.rv div { padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.6; }
+.rv b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.tbl { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.tbl th, .tbl td { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tbl thead th { font-weight: 500; color: var(--muted); }
+.tbl tbody th { font-weight: 400; color: var(--muted); }
+.tbl .n { font-family: var(--f-en); font-variation-settings: "wdth" 90; font-feature-settings: "tnum"; color: var(--ink); }
+.tbl small { display: block; font-size: 13px; color: var(--muted); }
+.tw { overflow-x: auto; }
+.how { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); max-width: 720px; font-size: 15px; color: var(--muted); }
+.how h2 { font-size: 15px; font-weight: 500; color: var(--muted); }
+.how ul { margin-top: 8px; }
+code { font-family: var(--f-en); font-size: 14px; color: var(--text); }
+.st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 760px; }
+.st img { display: block; width: 100%; height: auto; aspect-ratio: 390 / 844; border: 1px solid var(--line); background: var(--bg-2); }
+.st figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; max-width: 900px; align-items: start; }
+.cards img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--bg-2); }
+.cards figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.card-one { margin-top: 20px; }
+.st img.is-card { aspect-ratio: auto; }
+.card-one img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--bg-2); }
+.card-one figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.shots img.w2 { aspect-ratio: 390 / 844; }
+.fulls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; max-width: 900px; align-items: start; }
+.fulls img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--bg-2); }
+.fulls figcaption { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <p class="when">12.8 TUE PICB &nbsp;/&nbsp; 선택 5</p>
+    <h1>관리자 페이지 <b>세 가지 방향</b></h1>
+    <p class="lead">관리자 번호와 PIN으로 들어온 기기에만 하단 탭 다섯째 칸 "운영"이 생깁니다. 세 시안 모두 같은 가짜 데이터(예약 12명, 예약 외 1명, 동명이인, 멈춘 사람, 숨긴 메모)를 씁니다. 차이는 행사 중 첫 화면이 무엇을 먼저 보여 주느냐입니다. 상태는 각 시안 주소에 <code>?state=live|early|after|noresv|pin|pinwrong|pinlocked|loading|error</code>, 진입점은 <code>?view=entry</code>.</p>
+  </header>
+  <section class="pick" aria-labelledby="pick-h">
+    <h2 id="pick-h"><i aria-hidden="true"></i>추천: A 운영 일지</h2>
+    <ul>
+      <li>행사 중 관리자가 할 일은 "멈춘 사람에게 가서 돕기, 안 온 사람 확인"입니다. 세 안 중 이름이 가장 먼저, 가장 크게 읽히고 갱신해도 줄이 움직이지 않습니다.</li>
+      <li>구현이 가장 작아 12/6 컷오프 안에 서버와 함께 끝낼 여유가 큽니다. 행사 뒤 집계는 시트가 원천이라 긴 스크롤의 비용이 작습니다.</li>
+      <li>숫자로 상황을 먼저 보고 싶다면 B, 브랜드다운 한 장면을 원하면 C가 대안입니다.</li>
+    </ul>
+  </section>
+  <div class="opts">
+    <section class="opt" aria-labelledby="a-h">
+      <div class="opt-h"><span class="k" aria-hidden="true">A</span><h2 id="a-h">운영 일지</h2></div>
+      <p class="opt-one">명단 한 장이 주인공입니다. 사람 한 줄에 입장 시각, 이름과 번호 뒤 4자리, 상태, n/6. 줄은 입장 순서로 고정돼 30초 갱신에도 자리가 바뀌지 않습니다. 머리 아래 예외 줄에 멈춘 사람과 미입장 이름이 바로 보이고, 줄을 누르면 그 사람의 기록이 펼쳐집니다.</p>
+      <div class="shots"><figure><img src="shots/a-1-default.webp" width="390" height="844" alt="A 시안 행사 중" loading="lazy"><figcaption>행사 중</figcaption></figure><figure><img src="shots/a-3-open.webp" width="390" height="844" alt="A 시안 줄 펼침, 숨긴 메모" loading="lazy"><figcaption>줄 펼침, 숨긴 메모</figcaption></figure><figure><img src="shots/a-6-entry.webp" width="390" height="844" alt="A 시안 진입: 운영 탭" loading="lazy"><figcaption>진입: 운영 탭</figcaption></figure></div>
+      <a class="open" href="a.html">A 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      <h3>장점</h3><ul><li>"누가 멈췄나, 누가 안 왔나"가 첫 화면 이름으로 2초 안에 읽힙니다.</li><li>손 밑의 줄이 갱신해도 그대로라 행사 중 조작이 안정적입니다.</li><li>결과, 내 기록과 같은 괘선과 숫자라 별도 도구처럼 보이지 않고 구현이 가장 작습니다.</li></ul>
+      <h3>단점</h3><ul><li>제품별 결과, 클릭, 메모가 명단 아래라 행사 뒤 집계 때 스크롤이 깁니다(약 3,700px).</li><li>12명 규모 전제. 50명이면 예외 줄과 거름 줄만으로 부족합니다.</li></ul>
+      <h3>교차 검수</h3><ul><li>impeccable critique 28 → 31/40, 반영 6건(예외 줄 신설, 멈춤 15px, 읽기 순서, 문구), 기각 4건</li></ul>
+    </section>
+    <section class="opt" aria-labelledby="b-h">
+      <div class="opt-h"><span class="k" aria-hidden="true">B</span><h2 id="b-h">계기판과 펼침</h2></div>
+      <p class="opt-one">맨 위 큰 숫자 "10 / 12"와 상황을 말하는 두 문장, "지금 살펴볼 사람"(멈춤, 미입장). 그 아래 참석, 기록, 결과 전체, 메모, 클릭, 기타, 회차 일곱 구역을 하나씩 펼칩니다. 행사 뒤에는 결과와 클릭을 펼친 채 엽니다.</p>
+      <div class="shots"><figure><img src="shots/b-1-default.webp" width="390" height="844" alt="B 시안 행사 중" loading="lazy"><figcaption>행사 중</figcaption></figure><figure><img src="shots/b-3-after.webp" width="390" height="844" alt="B 시안 행사 뒤" loading="lazy"><figcaption>행사 뒤</figcaption></figure><figure><img src="shots/b-4-pinwrong.webp" width="390" height="844" alt="B 시안 PIN 틀림" loading="lazy"><figcaption>PIN 틀림</figcaption></figure></div>
+      <a class="open" href="b.html">B 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      <h3>장점</h3><ul><li>행사 중에는 첫 화면만 보면 됩니다. 숫자를 문장으로 풀어 상황이 바로 이해됩니다.</li><li>행사 뒤 집계까지 한 화면에서 끝납니다.</li></ul>
+      <h3>단점</h3><ul><li>첫 화면에 아래 구역이 있다는 단서가 약합니다.</li><li>한 사람을 따라가려면 참석, 기록 두 구역을 열어야 합니다.</li></ul>
+      <h3>교차 검수</h3><ul><li>impeccable critique 29/40 + hallmark audit, 반영 7건(읽기용 문장, 행사 뒤 날짜, 제목 크기, 서체), 기각 6건</li></ul>
+    </section>
+    <section class="opt" aria-labelledby="c-h">
+      <div class="opt-h"><span class="k" aria-hidden="true">C</span><h2 id="c-h">오늘의 테이블</h2></div>
+      <p class="opt-one">세로로 긴 테이블에 예약 순서대로 13자리. 점 하나가 잔 하나로 기록한 병 수만큼 아래에서 채워지고, 점선 원은 미입장입니다. 자리를 누르면 그 사람의 기록, 그 아래로 결과 전체(결과 화면 막대 그대로), 메모, 클릭 장부가 이어집니다.</p>
+      <div class="shots"><figure><img src="shots/c-1-default.webp" width="390" height="844" alt="C 시안 행사 중" loading="lazy"><figcaption>행사 중</figcaption></figure><figure><img src="shots/c-3-who.webp" width="390" height="844" alt="C 시안 자리 누름" loading="lazy"><figcaption>자리 누름</figcaption></figure><figure><img src="shots/c-7-memo.webp" width="390" height="844" alt="C 시안 메모 숨김" loading="lazy"><figcaption>메모 숨김</figcaption></figure></div>
+      <a class="open" href="c.html">C 시안 열기 <span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      <h3>장점</h3><ul><li>테이블 전체가 한 장면이라 빈자리와 진행이 숫자 없이 보입니다.</li><li>결과 화면과 같은 가족이라 가장 브랜드답습니다.</li></ul>
+      <h3>단점</h3><ul><li>채움 6단계가 한 단계 약 3px라 결국 n/6 글자에 기댑니다. 멈춤은 점으로 표현되지 않습니다.</li><li>예약이 20명을 넘으면 테이블이 첫 화면을 넘어갑니다.</li></ul>
+      <h3>교차 검수</h3><ul><li>hallmark audit, 반영 3건(멈춤 글자 강조, 멈춤과 미입장 이름 줄 신설), 기각 13건</li></ul>
+    </section>
+  </div>
+  <section class="how" aria-labelledby="how-h">
+    <h2 id="how-h">보는 법</h2>
+    <ul><li>휴대폰으로 열어 밝기를 낮추고 비교해 주세요. 데이터는 모두 가짜 값입니다.</li><li>브리프(a.md, b.md, c.md) 6절에 교차 검수의 기각 사유와 사용자 판단 항목이 있습니다.</li></ul>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="ko" data-type="place">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1d14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script>
+  /* 모드: OS 설정과 무관하게 기본 어둡게. 고른 값은 vp-theme에 저장, ?theme=light|dark는 저장 없이 강제(스크린샷용) */
+  (function () {
+    var h = document.documentElement, t = 'dark', q = new URLSearchParams(location.search);
+    try { var s = localStorage.getItem('vp-theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var f = q.get('theme'); if (f === 'light' || f === 'dark') t = f;
+    h.setAttribute('data-theme', t);
+    if (t === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#f9f1e8';
+    }
+    if (q.has('static') || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('is-static');
+  })();
+  /* 서체: public/fonts/의 자체 호스팅 파일 (DESIGN.md 3.1)
+     저장소에서 열면 design/mockups/places/ → ../../../public/fonts/, 배포(dist/mockups/places/)에서는 ../../fonts/ */
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    /* 서브셋에 없는 글자(레스토랑 이름 등)는 Plex 조각이 같은 모양으로 그린다. 첫 화면을 막지 않게 load 뒤 */
+    addEventListener('load', function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'plex-kr/plex-kr.css'; document.head.appendChild(l);
+    });
+  })();
+</script>
+<script src="map-data.js"></script>
+<title>레스토랑 B, 한강 노선도</title>
+<meta name="description" content="협업 레스토랑 페이지 시안 B. 한강을 가로축으로 두고 레스토랑 6곳을 서쪽부터 노선도의 정거장처럼 잇는다. 정거장 이름이 곧 네이버 지도로 가는 목록이다.">
+<style>
+/* =========================================================
+   레스토랑 B: 한강 노선도
+   - 지형 대신 노선도. 노선 하나가 서쪽(위)에서 동쪽(아래)으로 6곳을 잇고, 한강(실제 물길을 납작하게 줄인 띠)을
+     화면 폭 전체로 가로질러 강북 5곳과 강남 1곳을 가른다. 정거장 이름 줄이 곧 목록이고 네이버 지도 링크
+   - 정거장 점의 가로 자리는 경도 순서를 8px 단계로 줄인 값. 아래로 갈수록 오른쪽(동쪽)으로 45도씩 꺾인다
+   - 확인된 회차(10월 쎄떼, 12월 8일 PICB)는 노선 왼쪽의 가는 ink 호 하나로 잇는다. 오늘 정거장만 ink 점 + 고리(바닥 빛은 목록 줄 사이에 떠 보여 뺐다)
+   - 토큰은 DESIGN.md 그대로. 새 상수는 b.md "DESIGN.md 확장 제안"
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #1c1d14; --bg-2: #25261b; --ink: #f9f1e8; --text: #e2d8c9; --muted: #b3ae92; --brown: #bba692;
+  --dim: #9b977d; --line: #3a3b2d; --line-2: #6f705d; --floor: #4a4733; --shade: #0e0f09;
+  --gold: #eaaf06; --warn: #e8a184; --sel: #6f705d;
+  --wash-1: rgba(249, 241, 232, .04); --wash-2: rgba(249, 241, 232, .07);
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --g: 24px; --tab-h: 64px; --tab-line-w: 28px; --when-rule-w: 28px; --logo-w: 96px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --chrome-top: calc(16px + var(--safe-t));
+  --ease-light: cubic-bezier(.33, 0, .2, 1); --ease-out: cubic-bezier(.19, 1, .22, 1);
+  --t-press: 120ms; --t-fast: 180ms; --t-base: 240ms; --t-theme: 260ms; --t-view: 360ms;
+  /* 새 컴포넌트 상수 (b.md 확장 제안) */
+  --river: var(--bg-2);       /* 한강 띠 면. 라이트는 stage */
+  --route-w: 2px;             /* 노선 굵기 */
+  --lane-w: 64px;             /* 노선 칸 */
+  --stop-min-h: 72px;         /* 정거장 줄 */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42;
+  --brown: #6d5e5c; --dim: #69654f; --line: #dcd1bf; --line-2: #797d58; --floor: #d8cab2; --shade: #a4977d;
+  --gold: #a87700; --warn: #a3472a; --sel: #cccfab;
+  --wash-1: rgba(44, 45, 8, .04); --wash-2: rgba(44, 45, 8, .07);
+  --river: #ece2d2;
+}
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--t-theme) var(--ease-light), color var(--t-theme) var(--ease-light),
+              border-color var(--t-theme) var(--ease-light), fill var(--t-theme) ease, stroke var(--t-theme) ease !important;
+}
+.is-static *, .is-static *::before, .is-static *::after { animation: none !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; caret-color: var(--ink); scrollbar-color: var(--line-2) var(--bg); }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font-family: var(--f-ko); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+h1, h2, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+img, svg { display: block; }
+::selection { background: var(--sel); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--bg-2); color: var(--ink); padding: 12px 16px; text-decoration: none; font-size: 14px; }
+.skip-link:focus { top: calc(12px + var(--safe-t)); }
+.app { max-width: 430px; margin: 0 auto; min-height: 100svh; position: relative; }
+.fixed-w { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 430px; z-index: 20; }
+.arr { font-family: var(--f-ko); font-weight: 300; }
+[hidden] { display: none !important; }
+
+/* ---------- 머리 (5.2, 5.3): 입장한 사람은 닫기(온 화면으로), 안 한 사람은 로고 ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: var(--chrome-top) var(--g) 0; }
+.top-logo { width: var(--logo-w); height: auto; }
+:root:not([data-theme="light"]) .only-light, :root[data-theme="light"] .only-dark { display: none; }
+.close { min-height: 44px; display: inline-flex; align-items: center; gap: 12px; margin-left: -4px; padding: 0 4px; font-size: 15px; color: var(--text); text-decoration: none; transition: color var(--t-fast) ease; }
+.close:hover { color: var(--ink); }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.theme-btn { display: inline-grid; min-height: 44px; min-width: 44px; padding: 0 4px; margin-right: -4px; font-size: 14px; color: var(--muted); transition: color var(--t-fast) ease; }
+.theme-btn:hover, .theme-btn:active { color: var(--ink); }
+.theme-btn .face { grid-area: 1 / 1; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 130ms var(--ease-light) 130ms, visibility 0s 130ms; }
+.theme-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .theme-btn .f-dark, :root[data-theme="light"] .theme-btn .f-light {
+  opacity: 0; visibility: hidden; transition: opacity 130ms var(--ease-light), visibility 0s 130ms;
+}
+
+/* 화면 전환: 본문 불투명도만 t-view (7.4). 노선, 점에는 등장 연출 없음 */
+main { padding: 0 var(--g) calc(var(--tab-h) + 32px + var(--safe-b)); animation: view var(--t-view) var(--ease-light) both; }
+.is-guest main { padding-bottom: calc(48px + var(--safe-b)); }
+@keyframes view { from { opacity: 0; } }
+
+.intro { padding-top: 32px; }
+.intro h1 { font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); }
+.intro .lead { margin-top: 12px; max-width: 30ch; font-size: 16px; line-height: 1.65; color: var(--muted); }
+
+/* ---------- 노선도: 정거장 줄(목록) + 위에 얹는 SVG(노선, 점, 한강) ---------- */
+.map { position: relative; margin-top: 40px; }
+.map > svg { position: absolute; top: 0; left: calc(var(--g) * -1); width: calc(100% + var(--g) * 2); pointer-events: none; overflow: visible; }
+.map svg .route { fill: none; stroke: var(--line-2); stroke-width: var(--route-w); stroke-linejoin: round; stroke-linecap: round; }
+.map svg .trace { fill: none; stroke: var(--ink); stroke-width: 1; stroke-linecap: round; }
+.map svg .bank { fill: none; stroke: var(--line); stroke-linejoin: round; stroke-linecap: round; }
+.map svg .water { fill: none; stroke: var(--river); stroke-linejoin: round; stroke-linecap: round; }
+.map svg .river-name { font-family: var(--f-ko); font-size: 13px; fill: var(--muted); }
+/* 점: 기본은 속 빈 line-2 고리, 시음회가 열렸던 곳은 text로 채움, 오늘은 ink 점 + 고리 */
+.map svg .dot { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.5; transition: fill var(--t-fast) ease, stroke var(--t-fast) ease; }
+.map svg .dot.held { fill: var(--text); stroke: var(--text); }
+.map svg .dot.today { fill: var(--ink); stroke: var(--ink); }
+.map svg .ring { fill: none; stroke: var(--ink); stroke-width: 1; }
+/* 줄에 손가락, 포커스가 오면 그 정거장 점이 ink (점과 목록 행 연동, t-fast) */
+.map svg .dot.is-hot { fill: var(--ink); stroke: var(--ink); }
+
+.side + .side { margin-top: 0; }
+.stop { position: relative; }
+.stop a {
+  position: relative; z-index: 1; display: grid; grid-template-columns: var(--lane-w) minmax(0, 1fr) 32px; align-items: start;
+  min-height: var(--stop-min-h); padding: 12px 0 16px; margin: 0 calc(var(--g) * -1); padding-left: var(--g); padding-right: var(--g);
+  text-decoration: none; color: inherit; transition: background-color var(--t-fast) ease;
+}
+.stop a:hover { background: var(--wash-1); }
+.stop a:active { background: var(--wash-2); }
+.stop a:focus-visible { outline-offset: -2px; }
+.stop .body { grid-column: 2; }
+.stop .nm { display: block; font-size: 21px; line-height: 1.5; font-weight: 400; letter-spacing: -.02em; color: var(--ink); }
+.stop .meta { display: block; margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.stop .meta .when { color: var(--text); }
+.stop .meta b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.stop .arr { grid-column: 3; justify-self: end; font-size: 19px; line-height: 29px; color: var(--muted); transition: transform var(--t-fast) var(--ease-out), color var(--t-fast) ease; }
+.stop a:hover .arr { color: var(--ink); transform: translateX(3px); }
+
+/* 한강 줄: 높이만 잡는다. 물길과 이름은 SVG가 그린다 */
+.river-row { height: 88px; }
+
+.foot { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--muted); }
+.foot .out { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; color: var(--text); text-decoration: none; }
+.foot .out span:first-child { border-bottom: 1px solid var(--line-2); padding-bottom: 2px; transition: border-color var(--t-fast) ease; }
+.foot .out:hover span:first-child { border-bottom-color: var(--ink); }
+.foot .out .arr { transition: transform var(--t-fast) var(--ease-out); }
+.foot .out:hover .arr { transform: translateX(3px); }
+
+/* ---------- ?view=entry: 내 기록(또는 결과) 맨 아래에 붙는 진입 블록 ---------- */
+.entry-view .top { display: none; }
+.entry-view main { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100svh; }
+.mock-note { display: none; margin: 0 calc(var(--g) * -1); padding: 12px var(--g); background: var(--bg-2); font-size: 13px; line-height: 1.5; color: var(--brown); }
+.mock-note b { font-weight: 500; color: var(--ink); margin-right: 8px; }
+.entry-view .mock-note { display: block; position: absolute; top: 0; left: 0; right: 0; margin: 0; }
+.consent { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+.consent .box { width: 22px; height: 22px; margin-top: 2px; border: 1px solid var(--line-2); display: grid; place-items: center; }
+.consent .box svg { width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.consent b { display: block; font-size: 15px; line-height: 1.5; font-weight: 400; color: var(--text); }
+.consent span { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.entry { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
+.entry h2 { font-size: 17px; line-height: 1.5; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.entry .mini { margin-top: 20px; width: 100%; height: auto; overflow: visible; }
+.entry .mini .route { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-linejoin: round; }
+.entry .mini .bank { fill: none; stroke: var(--line); stroke-width: 12; stroke-linecap: butt; stroke-linejoin: round; }
+.entry .mini .water { fill: none; stroke: var(--river); stroke-width: 10; stroke-linecap: butt; stroke-linejoin: round; }
+.entry .mini .dot { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.5; }
+.entry .mini .dot.held { fill: var(--text); stroke: var(--text); }
+.entry .mini .dot.today { fill: var(--ink); stroke: var(--ink); }
+.entry .mini .ring { fill: none; stroke: var(--ink); stroke-width: 1; }
+.entry .mini text { font-family: var(--f-ko); font-size: 13px; fill: var(--text); }
+.entry .link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--text); text-decoration: none; }
+.entry .link span:first-child { border-bottom: 1px solid var(--line-2); padding-bottom: 2px; transition: border-color var(--t-fast) ease; }
+.entry .link:hover span:first-child { border-bottom-color: var(--ink); }
+.entry .link .arr { transition: transform var(--t-fast) var(--ease-out); }
+.entry .link:hover .arr { transform: translateX(3px); }
+
+/* ---------- 하단 탭 4칸 (5.10). 입장한 사람만 ---------- */
+.tabs { bottom: 0; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: var(--safe-b); }
+.tabs > div { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tab-h); }
+.tab { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1.5; color: var(--muted); text-decoration: none; transition: color var(--t-fast) ease; }
+.tab:hover { color: var(--ink); }
+.tab::before { content: ""; position: absolute; top: -1px; left: 50%; width: var(--tab-line-w); height: 1px; background: var(--ink); transform: translateX(-50%); opacity: 0; }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"]::before { opacity: 1; }
+.tab .lab { position: relative; }
+.tab .sub { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--dim); }
+.tab[aria-current="page"] .sub { color: var(--muted); }
+.tab:focus-visible { outline-offset: -2px; }
+
+/* ---------- 토스트 (5.11) ---------- */
+.toast {
+  bottom: calc(var(--tab-h) + 12px + var(--safe-b)); left: var(--g); right: var(--g); max-width: calc(430px - 48px);
+  padding: 12px 16px; background: var(--bg-2); color: var(--text); font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--t-base) ease, transform var(--t-base) var(--ease-out);
+}
+.is-guest .toast { bottom: calc(16px + var(--safe-b)); }
+.toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- 시안 메모 (본문 아래, 제품 화면 아님. ?static이면 숨김) ---------- */
+.mock { margin: 64px calc(var(--g) * -1) 0; padding: 20px var(--g) 24px; background: var(--bg-2); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mock h2 { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.mock ul { margin: 8px 0 0; padding-left: 16px; list-style: disc; }
+.mock li + li { margin-top: 4px; }
+.mock nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; }
+.mock nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
+.is-static .mock { display: none; }
+.entry-view .mock { order: -1; margin-top: 0; margin-bottom: auto; }
+</style>
+</head>
+<body>
+<!-- kind: place 목록(시음회 웹앱 안의 한 화면). 확정 DESIGN.md 토큰만. 스킬의 deal(팔레트, 서체, 히어로, 모먼트), 사진, 히어로 등장은 프로젝트 제약으로 건너뜀(b.md)
+     picture: 사진 대신 노선도 그래픽(한강 물길은 통계청 2013 경계에서 뽑은 실제 모양을 납작하게) | moment: 없음(연출 포인트 4곳 밖) -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="top">
+    <a class="close only-member" id="close" href="#/e/20261208-picb/results">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg><span id="close-label">결과로</span>
+    </a>
+    <span class="only-guest">
+      <img class="top-logo only-dark" src="../assets/logo-light.webp" width="861" height="126" alt="VANAPLACE">
+      <img class="top-logo only-light" src="../assets/logo-dark.webp" width="861" height="126" alt="VANAPLACE" loading="lazy">
+    </span>
+    <button type="button" class="theme-btn" data-theme-toggle>
+      <span class="face f-light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.9M8 12.9v1.9M1.2 8h1.9M12.9 8h1.9M3.2 3.2l1.35 1.35M11.45 11.45l1.35 1.35M3.2 12.8l1.35-1.35M11.45 4.55l1.35-1.35"/></svg><span>밝게</span><span class="sr-only"> 보기</span></span>
+      <span class="face f-dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6z"/></svg><span>어둡게</span><span class="sr-only"> 보기</span></span>
+    </button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- 레스토랑 페이지 -->
+    <div id="page">
+      <header class="intro">
+        <h1>시음회가 열리는 곳</h1>
+        <p class="lead">VANAPLACE와 함께하는 레스토랑 6곳입니다. 이름을 누르면 네이버 지도가 열립니다.</p>
+      </header>
+
+      <div class="map" id="map">
+        <svg id="map-svg" aria-hidden="true"></svg>
+        <section class="side" aria-labelledby="h-north">
+          <h2 class="sr-only" id="h-north"></h2>
+          <ol id="north"></ol>
+        </section>
+        <div class="river-row" id="river-row" aria-hidden="true"></div>
+        <section class="side" aria-labelledby="h-south">
+          <h2 class="sr-only" id="h-south"></h2>
+          <ol id="south"></ol>
+        </section>
+      </div>
+
+      <div class="foot">
+        <p>노선도라 거리와 방향이 실제와 다릅니다. 길은 네이버 지도에서 확인해 주세요.</p>
+        <a class="out only-guest" href="https://vanaplace.com/" target="_blank" rel="noopener"><span>VANAPLACE 둘러보기</span><span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span><span class="sr-only">, 새 탭에서 열림</span></a>
+      </div>
+    </div>
+
+    <!-- ?view=entry: 내 기록 맨 아래(결과 맨 아래도 같은 블록) -->
+    <div id="entry-view" hidden>
+      <p class="mock-note" aria-hidden="true"><b>진입 블록</b>내 기록 맨 아래까지 내린 모양. 결과 맨 아래도 같은 블록</p>
+      <div class="consent" aria-hidden="true">
+        <span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>
+        <div><b>문자 수신 동의</b><span>레시피, 다음 회차 시음회 안내</span></div>
+      </div>
+      <section class="entry" aria-labelledby="entry-h">
+        <h2 id="entry-h">시음회가 열리는 곳</h2>
+        <svg class="mini" id="mini" viewBox="0 0 342 76" aria-hidden="true"></svg>
+        <a class="link" href="#/e/20261208-picb/places"><span>협업 레스토랑 6곳 보기</span><span class="arr" aria-hidden="true">&#x2192;&#xFE0E;</span></a>
+      </section>
+    </div>
+
+    <aside class="mock" aria-label="시안 메모">
+      <h2>시안 B 메모</h2>
+      <ul id="mock-list">
+        <li>정거장 줄을 누르면 실제 네이버 지도가 새 탭으로 열립니다(단축 링크).</li>
+        <li>점의 가로 자리는 경도 순서, 강 위아래는 실제 남북입니다. 노선 왼쪽 가는 호는 확인된 두 회차(10월 쎄떼, 12월 8일 PICB)를 잇습니다.</li>
+      </ul>
+      <nav aria-label="시안 상태">
+        <a href="?">12/8 당일</a><a href="?state=after&amp;from=records">행사 뒤</a><a href="?guest">입장 전(공유 링크)</a><a href="?view=entry">진입 블록</a><a href="?view=entry&amp;state=after">진입 블록, 행사 뒤</a>
+      </nav>
+    </aside>
+  </main>
+
+  <nav class="tabs fixed-w only-member" aria-label="하단 메뉴">
+    <div>
+      <a class="tab" href="#/e/20261208-picb/tasting">시음</a>
+      <a class="tab" href="#/e/20261208-picb/course">코스</a>
+      <a class="tab" data-tab="results" href="#/e/20261208-picb/results"><span class="lab" aria-hidden="true">결과<span class="sub">열림</span></span><span class="sr-only">결과, 열림</span></a>
+      <a class="tab" data-tab="records" href="#/e/20261208-picb/records">내 기록</a>
+    </div>
+  </nav>
+  <p class="toast fixed-w" id="toast" role="status"></p>
+</div>
+
+<script>
+/* 데이터: map-data.js(window.PLACES_DATA) 읽기만. 구현 때 src/content/places.json
+   - 정거장 순서: 경도(서→동). 강 북남: 같은 투영 좌표(x, y)에서 그 x의 한강선 y와 비교
+   - 회차: rounds. 오늘(today)은 ?state=default일 때만 */
+const D = window.PLACES_DATA;
+const $ = s => document.querySelector(s);
+const root = document.documentElement;
+const q = new URLSearchParams(location.search);
+const STATE = q.get("state") === "after" ? "after" : "default";
+const GUEST = q.has("guest");
+const VIEW = q.get("view") === "entry" ? "entry" : "page";
+const FROM = q.get("from") === "records" ? "records" : (q.get("from") === "results" ? "results" : (STATE === "after" ? "records" : "results"));
+const calm = () => root.classList.contains("is-static");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SVGNS = "http://www.w3.org/2000/svg";
+
+/* ---------- 입장 여부, 온 화면 ---------- */
+if (GUEST && VIEW === "page") root.classList.add("is-guest");
+document.querySelectorAll(".only-member").forEach(el => { el.hidden = root.classList.contains("is-guest"); });
+document.querySelectorAll(".only-guest").forEach(el => { el.hidden = !root.classList.contains("is-guest"); });
+$("#close").href = `#/e/20261208-picb/${FROM}`;
+$("#close-label").textContent = FROM === "records" ? "내 기록으로" : "결과로";
+document.querySelector(`.tab[data-tab="${VIEW === "entry" ? "records" : FROM}"]`).setAttribute("aria-current", "page");
+
+/* ---------- 강 북남, 순서 ---------- */
+const riverPts = D.river.replace(/M|L/g, " ").trim().split(/\s+/).map(Number)
+  .reduce((a, v, i, arr) => (i % 2 ? a : a.concat([[v, arr[i + 1]]])), []);
+function riverYAt(x) {
+  for (let i = 0; i < riverPts.length - 1; i++) {
+    const [x1, y1] = riverPts[i], [x2, y2] = riverPts[i + 1];
+    if ((x - x1) * (x - x2) <= 0 && x1 !== x2) return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+  }
+  return null;
+}
+const places = [...D.places].sort((a, b) => a.lng - b.lng).map(p => ({
+  ...p,
+  south: p.y > riverYAt(p.x),
+  rounds: p.rounds.map(r => ({ ...r, today: STATE === "default" && !!r.today }))
+}));
+const minLng = places[0].lng, maxLng = places[places.length - 1].lng;
+/* 노선 칸 안 점의 가로 자리: 경도를 0~4단계(8px)로 줄인다. 노선도 문법(수직 + 45도) */
+places.forEach(p => { p.lvl = Math.round((p.lng - minLng) / (maxLng - minLng) * 4); });
+
+/* ---------- 정거장 줄 ---------- */
+function stopHTML(p) {
+  const today = p.rounds.find(r => r.today);
+  const when = p.rounds.map(r => r.today
+    ? `<span class="when"><b>오늘</b>${esc(r.label)}</span>`
+    : `<span class="when">${esc(r.label)}</span>`).join(", ");
+  const sr = [p.gu, ...p.rounds.map(r => (r.today ? "오늘, " : "") + r.label)].join(", ");
+  return `<li class="stop" data-id="${p.id}">
+      <a href="${esc(p.naverUrl)}" target="_blank" rel="noopener">
+        <span class="body">
+          <span class="nm">${esc(p.name)}</span>
+          <span class="meta" aria-hidden="true">${esc(p.gu)}${when ? ", " + when : ""}</span>
+          <span class="sr-only">, ${esc(sr)}, 네이버 지도에서 보기, 새 탭에서 열림</span>
+        </span>
+        <span class="arr" aria-hidden="true">&#x2197;&#xFE0E;</span>
+      </a>
+    </li>`;
+}
+const north = places.filter(p => !p.south), south = places.filter(p => p.south);
+$("#north").innerHTML = north.map(stopHTML).join("");
+$("#south").innerHTML = south.map(stopHTML).join("");
+$("#h-north").textContent = `한강 북쪽 ${north.length}곳, 서쪽부터`;
+$("#h-south").textContent = `한강 남쪽 ${south.length}곳`;
+
+/* ---------- 노선도 그리기 (줄 높이를 재서 점을 이름 첫 줄 가운데에) ---------- */
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function smooth(pts, k) {
+  return pts.map((p, i) => {
+    let sx = 0, sy = 0, n = 0;
+    for (let j = Math.max(0, i - k); j <= Math.min(pts.length - 1, i + k); j++) { sx += pts[j][0]; sy += pts[j][1]; n++; }
+    return [sx / n, sy / n];
+  });
+}
+/* 한강: 경계선(동→서)을 뒤집어 서→동, 폭 전체로 늘리고 높이는 amp px로 납작하게 */
+function riverPath(x0, x1, yTop, amp) {
+  const pts = smooth([...riverPts].reverse(), 2);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const out = pts.map(([x, y]) => [x0 + (x - minX) / (maxX - minX) * (x1 - x0), yTop + (y - minY) / (maxY - minY) * amp]);
+  return { d: "M" + out.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L"), pts: out };
+}
+function yOn(pts, x) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    if ((x - x1) * (x - x2) <= 0 && x1 !== x2) return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+  }
+  return pts[pts.length - 1][1];
+}
+
+function draw() {
+  const map = $("#map"), svg = $("#map-svg");
+  const g = parseFloat(getComputedStyle(root).getPropertyValue("--g"));
+  const W = map.clientWidth + g * 2, H = map.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  svg.innerHTML = "";
+  const mb = map.getBoundingClientRect();
+  const laneX = lvl => g + 18 + lvl * 8;
+  const stops = places.map(p => {
+    const li = map.querySelector(`.stop[data-id="${p.id}"]`);
+    const nm = li.querySelector(".nm").getBoundingClientRect();
+    return { p, li, x: laneX(p.lvl), y: nm.top - mb.top + nm.height / 2 };
+  });
+
+  /* 한강 띠: 화면 폭 전체(본문 열 밖 gutter까지) */
+  const rr = $("#river-row").getBoundingClientRect();
+  const amp = 28, band = 22;
+  const rTop = rr.top - mb.top + (rr.height - amp) / 2;
+  const river = riverPath(-8, W + 8, rTop, amp);
+  el("path", { d: river.d, class: "bank", "stroke-width": band + 2 }, svg);
+  el("path", { d: river.d, class: "water", "stroke-width": band }, svg);
+  const labelX = W - g;
+  el("text", { x: labelX, y: yOn(river.pts, labelX - 14) + 4.5, class: "river-name", "text-anchor": "end" }, svg).textContent = "한강";
+
+  /* 노선: 정거장 사이에서 45도로 꺾는다. 강을 건너는 구간은 강 위에서 꺾고 다리처럼 곧게 건넌다 */
+  let d = `M${stops[0].x} ${stops[0].y}`;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1], dx = b.x - a.x;
+    if (!dx) { d += ` V${b.y}`; continue; }
+    const crosses = a.p.south !== b.p.south;
+    const mid = crosses ? (a.y + Math.min(...river.pts.map(p => p[1]))) / 2 : (a.y + b.y) / 2;
+    d += ` V${mid - dx / 2} L${b.x} ${mid + dx / 2} V${b.y}`;
+  }
+  el("path", { d, class: "route" }, svg);
+
+  /* 지나온 회차: 날짜 순으로 노선 왼쪽에 가는 ink 호 */
+  const held = stops.filter(s => s.p.rounds.length).sort((a, b) => a.p.rounds[0].date.localeCompare(b.p.rounds[0].date));
+  for (let i = 0; i < held.length - 1; i++) {
+    const a = held[i], b = held[i + 1], bulge = Math.min(a.x, b.x) - 16;
+    el("path", { d: `M${a.x} ${a.y} C${bulge} ${a.y + 10}, ${bulge} ${b.y - 10}, ${b.x} ${b.y}`, class: "trace" }, svg);
+  }
+
+  /* 점 */
+  stops.forEach(s => {
+    const today = s.p.rounds.some(r => r.today);
+    if (today) el("circle", { cx: s.x, cy: s.y, r: 10.5, class: "ring" }, svg);
+    s.dot = el("circle", { cx: s.x, cy: s.y, r: today ? 5.5 : 4.5, class: "dot" + (today ? " today" : s.p.rounds.length ? " held" : "") }, svg);
+    const a = s.li.querySelector("a");
+    const on = () => s.dot.classList.add("is-hot"), off = () => s.dot.classList.remove("is-hot");
+    a.addEventListener("pointerenter", on); a.addEventListener("pointerleave", off);
+    a.addEventListener("focus", on); a.addEventListener("blur", off);
+  });
+}
+
+/* ---------- 진입 블록의 작은 노선 (가로: 서 → 동) ---------- */
+function drawMini() {
+  const svg = $("#mini"); svg.innerHTML = "";
+  const W = 342, yN = 22, yS = 58, x0 = 8, x1 = W - 8;
+  const xs = places.map(p => x0 + (p.lng - minLng) / (maxLng - minLng) * (x1 - x0));
+  const river = riverPath(-4, W + 4, 34, 10);
+  el("path", { d: river.d, class: "bank" }, svg);
+  el("path", { d: river.d, class: "water" }, svg);
+  const lastN = places.findIndex(p => p.south);
+  const jx = xs[lastN] - (yS - yN) - 12;
+  el("path", { d: `M${x0} ${yN} H${jx} L${jx + (yS - yN)} ${yS} H${x1}`, class: "route" }, svg);
+  places.forEach((p, i) => {
+    const today = p.rounds.some(r => r.today), y = p.south ? yS : yN;
+    if (today) {
+      el("circle", { cx: xs[i], cy: y, r: 8.5, class: "ring" }, svg);
+      el("text", { x: xs[i] - 6, y: y - 14 }, svg).textContent = "오늘 " + p.name;
+    }
+    el("circle", { cx: xs[i], cy: y, r: today ? 4.5 : 3.5, class: "dot" + (today ? " today" : p.rounds.length ? " held" : "") }, svg);
+  });
+}
+
+if (VIEW === "entry") {
+  root.classList.add("entry-view");
+  $("#page").hidden = true; $("#entry-view").hidden = false;
+  drawMini();
+} else {
+  draw();
+  let raf;
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }).observe($("#map"));
+  if (document.fonts) document.fonts.ready.then(draw);
+}
+
+/* ---------- 시안 동작 ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2200);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a) return;
+  e.preventDefault();
+  if (a.getAttribute("href").endsWith("/places")) { location.search = STATE === "after" ? "?state=after&from=records" : "?from=records"; return; }
+  toast(`시안에서는 이동하지 않습니다 (${a.getAttribute("href")})`);
+});
+
+let fadeTimer;
+function setTheme(t) {
+  if (!calm()) { root.classList.add("theme-fade"); clearTimeout(fadeTimer); fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 320); }
+  root.dataset.theme = t;
+  try { localStorage.setItem("vp-theme", t); } catch (e) {}
+  $('meta[name="color-scheme"]').content = t;
+  $('meta[name="theme-color"]').content = t === "light" ? "#f9f1e8" : "#1c1d14";
+}
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(root.dataset.theme === "light" ? "dark" : "light")));
+</script>
+</body>
+</html>
