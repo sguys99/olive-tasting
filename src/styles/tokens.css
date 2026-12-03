@@ -171,6 +171,7 @@
   --result-col-w: 44px; /* 병 블록 왼쪽 칸, 향미와 메모 라벨 열 */
   --result-bottle-h-off: 72px; /* 잠긴 묶음의 불 꺼진 병 */
   --result-off-mark-h: 32px; /* 잠긴 병 아래 기호 칸 */
+  --result-pending-h: calc(1px + 24px + var(--result-bottle-h)); /* 서버 답을 모르는 묶음 자리: 첫 병 블록 윗줄(위 괘선 + 안쪽 위 24px + 작은 병) (5.14) */
   --dist-bar-h: 6px; /* 선호 막대: 매우 좋음, 좋음 칸 */
   --dist-bar-thin: 2px; /* 보통 칸 두께 (세로 가운데) */
   --dist-bar-gap: 4px; /* 칸 사이 틈 */

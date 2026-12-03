@@ -80,7 +80,8 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
   const entries = getRecordEntries(event, session.records)
   const unlocked = getUnlockedGroups(event, session.records)
   const failed = session.registration === 'failed'
-  const consent = getConsentRowState(session, isSessionWriteLocked(event, session))
+  const writeLocked = isSessionWriteLocked(event, session)
+  const consent = getConsentRowState(session, writeLocked)
 
   // 상세에서 닫기나 뒤로 가기로 돌아오면 보던 병의 기록 제목에 포커스
   // 실측(12/2): 뒤로 가기에서는 브라우저가 떠나기 전 스크롤 위치를 다시 되살려 아래 scrollIntoView가 덮인다.
@@ -126,10 +127,11 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
       ) : null}
 
       {summary.done === 0 ? (
+        // 등록 실패면 주 행동은 위의 "이름과 번호 다시 적기" 하나, 쓰기 잠금이면 기록할 수 없어 행동 링크를 두지 않는다 (5.14)
         <EmptyState
           className="mt-10 border-t border-line pt-5"
           message={t.empty}
-          action={<RecordLink to={tastingPath(eventId)}>{t.emptyAction}</RecordLink>}
+          action={failed || writeLocked ? undefined : <RecordLink to={tastingPath(eventId)}>{t.emptyAction}</RecordLink>}
         />
       ) : (
         <>
@@ -174,7 +176,11 @@ function RecordsScreen({ eventId, event, products, session }: RecordsScreenProps
                       </TextLink>
                     </div>
                     <div className="mt-4">
-                      <RecordSummary record={record} editTo={tastingPath(eventId, productId)} srSuffix={srSuffix} />
+                      <RecordSummary
+                        record={record}
+                        editTo={writeLocked ? null : tastingPath(eventId, productId)}
+                        srSuffix={srSuffix}
+                      />
                     </div>
                   </li>
                 )

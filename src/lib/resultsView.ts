@@ -99,6 +99,7 @@ export function reduceResults(state: ResultsState, action: ResultsAction): Resul
  * 묶음 상태
  * - locked: 이 기기 기준 아직 다 기록하지 않음 (열리는 조건을 부제로)
  * - loading: 기기 기준 열렸고 첫 응답을 기다리는 중이거나, 받은 값 없이 조회가 실패함 (서버 잠금 여부를 모름)
+ *   첫 응답 전에는 본문을 비우고, 실패 뒤에는 묶음 제목과 불러오는 중으로 자리를 남긴다 (5.14). 응답이 오면 그 자리에 막대
  * - waiting: 기기 기준 열렸지만 서버 반영 전 (잠금이 아니라 "저장 중"으로 보여 준다)
  * - open: 서버가 결과를 보냄
  */
@@ -231,6 +232,16 @@ export function buildResultsView(event: ViewEvent, records: TastingRecords, stat
     participants: data ? data.participants : null,
     updatedAtLabel: data ? formatKstTime(data.updatedAt) : null,
   }
+}
+
+/**
+ * "이어서 기록하기 →"를 둘 묶음 (5.15): 처음 잠긴 묶음, 그 묶음에서 이어 기록할 병이 있을 때만
+ * 쓰기 잠금(기기 시계 또는 서버 거부, lib/lock.ts isSessionWriteLocked)이면 기록할 수 없어 두지 않는다 (5.14)
+ */
+export function getContinueGroup(groups: readonly GroupResultView[], writeLocked: boolean): ProductGroup | null {
+  if (writeLocked) return null
+  const first = groups.find((g) => g.phase === 'locked')
+  return first?.nextProductId ? first.group : null
 }
 
 /** 응답에서 결과가 열린 묶음 (제품이 있는 묶음만) */

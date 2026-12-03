@@ -14,6 +14,11 @@
   flex-basis: 100%;
 }
 
+/* 서버 답을 모르는 묶음 (5.14): 첫 병 블록 윗줄 높이를 미리 잡아 응답이 와도 제목과 첫 괘선이 움직이지 않게 */
+.result-pending {
+  min-height: var(--result-pending-h);
+}
+
 /* 병 블록의 작은 병 (5.15, 6장): 높이 result-bottle-h, 칸 가운데 아래 정렬
    바닥에는 무대 접지를 같은 비율로 줄인 그늘 48x5px만 (내 기록 행과 같은 값) */
 .result-thumb {

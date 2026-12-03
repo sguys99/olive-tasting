@@ -9,7 +9,7 @@ import { EmptyState } from '../components/States.tsx'
 import { useResults } from '../components/useResults.ts'
 import { useDocumentTitle } from '../components/useDocumentTitle.ts'
 import { copy, getEvent, getProducts, type Product, type TastingEvent } from '../content/index.ts'
-import { getUnlockedGroups } from '../lib/lock.ts'
+import { getUnlockedGroups, isSessionWriteLocked } from '../lib/lock.ts'
 import { eventPath } from '../lib/paths.ts'
 import { EventNotFound } from './EventNotFound.tsx'
 
@@ -53,6 +53,7 @@ function ResultsScreen({ eventId, event, products, session }: ResultsScreenProps
         products={products}
         view={view}
         onRevealed={onRevealed}
+        writeLocked={isSessionWriteLocked(event, session)}
         notice={
           failed ? (
             <EmptyState

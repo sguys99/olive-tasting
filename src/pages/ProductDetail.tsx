@@ -31,6 +31,7 @@ import {
   rememberRecordsReturn,
   type DetailMove,
 } from '../lib/detail.ts'
+import { isSessionWriteLocked } from '../lib/lock.ts'
 import { eventPath, productPath, tastingPath } from '../lib/paths.ts'
 import { isCircledSymbol } from '../lib/symbol.ts'
 import { EventNotFound } from './EventNotFound.tsx'
@@ -234,7 +235,12 @@ function ProductBody({ eventId, event, product, session, backTo, onRecordLink, h
       ) : null}
 
       <Section title={t.sections.myRecord}>
-        <RecordSummary record={session.records[product.id]} editTo={backTo} onEdit={onRecordLink} />
+        {/* 쓰기 잠금이면 "기록 고치기", "이 병 기록하기"를 두지 않는다 (5.14). 닫기는 그대로 시음 순서로 */}
+        <RecordSummary
+          record={session.records[product.id]}
+          editTo={isSessionWriteLocked(event, session) ? null : backTo}
+          onEdit={onRecordLink}
+        />
       </Section>
 
       <div className="mt-8">

@@ -9,6 +9,7 @@ import {
   SYNC_RETRY_MS,
   buildResultsView,
   formatKstTime,
+  getContinueGroup,
   getDeviceUnlocked,
   getEarlyCount,
   getOpenGroups,
@@ -131,10 +132,33 @@ describe('결과 응답 반영 (reduceResults)', () => {
       expect(view.groups.some((g) => g.phase === 'waiting')).toBe(false)
       expect(view.favorite.kind).not.toBe('waiting')
     }
-    // 6종 기록: 묶음 둘 다, 최애도 불러오는 중 자리 (화면은 아무것도 그리지 않음)
+    // 6종 기록: 묶음 둘 다, 최애도 불러오는 중 (묶음은 제목과 불러오는 중으로 자리를 남긴다, 5.14)
     const view = buildResultsView(event, allDone, apply(INITIAL_RESULTS_STATE, fail('server_error'), allDone))
     expect(view.groups.map((g) => g.phase)).toEqual(['loading', 'loading'])
     expect(view.favorite).toEqual({ kind: 'loading' })
+  })
+
+  it('첫 응답 실패: 기기 기준 열린 오일은 불러오는 중 자리로 남고, 응답이 오면 같은 묶음이 열린다', () => {
+    let state = apply(INITIAL_RESULTS_STATE, fail('network'), oilDone)
+    let view = buildResultsView(event, oilDone, state)
+    // 첫 응답 전(loading)이 아니라 본문을 그린다. 오일은 자리(loading), 발사믹은 잠금 + 이어서 기록하기
+    expect(view.loading).toBe(false)
+    expect(view.error).toBe(true)
+    expect(view.groups.map((g) => [g.group, g.phase, g.deviceUnlocked])).toEqual([
+      ['oil', 'loading', true],
+      ['balsamic', 'locked', false],
+    ])
+    expect(view.groups[0]?.products).toEqual([])
+    expect(getContinueGroup(view.groups, false)).toBe('balsamic')
+    // 다시 실패해도 그대로
+    state = apply(state, fail('network'), oilDone)
+    expect(buildResultsView(event, oilDone, state).groups[0]?.phase).toBe('loading')
+    // 응답 회복: 같은 자리에 막대 (오류 줄은 지운다)
+    state = apply(state, ok(serverData(oilRowsMine)), oilDone, ['oil'])
+    view = buildResultsView(event, oilDone, state)
+    expect(view.error).toBe(false)
+    expect(view.groups[0]).toMatchObject({ group: 'oil', phase: 'open', reveal: true })
+    expect(view.groups[0]?.products.map((p) => p.productId)).toEqual(OIL)
   })
 
   it('이전 값이 있으면 실패해도 이전 값 기준 (서버 잠김이면 대기 그대로)', () => {
@@ -230,6 +254,21 @@ describe('결과 화면 값 (buildResultsView)', () => {
       ['locked', 3, BALSAMIC[0]],
       ['locked', 3, BALSAMIC[0]],
     ])
+  })
+})
+
+describe('이어서 기록하기 (getContinueGroup)', () => {
+  it('처음 잠긴 묶음에만, 쓰기 잠금(기기 시계, 서버 거부)이면 두지 않는다', () => {
+    const none = buildResultsView(event, records([]), INITIAL_RESULTS_STATE)
+    expect(getContinueGroup(none.groups, false)).toBe('oil')
+    expect(getContinueGroup(none.groups, true)).toBeNull()
+    const oil = buildResultsView(event, oilDone, apply(INITIAL_RESULTS_STATE, ok(serverData(oilRowsMine)), oilDone))
+    expect(getContinueGroup(oil.groups, false)).toBe('balsamic')
+    expect(getContinueGroup(oil.groups, true)).toBeNull()
+    // 6종 모두 기록: 잠긴 묶음이 없다 (서버 반영 대기도 링크 없음)
+    const all = buildResultsView(event, allDone, apply(INITIAL_RESULTS_STATE, ok(serverData(oilRowsMine)), allDone))
+    expect(all.groups.map((g) => g.phase)).toEqual(['open', 'waiting'])
+    expect(getContinueGroup(all.groups, false)).toBeNull()
   })
 })
 

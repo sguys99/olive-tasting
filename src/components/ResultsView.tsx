@@ -12,6 +12,7 @@ import { tastingPath } from '../lib/paths.ts'
 import type { RatingKey } from '../lib/results.ts'
 import { placeLegend } from '../lib/resultsLayout.ts'
 import {
+  getContinueGroup,
   getEarlyCount,
   shouldShowResponses,
   type GroupResultView,
@@ -40,6 +41,8 @@ export interface ResultsViewProps {
   onRevealed: (group: GroupResultView['group']) => void
   /** 머리 아래 안내 (등록 실패 등) */
   notice?: ReactNode
+  /** 쓰기 잠금 (lib/lock.ts isSessionWriteLocked). 기록으로 가는 "이어서 기록하기"를 두지 않는다 */
+  writeLocked: boolean
 }
 
 /** 막대 순서: 매우 좋음, 좋음, 보통 (5.6과 같음) */
@@ -81,11 +84,11 @@ function Breathing({ children }: { children: ReactNode }) {
   )
 }
 
-export function ResultsView({ eventId, products, view, onRevealed, notice }: ResultsViewProps) {
+export function ResultsView({ eventId, products, view, onRevealed, notice, writeLocked }: ResultsViewProps) {
   const byId = new Map(products.map((p) => [p.id, p]))
   const reveal = useBarReveal(view.groups, onRevealed)
   const { favorite } = view
-  const firstLocked = view.groups.find((g) => g.phase === 'locked')?.group
+  const continueGroup = getContinueGroup(view.groups, writeLocked)
 
   return (
     <>
@@ -104,9 +107,11 @@ export function ResultsView({ eventId, products, view, onRevealed, notice }: Res
                 eventId={eventId}
                 group={group}
                 byId={byId}
-                withLink={group.group === firstLocked}
+                withLink={group.group === continueGroup}
               />
-            ) : null,
+            ) : (
+              <PendingGroup key={group.group} group={group} />
+            ),
           )}
           {favorite.kind === 'locked' ? <FavoriteLine text={copy.results.favorite.locked} /> : null}
           {favorite.kind === 'waiting' ? <FavoriteLine text={copy.results.syncing} waiting /> : null}
@@ -470,9 +475,30 @@ function Memos({ memos }: { memos: readonly string[] }) {
 }
 
 /**
+ * 서버 답을 모르는 묶음 (5.14): 이 기기 기준 열렸는데(하단 탭 "오일 열림"과 같은 기준) 받은 값 없이 조회가 실패함
+ * 제목은 열린 묶음과 같게 두고, 첫 병 블록 자리(위 1px line + 안쪽 위 24px + 작은 병 높이)에 점 숨쉬기 + "불러오는 중"
+ * 응답이 오면 같은 자리에 병 블록과 막대가 들어온다(제목과 첫 괘선은 움직이지 않음). 알림은 머리 오류 줄이 맡아 live region을 두지 않는다
+ */
+function PendingGroup({ group }: { group: GroupResultView }) {
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className="mt-16">
+      <h2 id={headingId} className="text-title text-ink">
+        {tasting.groupLabels[group.group]}
+      </h2>
+      <div className="result-pending mt-5 border-t border-line pt-6">
+        <p className="inline-flex items-center gap-2 text-label text-text">
+          <Breathing>{copy.ui.loading}</Breathing>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/**
  * 잠긴 묶음 (5.15): 제목 dim + 조건 부제, 그 묶음 3병을 불 꺼진 무대 값으로, 기호 아래 기록됨 밑선
  * 서버 반영 대기(waiting)는 같은 모양에 부제 자리만 저장 중 표시, 링크 없음 (5.14)
- * "이어서 기록하기 →"는 처음 잠긴 묶음에만, 그 묶음에서 기록하지 않은 첫 병의 시음 순서로
+ * "이어서 기록하기 →"는 처음 잠긴 묶음에만, 그 묶음에서 기록하지 않은 첫 병의 시음 순서로. 쓰기 잠금이면 없음 (getContinueGroup)
  */
 function LockedGroup({
   eventId,
