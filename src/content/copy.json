@@ -101,6 +101,7 @@
     "lineup": "오일 {oil}종, 발사믹 {balsamic}종",
     "courseLink": "오늘 코스 보기",
     "formTitle": "참석자 정보",
+    "formNote": "정원 {guests}명",
     "name": {
       "label": "이름",
       "placeholder": "홍길동"

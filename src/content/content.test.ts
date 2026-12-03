@@ -178,6 +178,7 @@ describe('화면 문구 (copy.json)', () => {
     // 한국 시간 새벽 1시는 UTC로 전날이어도 한국 날짜를 쓴다
     expect(formatEventDay('2026-12-09T01:00:00+09:00')).toBe('12월 9일')
     expect(fillCopy(copy.entry.lineup, { oil: '3', balsamic: '3' })).toBe('오일 3종, 발사믹 3종')
+    expect(fillCopy(copy.entry.formNote, { guests: '12' })).toBe('정원 12명')
     expect(fillCopy('{day}, {none}', { day: 'A' })).toBe('A, {none}')
   })
 

@@ -311,6 +311,8 @@ export interface EntryCopy {
   /** 코스 페이지 링크 (회차에 코스가 있을 때만) */
   courseLink: string
   formTitle: string
+  /** {guests}는 회차 인원 */
+  formNote: string
   name: { label: string; placeholder: string }
   phone: { label: string; placeholder: string; helper: string }
   consent: {
