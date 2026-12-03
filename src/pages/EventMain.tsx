@@ -171,10 +171,10 @@ function EntryScreen({ event, failedNote }: { event: TastingEvent; failedNote: s
               </span>
             ))}
           </h1>
-          <p className="enter-copy mt-5 max-w-lede text-body text-muted">
+          {/* 줄바꿈은 문구 JSON의 \n이 정한다. 강조 구절("오일 3종, 발사믹 3종")은 띄어쓰기를 모두 붙여 쪼개지지 않게 (12/3) */}
+          <p className="enter-copy mt-5 max-w-lede whitespace-pre-line text-body text-muted">
             {leadBefore}
-            {/* 마지막 낱말("3종")이 홀로 다음 줄로 넘어가지 않게 마지막 띄어쓰기만 붙인다 (b.html) */}
-            <span className="text-text">{fillCopy(t.lineup, lineupCounts(event)).replace(/ (?=\S+$)/, ' ')}</span>
+            <span className="text-text">{fillCopy(t.lineup, lineupCounts(event)).replace(/ /g, '\u00A0')}</span>
             {leadAfter}
           </p>
         </div>
