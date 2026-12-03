@@ -57,6 +57,8 @@ export interface Session {
    * (src/lib/lock.ts isSessionWriteLocked). 잠금은 풀리지 않으므로 한 번 켜면 지우지 않는다
    */
   serverLocked?: true
+  /** 관리자 번호로 입장 (join 응답 admin). 화면의 "운영" 탭 표시용이며 권한은 서버가 토큰 + PIN으로 매번 확인한다 */
+  admin?: true
   records: TastingRecords
   /** 마지막으로 세션을 쓴 시각 (ISO 8601) */
   savedAt: string
@@ -121,6 +123,7 @@ export function parseSession(raw: unknown, eventId: string): Session | null {
   if (raw.homePickSynced === null || isHomePickCandidate(order, raw.homePickSynced)) session.homePickSynced = raw.homePickSynced
   if (isFailure(raw.homePickError)) session.homePickError = raw.homePickError
   if (raw.serverLocked === true) session.serverLocked = true
+  if (raw.admin === true) session.admin = true
   return session
 }
 

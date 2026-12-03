@@ -2,6 +2,7 @@
 // 응답에 이름과 전화번호는 없다 (join 요청에만 들어간다)
 
 import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
+import type { AdminOverviewData } from '../lib/admin.ts'
 import type { ResultsData } from '../lib/results.ts'
 
 /** 서버 오류 코드 (항상 HTTP 200 + ok:false) */
@@ -13,6 +14,12 @@ export type ApiErrorCode =
   | 'result_locked'
   | 'busy'
   | 'server_error'
+  /** 관리자 동작: 관리자 번호가 아니거나 서버에 관리자 설정이 없음 (Code.gs 2026-12-04.1) */
+  | 'forbidden'
+  /** 관리자 PIN 틀림 (info.remaining: 남은 횟수) */
+  | 'pin_wrong'
+  /** 관리자 PIN 5회 연속 틀림, 10분 거부 (info.retryAfterSec) */
+  | 'pin_locked'
 
 export const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'invalid_input',
@@ -22,6 +29,9 @@ export const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'result_locked',
   'busy',
   'server_error',
+  'forbidden',
+  'pin_wrong',
+  'pin_locked',
 ]
 
 /** 서버 오류 + 전송 실패 (network: 연결 실패, timeout: 응답 시간 초과) */
@@ -132,8 +142,29 @@ export interface LogCardClickRequest {
 
 export type LogClickRequest = LogProductClickRequest | LogCardClickRequest
 
+/** 관리자 조회 (Code.gs 2026-12-04.1). token은 관리자 기기의 세션 토큰, eventId는 보고 싶은 회차 */
+export interface AdminOverviewRequest {
+  action: 'adminOverview'
+  token: string
+  eventId: string
+  pin: string
+}
+
+/** 관리자 메모 숨김. ref는 adminOverview의 참석자 참조값(토큰 아님) */
+export interface AdminSetHiddenRequest {
+  action: 'adminSetHidden'
+  token: string
+  eventId: string
+  pin: string
+  ref: string
+  productId: ProductId
+  hidden: boolean
+}
+
 export type ApiRequest =
   | JoinRequest
+  | AdminOverviewRequest
+  | AdminSetHiddenRequest
   | SaveRatingRequest
   | SaveRatingsRequest
   | ResultsRequest
@@ -168,6 +199,8 @@ export interface JoinData {
   homePick?: ProductId | null
   restored: boolean
   ratings: JoinRating[]
+  /** 관리자 번호로 입장 (Code.gs 2026-12-04.1). 관리자가 아니면 없음 */
+  admin?: true
 }
 
 export interface SaveRatingData {
@@ -185,10 +218,18 @@ export interface ApiDataMap {
   results: ResultsData
   updateProfile: EmptyData
   logClick: EmptyData
+  adminOverview: AdminOverviewData
+  adminSetHidden: { hidden: boolean }
 }
 
 /** 호출 결과. ms는 왕복 시간 (목 API는 주입한 지연 포함) */
-export type ApiResult<T> = { ok: true; data: T; ms: number } | { ok: false; error: ApiFailure; ms: number }
+export type ApiResult<T> = { ok: true; data: T; ms: number } | { ok: false; error: ApiFailure; ms: number; info?: FailureInfo }
+
+/** 실패 응답의 부가 정보 (관리자 PIN) */
+export interface FailureInfo {
+  remaining?: number
+  retryAfterSec?: number
+}
 
 export interface SendOptions {
   /**

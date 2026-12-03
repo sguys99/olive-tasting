@@ -17,7 +17,7 @@
 - [x] 5. 제품 상세, 내 기록 (12/2 완료)
 - [x] 6. 결과 시안 → 선택 3 → 오늘의 결과 (12/2 완료)
 - [x] 7. P1, 취향 카드 → 선택 4 → P2 (12/3 완료)
-- [ ] 7-a. 관리자 페이지, 협업 레스토랑 지도 → 선택 5, 6 (12/3 추가, a.1 결정 완료, 시안 중)
+- [ ] 7-a. 관리자 페이지, 협업 레스토랑 지도 → 선택 5, 6 (12/3 추가, 선택 완료, 관리자 서버 완료, 화면 구현 중)
 - [x] 8. 디자인 마감 검수, 통합 테스트 (12/3 완료, 실기기와 운영팀 검수는 스킵)
 - [ ] 9. 리허설, 코드 동결, 행사, 행사 후 (12/7~)
 
@@ -206,12 +206,15 @@
 
 - [x] a.1 결정 수령 → decisions.md 기록 (12/3). basic-plan 3장과 5.3, CLAUDE.md 6 수정은 관리자 서버 작업 때
 - [ ] (사용자) 예약 명단을 `reservations` 시트에 붙여넣기(시점 무관). 장소 자료는 받지 않음
-- [ ] 시안: 관리자 3안(`design/mockups/admin/`), 레스토랑 3안(`design/mockups/places/`). 안마다 다른 스킬과 서브에이전트(hallmark, design-taste-frontend, impeccable), 가짜 데이터 공용 `data.js`, `?static ?theme ?state`, 브리프와 `shots/`
+- [x] 시안: 관리자 3안(`design/mockups/admin/`), 레스토랑 3안(`design/mockups/places/`). 안마다 다른 스킬과 서브에이전트(hallmark, design-taste-frontend, impeccable), 가짜 데이터 공용 `data.js`, `?static ?theme ?state`, 브리프와 `shots/`
   - 관리자 비교 축 예: 명단 중심 운영 일지 / 숫자 먼저 계기판 + 펼침 / 테이블 자리 배치(점 하나가 한 사람)
   - 레스토랑 비교 축 예: 서울 지도 + 목록 / 한강 축 노선도형 다이어그램 / 회차 타임라인 + 작은 지도
-- [ ] 교차 검수(제작에 쓰지 않은 스킬로 impeccable critique, hallmark audit), 비교 `index.html`, 추천안 → **선택 5(관리자), 선택 6(레스토랑)** (사용자)
+- [x] 교차 검수(제작에 쓰지 않은 스킬로 impeccable critique, hallmark audit), 비교 `index.html`, 추천안 → **선택 5(관리자), 선택 6(레스토랑)** (사용자, 12/3)
 - [ ] 레스토랑 구현: places.json, 지도 SVG 생성 스크립트(1회), `pages/Places.tsx`, 결과와 내 기록 진입점, 문구(humanize-korean), DESIGN.md 절 추가, 테스트(좌표 투영, 콘텐츠 검사)
-- [ ] 관리자 서버: Code.gs(join 플래그, adminOverview, adminSetHidden, reservations, PIN), code-gs 테스트, README 설정 절차 → (사용자) Script Properties 입력, 붙여넣기, setup, 재배포
+- [x] 시안 3안씩, 교차 검수, 비교 페이지 → 선택 5 관리자 A 운영 일지, 선택 6 레스토랑 A 서울 지도와 목록(이름표 ①위계) (12/3, decisions.md)
+- [x] 관리자 서버: Code.gs 2026-12-04.1(join 플래그, adminOverview, adminSetHidden, reservations 시트, PIN 5회 10분 거부), code-gs 테스트, README 설정 절차 (12/3)
+  - 클라이언트: api 타입과 오류 코드(forbidden, pin_wrong, pin_locked, info), 세션 admin, adminOverview/adminSetHidden, 목 API(가짜 관리자 010-0000-9999, PIN 0000), `lib/admin.ts`(요약, 멈춤 15분, 제품별 결과, 메모 숨김 먼저 반영)
+- [ ] (사용자) Script Properties `ADMIN_PHONES`, `ADMIN_PIN` 입력 → Code.gs 붙여넣기 → setup → 새 버전 배포 (apps-script/README.md 6절 2026-12-04.1)
 - [ ] 관리자 클라이언트: api와 목 API, `pages/Admin.tsx`, 진입 링크, 문구, DESIGN.md 절 추가
 - [ ] 검증: `npm run check`, 390x844 다크/라이트/움직임 줄이기, 360/430, 콘솔 오류 0, impeccable audit, 대비와 44px. 서버를 고쳤으므로 12명 부하 시험(`scripts/load-test.mjs`) A 조건 재실행, 실서버 관리자 입장("관리자 번호" + PIN)과 비관리자 거부 확인, 응답 개인정보 점검(관리자 응답 외 이름, 번호 0)
 - [ ] (사용자) 실기기: 관리자 화면 휴대폰 확인, 지도 터치와 네이버 지도 앱 열림(iOS, Android, 카카오톡 인앱)

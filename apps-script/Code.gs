@@ -3,7 +3,7 @@
  *
  * - 컨테이너 바인딩 스크립트 전제: 기록용 스프레드시트의 확장 프로그램 > Apps Script에 붙여넣는다
  * - 시트 ID를 코드에 넣지 않는다 (SpreadsheetApp.getActiveSpreadsheet() 사용)
- * - 처음 한 번 setup()을 실행해 시트 4종(participants, ratings, clicks, events), 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
+ * - 처음 한 번 setup()을 실행해 시트 5종(participants, ratings, clicks, events, reservations), 헤더, 열 서식을 만든다 (코드를 바꾼 뒤에도 다시 실행, 여러 번 실행해도 안전)
  * - 테스트 데이터 정리: 편집기에서 deleteTestData() 실행
  * - 시트에서 행을 직접 지우거나 끼워 넣었다면 setup()을 한 번 실행한다 (행 번호 할당기와 참석자 목록을 시트 기준으로 다시 맞춤)
  * - 코드를 고친 뒤에는 배포 관리 > 수정 > 새 버전으로 재배포해야 반영된다 (README.md 참고)
@@ -20,7 +20,7 @@
  * - JSON과 어긋나면 src/api/code-gs.test.ts가 실패한다
  */
 const CONFIG = {
-  VERSION: '2026-12-03.2',
+  VERSION: '2026-12-04.1',
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -176,7 +176,7 @@ function setup() {
   resetSheetCache_();
   withLock_(setupSheets_, CONFIG.ADMIN_LOCK_WAIT_MS);
   invalidateAllCaches_();
-  Logger.log('setup 완료: participants, ratings, clicks, events 시트 준비됨 (버전 ' + CONFIG.VERSION + ')');
+  Logger.log('setup 완료: participants, ratings, clicks, events, reservations 시트 준비됨 (버전 ' + CONFIG.VERSION + ')');
 }
 
 function setupSheets_() {
@@ -221,6 +221,7 @@ function setupSheets_() {
 
   rebuildProperties_();
   writeEventsSheet_(ss);
+  ensureReservationsSheet_(ss);
 
   // 새 스프레드시트의 기본 빈 시트(시트1, Sheet1) 정리
   ss.getSheets().forEach(function (sheet) {
@@ -423,7 +424,9 @@ const HANDLERS = {
   saveRatings: handleSaveRatings_,
   results: handleResults_,
   updateProfile: handleUpdateProfile_,
-  logClick: handleLogClick_
+  logClick: handleLogClick_,
+  adminOverview: handleAdminOverview_,
+  adminSetHidden: handleAdminSetHidden_
 };
 
 /* =========================================================
@@ -460,7 +463,7 @@ function handleJoin_(req, eventId, event) {
     // 쓰기 잠금 이후에는 복원만 한다 (쓰기가 없으므로 잠금 없이 읽음)
     const found = findParticipantByIdentity_(readParticipants_().rows, event, eventId, name, phone);
     if (!found) fail_('write_locked');
-    return restoreResponse_(found, eventId, event);
+    return withAdminFlag_(restoreResponse_(found, eventId, event), phone);
   }
 
   const outcome = withLock_(function () {
@@ -499,9 +502,9 @@ function handleJoin_(req, eventId, event) {
   });
 
   // 복원 응답 조립(ratings 읽기)과 캐시 무효화는 잠금을 푼 뒤에 한다
-  if (outcome.found) return restoreResponse_(outcome.found, eventId, event);
+  if (outcome.found) return withAdminFlag_(restoreResponse_(outcome.found, eventId, event), phone);
   invalidateResults_(eventId);
-  return { ok: true, token: outcome.id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [] };
+  return withAdminFlag_({ ok: true, token: outcome.id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [] }, phone);
 }
 
 /** saveRating: 참석자 x 제품당 1행 upsert. hidden은 기존 값 유지(신규 false) */
@@ -740,6 +743,331 @@ function handleLogClick_(req, eventId, event) {
  * - 캐시에는 이름과 전화번호를 넣지 않는다 (참석자 id와 집계만)
  * - 캐시에서 꺼낸 경우 fromCache = true (응답에는 쓰지 않음)
  */
+/* =========================================================
+ * 관리자 (2026-12-04.1, plan.md 7-a, decisions.md 12/3)
+ * - 관리자 = 입장한 참석자 중 전화번호가 Script Properties ADMIN_PHONES(숫자, 쉼표 구분)에 있는 사람
+ * - 관리자 동작은 토큰 + PIN(Script Properties ADMIN_PIN)을 함께 확인한다. 둘 다 저장소에 쓰지 않는다
+ * - PIN을 5회 연속 틀리면 10분 동안 모든 PIN 확인을 거부한다 (Script Properties adminPin)
+ * - 응답에 이름과 전화번호 뒤 4자리를 넣는 유일한 동작이다 (전체 번호는 넣지 않음)
+ * - 조회는 잠금 없이 읽기만, 메모 숨김만 쓰기 잠금 안에서 쓴다
+ * ======================================================= */
+
+const ADMIN_PIN_KEY = 'adminPin';
+const ADMIN_PIN_MAX_FAILS = 5;
+const ADMIN_PIN_LOCK_MS = 10 * 60 * 1000;
+const PIN_PATTERN = /^\d{4,8}$/;
+const REF_PATTERN = /^[0-9a-f]{16}$/;
+const RESERVATIONS_SHEET = 'reservations';
+const RESERVATION_HEADERS = ['event_id', 'name', 'phone', 'note'];
+
+/** ADMIN_PHONES 속성 값 → 010 번호 숫자 목록 (형식이 어긋난 항목은 버린다) */
+function parseAdminPhones_(text) {
+  return String(text || '')
+    .split(/[,\s]+/)
+    .map(function (s) {
+      return s.replace(/\D/g, '');
+    })
+    .filter(function (s) {
+      return /^010\d{7,8}$/.test(s);
+    });
+}
+
+function adminPhones_() {
+  return parseAdminPhones_(PropertiesService.getScriptProperties().getProperty('ADMIN_PHONES'));
+}
+
+/** join 응답에 관리자 표시를 붙인다 (관리자가 아니면 필드 없음) */
+function withAdminFlag_(resp, phone) {
+  if (adminPhones_().indexOf(phone) >= 0) resp.admin = true;
+  return resp;
+}
+
+/**
+ * PIN 판정 (순수 함수). state: { fails, until } 또는 null, now: ms
+ * 반환: { ok, state(다음 저장값), error?, remaining?, retryAfterSec? }
+ */
+function checkPin_(state, pin, expected, now) {
+  const s = state && typeof state === 'object' ? state : { fails: 0, until: 0 };
+  const fails = Number(s.fails) || 0;
+  const until = Number(s.until) || 0;
+  if (until > now) return { ok: false, state: s, error: 'pin_locked', retryAfterSec: Math.ceil((until - now) / 1000) };
+  if (typeof pin === 'string' && PIN_PATTERN.test(pin) && PIN_PATTERN.test(expected) && pin === expected) {
+    return { ok: true, state: { fails: 0, until: 0 } };
+  }
+  const next = fails + 1;
+  if (next >= ADMIN_PIN_MAX_FAILS) {
+    return { ok: false, state: { fails: 0, until: now + ADMIN_PIN_LOCK_MS }, error: 'pin_locked', retryAfterSec: ADMIN_PIN_LOCK_MS / 1000 };
+  }
+  return { ok: false, state: { fails: next, until: 0 }, error: 'pin_wrong', remaining: ADMIN_PIN_MAX_FAILS - next };
+}
+
+/**
+ * 관리자 확인: 토큰의 참석자(회차 무관)가 관리자 번호인지, PIN이 맞는지
+ * - 성공이면 null, PIN 실패면 응답 객체({ ok: false, error, ... })를 돌려준다
+ * - 관리자가 아니거나 설정이 없으면 forbidden (PIN 실패 횟수에 넣지 않는다)
+ */
+function requireAdmin_(req, pRows) {
+  const token = cleanToken_(req.token);
+  const c = COL.participants;
+  let phone = '';
+  for (let i = 0; i < pRows.length; i++) {
+    if (String(pRows[i][c.id]).trim() === token) {
+      phone = normalizeStoredPhone_(pRows[i][c.phone]);
+      break;
+    }
+  }
+  const props = PropertiesService.getScriptProperties();
+  const expected = String(props.getProperty('ADMIN_PIN') || '').trim();
+  if (!phone || adminPhones_().indexOf(phone) < 0 || !PIN_PATTERN.test(expected)) fail_('forbidden');
+
+  let state = null;
+  try {
+    state = JSON.parse(props.getProperty(ADMIN_PIN_KEY) || 'null');
+  } catch (ignore) {
+    state = null;
+  }
+  const result = checkPin_(state, req.pin, expected, Date.now());
+  // 바뀐 경우만 쓴다 (성공이 이어지면 쓰기 없음)
+  if (JSON.stringify(result.state) !== JSON.stringify(state || { fails: 0, until: 0 })) {
+    props.setProperty(ADMIN_PIN_KEY, JSON.stringify(result.state));
+  }
+  if (result.ok) return null;
+  const out = { ok: false, error: result.error };
+  if (result.remaining !== undefined) out.remaining = result.remaining;
+  if (result.retryAfterSec !== undefined) out.retryAfterSec = result.retryAfterSec;
+  return out;
+}
+
+/** 참석자 id → 관리자 화면용 참조값 (토큰을 화면에 내보내지 않기 위해 SHA-256 앞 16자리) */
+function participantRef_(id) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(id))
+    .slice(0, 8)
+    .map(function (b) {
+      return ((b + 256) % 256).toString(16).padStart(2, '0');
+    })
+    .join('');
+}
+
+/**
+ * 예약 명단: reservations 시트의 이 회차 행 [{ name, phone }]. 시트가 없거나 1행 헤더가 다르면 null
+ * - 운영팀이 붙여넣는 시트라 서식을 강제하지 않는다. 번호는 숫자만 비교, 번호가 없으면 이름으로 맞춘다
+ */
+function readReservations_(eventId) {
+  const sheet = spreadsheet_().getSheetByName(RESERVATIONS_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const values = sheet.getRange(1, 1, sheet.getLastRow(), RESERVATION_HEADERS.length - 1).getValues();
+  for (let i = 0; i < RESERVATION_HEADERS.length - 1; i++) {
+    if (String(values[0][i]).trim() !== RESERVATION_HEADERS[i]) {
+      console.warn('reservations 시트 1행 헤더 확인 필요');
+      return null;
+    }
+  }
+  return values
+    .slice(1)
+    .filter(function (r) {
+      return String(r[0]).trim() === eventId && String(r[1]).trim();
+    })
+    .map(function (r) {
+      return { name: unescapeCell_(r[1]).trim(), phone: normalizeStoredPhone_(r[2]) };
+    });
+}
+
+/** setup: reservations 시트가 없으면 헤더만 만든다 (있으면 내용을 건드리지 않음). 번호 열은 텍스트 서식 */
+function ensureReservationsSheet_(ss) {
+  if (ss.getSheetByName(RESERVATIONS_SHEET)) return;
+  const sheet = ss.insertSheet(RESERVATIONS_SHEET);
+  sheet.getRange(1, 1, 1, RESERVATION_HEADERS.length).setValues([RESERVATION_HEADERS]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  sheet.getRange(2, 1, CONFIG.PREFORMAT_ROWS - 1, 3).setNumberFormat('@');
+}
+
+/**
+ * 관리자 조회 응답 본문 (순수 함수: 시트 행을 받아 조립. 집계, 멈춤 판정은 클라이언트 src/lib/admin.ts)
+ * - pRows: participants(visit_no까지), rRows: ratings(updated_at까지), cRows: clicks(created_at까지)
+ * - reservations: readReservations_ 결과(null이면 예약 명단 없음), adminList: 관리자 번호 목록, refOf: id → 참조값
+ */
+function buildAdminOverview_(eventId, event, pRows, rRows, cRows, reservations, adminList, refOf) {
+  const pc = COL.participants;
+  const rc = COL.ratings;
+  const cc = COL.clicks;
+  const products = {};
+  event.products.forEach(function (p) {
+    products[p.id] = true;
+  });
+  const loaded = !!(reservations && reservations.length);
+  const resvPhones = {};
+  const resvNames = {};
+  if (loaded) {
+    reservations.forEach(function (r) {
+      if (r.phone) resvPhones[r.phone] = true;
+      else resvNames[r.name] = true;
+    });
+  }
+
+  const people = [];
+  const byId = {};
+  pRows.forEach(function (r) {
+    const id = String(r[pc.id]).trim();
+    if (!id || String(r[pc.event_id]) !== eventId || byId[id]) return;
+    const phone = normalizeStoredPhone_(r[pc.phone]);
+    const name = unescapeCell_(r[pc.name]).trim();
+    const joined = toTime_(r[pc.created_at]);
+    const visit = Number(r[pc.visit_no]);
+    const p = {
+      ref: refOf(id),
+      name: name,
+      last4: phone.slice(-4),
+      reserved: loaded ? !!(resvPhones[phone] || resvNames[name]) : null,
+      joinedAt: joined ? new Date(joined).toISOString() : '',
+      lastActiveAt: joined,
+      consentSms: toBool_(r[pc.consent_sms]),
+      visitNo: visit > 0 ? visit : null,
+      homePick: storedHomePick_(r[pc.home_pick], event),
+      isAdmin: adminList.indexOf(phone) >= 0,
+      ratings: [],
+      phone_: phone
+    };
+    byId[id] = p;
+    people.push(p);
+  });
+
+  latestRatingRows_(rRows, eventId, null).forEach(function (index) {
+    const r = rRows[index];
+    const p = byId[String(r[rc.participant_id]).trim()];
+    const productId = String(r[rc.product_id]).trim();
+    const rating = Number(r[rc.rating]);
+    if (!p || !products[productId] || (rating !== 1 && rating !== 2 && rating !== 3)) return;
+    const t = toTime_(r[rc.updated_at]);
+    if (t > p.lastActiveAt) p.lastActiveAt = t;
+    p.ratings.push({
+      productId: productId,
+      rating: rating,
+      tags: splitTags_(r[rc.tags]),
+      memo: unescapeCell_(r[rc.memo]).trim(),
+      hidden: toBool_(r[rc.hidden]),
+      updatedAt: toIso_(r[rc.updated_at])
+    });
+  });
+
+  const clicks = { shop: {}, share: {}, cardSave: 0, cardShare: 0 };
+  cRows.forEach(function (r) {
+    const p = byId[String(r[cc.participant_id]).trim()];
+    if (!p || String(r[cc.event_id]) !== eventId) return;
+    const t = toTime_(r[cc.created_at]);
+    if (t > p.lastActiveAt) p.lastActiveAt = t;
+    const type = String(r[cc.type]).trim();
+    const productId = String(r[cc.product_id]).trim();
+    if ((type === 'shop' || type === 'share') && products[productId]) {
+      clicks[type][productId] = (clicks[type][productId] || 0) + 1;
+    } else if (type === 'card_save') clicks.cardSave++;
+    else if (type === 'card_share') clicks.cardShare++;
+  });
+
+  const joinedPhones = {};
+  const joinedNames = {};
+  people.forEach(function (p) {
+    if (p.phone_) joinedPhones[p.phone_] = true;
+    joinedNames[p.name] = true;
+  });
+  const absent = loaded
+    ? reservations
+        .filter(function (r) {
+          return r.phone ? !joinedPhones[r.phone] : !joinedNames[r.name];
+        })
+        .map(function (r) {
+          return { name: r.name, last4: r.phone.slice(-4) };
+        })
+    : [];
+
+  people.sort(function (a, b) {
+    return a.joinedAt < b.joinedAt ? -1 : a.joinedAt > b.joinedAt ? 1 : 0;
+  });
+  return {
+    reservationsLoaded: loaded,
+    participants: people.map(function (p) {
+      const out = {};
+      Object.keys(p).forEach(function (k) {
+        if (k !== 'phone_') out[k] = p[k];
+      });
+      out.lastActiveAt = p.lastActiveAt ? new Date(p.lastActiveAt).toISOString() : '';
+      return out;
+    }),
+    absent: absent,
+    clicks: clicks
+  };
+}
+
+/** adminOverview: 회차 하나의 참석, 기록, 메모(숨김 포함), 클릭, 예약 대비 입장. eventId는 보고 싶은 회차(관리자 토큰의 회차와 달라도 됨) */
+function handleAdminOverview_(req, eventId, event) {
+  const pRows = readParticipants_().rows;
+  const denied = requireAdmin_(req, pRows);
+  if (denied) return denied;
+  const body = buildAdminOverview_(
+    eventId,
+    event,
+    pRows,
+    readColumns_('ratings', 'updated_at').rows,
+    readColumns_('clicks', 'created_at').rows,
+    readReservations_(eventId),
+    adminPhones_(),
+    participantRef_
+  );
+  body.ok = true;
+  body.serverVersion = CONFIG.VERSION;
+  body.now = new Date().toISOString();
+  body.event = {
+    eventId: eventId,
+    startsAt: event.startsAt,
+    venue: event.venue,
+    title: event.title,
+    guests: event.guests,
+    writeLockAt: event.writeLockAt
+  };
+  body.events = Object.keys(CONFIG.EVENTS)
+    .map(function (id) {
+      return { eventId: id, startsAt: CONFIG.EVENTS[id].startsAt, venue: CONFIG.EVENTS[id].venue };
+    })
+    .sort(function (a, b) {
+      return a.startsAt < b.startsAt ? 1 : -1;
+    });
+  return body;
+}
+
+/** adminSetHidden: 참석자(ref) x 제품의 메모 숨김을 켜고 끈다. 같은 참석자 x 제품의 중복 행도 모두 같은 값으로. 쓰기 잠금 이후에도 허용 */
+function handleAdminSetHidden_(req, eventId, event) {
+  const pTable = readParticipants_();
+  const denied = requireAdmin_(req, pTable.rows);
+  if (denied) return denied;
+  if (typeof req.ref !== 'string' || !REF_PATTERN.test(req.ref) || typeof req.hidden !== 'boolean') fail_('invalid_input');
+  const productId = findProduct_(event, req.productId).id;
+
+  let participantId = null;
+  participantIdsOf_(pTable.rows, eventId).forEach(function (id) {
+    if (participantRef_(id) === req.ref) participantId = id;
+  });
+  if (!participantId) fail_('invalid_input');
+
+  const changed = withLock_(function () {
+    const table = readColumns_('ratings', 'updated_at');
+    const c = COL.ratings;
+    let count = 0;
+    table.rows.forEach(function (r, i) {
+      if (
+        String(r[c.participant_id]).trim() === participantId &&
+        String(r[c.event_id]) === eventId &&
+        String(r[c.product_id]).trim() === productId
+      ) {
+        table.sheet.getRange(i + 2, c.hidden + 1).setValue(req.hidden);
+        count++;
+      }
+    });
+    return count;
+  });
+  if (!changed) fail_('invalid_input');
+  invalidateResults_(eventId);
+  return { ok: true, hidden: req.hidden };
+}
+
 function getSnapshot_(eventId, event, useCache) {
   const cache = CacheService.getScriptCache();
   const key = resultsCacheKey_(eventId);

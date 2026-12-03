@@ -3,7 +3,7 @@
 
 import { devLog, systemClock, type Clock } from './env.ts'
 import { isObject } from './storage.ts'
-import { isApiErrorCode, type ApiResult, type SendOptions, type Transport } from './types.ts'
+import { isApiErrorCode, type ApiResult, type FailureInfo, type SendOptions, type Transport } from './types.ts'
 
 export type ApiMode = 'mock' | 'http'
 
@@ -28,7 +28,11 @@ export function toResult(raw: unknown, ms: number): ApiResult<unknown> {
     delete data.ok
     return { ok: true, data, ms }
   }
-  return { ok: false, error: isApiErrorCode(raw.error) ? raw.error : 'server_error', ms }
+  const error = isApiErrorCode(raw.error) ? raw.error : 'server_error'
+  const info: FailureInfo = {}
+  if (typeof raw.remaining === 'number') info.remaining = raw.remaining
+  if (typeof raw.retryAfterSec === 'number') info.retryAfterSec = raw.retryAfterSec
+  return Object.keys(info).length ? { ok: false, error, ms, info } : { ok: false, error, ms }
 }
 
 export interface HttpTransportOptions {

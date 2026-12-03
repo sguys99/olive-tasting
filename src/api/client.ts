@@ -7,6 +7,7 @@ import type { FlavorTag, ProductId, Rating } from '../content/index.ts'
 import { isAllRated, resolveHomePick } from '../lib/homePick.ts'
 import { isSessionWriteLocked, isWriteLocked } from '../lib/lock.ts'
 import { createEmptyRecord, getProductGroup, type TastingRecord, type TastingRecords } from '../lib/record.ts'
+import type { AdminOverviewData } from '../lib/admin.ts'
 import type { ResultsData } from '../lib/results.ts'
 import {
   isRating,
@@ -175,6 +176,18 @@ export interface ApiClient {
    * - 큐를 거치지 않고 transport로 바로 보낸다 (보내지 않은 기록이 있어도 기다리지 않음)
    */
   verifySession(eventId: string): Promise<void>
+  /**
+   * 관리자 조회 (큐를 거치지 않음). sessionEventId 세션의 토큰으로, targetEventId 회차를 본다
+   * 등록 전 세션이면 invalid_token. 권한(관리자 번호, PIN)은 서버가 확인한다
+   */
+  adminOverview(sessionEventId: string, targetEventId: string, pin: string): Promise<ApiResult<AdminOverviewData>>
+  /** 관리자 메모 숨김 켜기/끄기 */
+  adminSetHidden(
+    sessionEventId: string,
+    targetEventId: string,
+    pin: string,
+    target: { ref: string; productId: ProductId; hidden: boolean },
+  ): Promise<ApiResult<{ hidden: boolean }>>
   dispose(): void
 }
 
@@ -465,6 +478,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const homePick = profile?.homePick !== undefined || serverPick === undefined ? (s.homePick ?? null) : serverPick
     if (homePick !== null) next.homePick = homePick
     if (serverPick !== undefined) next.homePickSynced = serverPick
+    if (data.admin === true) next.admin = true
     joinedCount.set(eventId, (joinedCount.get(eventId) ?? 0) + 1)
     setSession(eventId, next)
     if (optIn) queue.enqueue({ action: 'updateProfile', token, eventId, consentSms: true })
@@ -748,6 +762,28 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return Promise.resolve()
   }
 
+  function adminToken(sessionEventId: string): string | null {
+    const s = getSession(sessionEventId)
+    return s && s.registration === 'registered' ? s.token : null
+  }
+
+  async function adminOverview(sessionEventId: string, targetEventId: string, pin: string) {
+    const token = adminToken(sessionEventId)
+    if (!token) return { ok: false as const, error: 'invalid_token' as const, ms: 0 }
+    return transport({ action: 'adminOverview', token, eventId: targetEventId, pin })
+  }
+
+  async function adminSetHidden(
+    sessionEventId: string,
+    targetEventId: string,
+    pin: string,
+    target: { ref: string; productId: ProductId; hidden: boolean },
+  ) {
+    const token = adminToken(sessionEventId)
+    if (!token) return { ok: false as const, error: 'invalid_token' as const, ms: 0 }
+    return transport({ action: 'adminSetHidden', token, eventId: targetEventId, pin, ...target })
+  }
+
   return {
     mode,
     join,
@@ -787,6 +823,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     flushAll,
     getPendingProductIds,
     verifySession,
+    adminOverview,
+    adminSetHidden,
     dispose: () => {
       verifyOffline.forEach((off) => off())
       verifyOffline.clear()

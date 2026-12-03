@@ -304,3 +304,43 @@ describe('목 API 지연과 실패 주입', () => {
     expect(done).toBe(true)
   })
 })
+
+describe('목 API 관리자 (2026-12-04.1)', () => {
+  const ADMIN: JoinRequest = { ...PERSON, name: '관리자테스트', phone: '01000009999' }
+
+  it('관리자 번호로 입장하면 join 응답에 admin, 일반 참석자는 없음', async () => {
+    const { api } = setup()
+    const admin = await api(ADMIN)
+    const guest = await api(PERSON)
+    expect(admin.ok && admin.data.admin).toBe(true)
+    expect(guest.ok && 'admin' in guest.data).toBe(false)
+  })
+
+  it('조회: 관리자 아님은 forbidden, PIN 틀림은 남은 횟수, 맞으면 참석자와 숨김 메모까지', async () => {
+    const { api } = setup()
+    const admin = await api(ADMIN)
+    const guest = await api(PERSON)
+    if (!admin.ok || !guest.ok) throw new Error('join 실패')
+    await api({ action: 'saveRating', token: guest.data.token, eventId: EVENT, productId: OIL[0]!, rating: 3, tags: [], memo: '숨길 메모' })
+    for (const productId of OIL.slice(1)) await api({ action: 'saveRating', token: guest.data.token, eventId: EVENT, productId, rating: 2, tags: [], memo: '' })
+    const before = await api({ action: 'results', token: guest.data.token, eventId: EVENT })
+    expect(JSON.stringify(before)).toContain('숨길 메모') // 오일 결과가 열려 메모가 보이는 상태에서 시작
+
+    const denied = await api({ action: 'adminOverview', token: guest.data.token, eventId: EVENT, pin: '0000' })
+    expect(denied).toMatchObject({ ok: false, error: 'forbidden' })
+    const wrong = await api({ action: 'adminOverview', token: admin.data.token, eventId: EVENT, pin: '1111' })
+    expect(wrong).toMatchObject({ ok: false, error: 'pin_wrong', info: { remaining: 4 } })
+
+    const ok = await api({ action: 'adminOverview', token: admin.data.token, eventId: EVENT, pin: '0000' })
+    if (!ok.ok) throw new Error('조회 실패')
+    expect(ok.data.participants.map((p) => p.isAdmin)).toEqual([true, false])
+    const memo = ok.data.participants[1]!
+    expect(memo.ratings[0]).toMatchObject({ productId: OIL[0], memo: '숨길 메모', hidden: false })
+    expect(JSON.stringify(ok.data)).not.toContain(guest.data.token)
+
+    const hide = await api({ action: 'adminSetHidden', token: admin.data.token, eventId: EVENT, pin: '0000', ref: memo.ref, productId: OIL[0]!, hidden: true })
+    expect(hide).toMatchObject({ ok: true, data: { hidden: true } })
+    const results = await api({ action: 'results', token: guest.data.token, eventId: EVENT })
+    expect(JSON.stringify(results)).not.toContain('숨길 메모')
+  })
+})

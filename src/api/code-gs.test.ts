@@ -22,10 +22,33 @@ type Server = {
   samePhoneRows_: (rows: Row[], phone: string) => number[]
   visitNoOf_: (rows: Row[], phone: string, eventId: string) => number
   syncConsentByPhone_: (table: Table, indexes: number[], value: boolean) => void
+  parseAdminPhones_: (text: unknown) => string[]
+  checkPin_: (
+    state: unknown,
+    pin: unknown,
+    expected: string,
+    now: number,
+  ) => { ok: boolean; state: { fails: number; until: number }; error?: string; remaining?: number; retryAfterSec?: number }
+  buildAdminOverview_: (
+    eventId: string,
+    event: ServerEvent,
+    pRows: Row[],
+    rRows: Row[],
+    cRows: Row[],
+    reservations: { name: string; phone: string }[] | null,
+    adminList: string[],
+    refOf: (id: string) => string,
+  ) => AdminBody
+}
+type AdminBody = {
+  reservationsLoaded: boolean
+  participants: Record<string, unknown>[]
+  absent: { name: string; last4: string }[]
+  clicks: { shop: Record<string, number>; share: Record<string, number>; cardSave: number; cardShare: number }
 }
 
 const server = new Function(
-  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_ }`,
+  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_, parseAdminPhones_, checkPin_, buildAdminOverview_ }`,
 )() as Server
 
 /** participants 행 (HEADERS 순서). 테스트 데이터는 가짜 값만 */
@@ -103,5 +126,110 @@ describe('전화번호 단위 참석 기록', () => {
     const consentCol = server.HEADERS.participants!.indexOf('consent_sms') + 1
     server.syncConsentByPhone_(table, server.samePhoneRows_(rows, PHONE), false)
     expect(writes).toEqual([[2, consentCol, false]])
+  })
+})
+
+describe('관리자 (2026-12-04.1)', () => {
+  const EVENT_ID = '20261208-picb'
+  const event = server.CONFIG.EVENTS[EVENT_ID]!
+  const row = (sheet: string, values: Record<string, unknown>): Row => server.HEADERS[sheet]!.map((h) => values[h] ?? '')
+  const at = (hm: string) => new Date(`2026-12-08T${hm}:00+09:00`)
+
+  it('ADMIN_PHONES: 쉼표와 공백으로 나누고 숫자만, 010 형식이 아니면 버린다', () => {
+    expect(server.parseAdminPhones_('010-0000-0000, 01000000001  abc,0212345678')).toEqual(['01000000000', '01000000001'])
+    expect(server.parseAdminPhones_(null)).toEqual([])
+  })
+
+  it('PIN: 맞으면 실패 횟수 초기화, 틀리면 남은 횟수, 5회째 10분 거부, 거부 중에는 맞는 PIN도 막는다', () => {
+    const now = 1_000_000
+    expect(server.checkPin_(null, '1234', '1234', now)).toEqual({ ok: true, state: { fails: 0, until: 0 } })
+    expect(server.checkPin_({ fails: 3, until: 0 }, '1234', '1234', now).state).toEqual({ fails: 0, until: 0 })
+    expect(server.checkPin_(null, '0000', '1234', now)).toMatchObject({ ok: false, error: 'pin_wrong', remaining: 4 })
+    expect(server.checkPin_(null, 1234, '1234', now)).toMatchObject({ ok: false, error: 'pin_wrong' })
+    const locked = server.checkPin_({ fails: 4, until: 0 }, '0000', '1234', now)
+    expect(locked).toMatchObject({ ok: false, error: 'pin_locked', retryAfterSec: 600 })
+    expect(server.checkPin_(locked.state, '1234', '1234', now + 1000)).toMatchObject({ ok: false, error: 'pin_locked', retryAfterSec: 599 })
+    expect(server.checkPin_(locked.state, '1234', '1234', now + 600_001).ok).toBe(true)
+  })
+
+  it('PIN 설정이 형식에 맞지 않으면 어떤 입력도 통과하지 않는다', () => {
+    expect(server.checkPin_(null, '', '', 0).ok).toBe(false)
+  })
+
+  describe('조회 응답 조립', () => {
+    const pRows = [
+      row('participants', { id: 'p1', event_id: EVENT_ID, name: '홍길동', phone: '01000000001', consent_sms: true, created_at: at('19:01'), visit_no: 2 }),
+      row('participants', { id: 'p2', event_id: EVENT_ID, name: "'=김철수", phone: '01000000002', created_at: at('19:02'), home_pick: 'valeri-dark' }),
+      row('participants', { id: 'p3', event_id: EVENT_ID, name: '문지원', phone: '01000000009', created_at: at('19:24') }), // 예약 외
+      row('participants', { id: 'p9', event_id: '20270112-picb', name: '다른회차', phone: '01000000001', created_at: at('19:00') }),
+    ]
+    const rRows = [
+      row('ratings', { participant_id: 'p1', event_id: EVENT_ID, product_id: 'trofico-4drops', rating: 3, tags: '과일향, 부드러움', memo: '좋아요', hidden: false, updated_at: at('19:10') }),
+      row('ratings', { participant_id: 'p1', event_id: EVENT_ID, product_id: 'trofico-4drops', rating: 2, tags: '', memo: '옛 값', hidden: false, updated_at: at('19:05') }),
+      row('ratings', { participant_id: 'p2', event_id: EVENT_ID, product_id: 'valeri-dark', rating: 1, memo: '숨길 메모', hidden: true, updated_at: at('19:30') }),
+      row('ratings', { participant_id: 'p2', event_id: EVENT_ID, product_id: 'unknown', rating: 3, updated_at: at('19:59') }),
+    ]
+    const cRows = [
+      row('clicks', { participant_id: 'p1', event_id: EVENT_ID, product_id: 'valeri-dark', type: 'shop', created_at: at('19:40') }),
+      row('clicks', { participant_id: 'p2', event_id: EVENT_ID, product_id: '', type: 'card_save', created_at: at('19:20') }),
+      row('clicks', { participant_id: 'p9', event_id: '20270112-picb', product_id: 'valeri-dark', type: 'shop', created_at: at('19:41') }),
+    ]
+    const resv = [
+      { name: '홍길동', phone: '01000000001' },
+      { name: '김철수', phone: '01000000002' },
+      { name: '홍길동', phone: '01000000011' }, // 동명이인, 미입장
+      { name: '번호없음', phone: '' },
+    ]
+    const body = server.buildAdminOverview_(EVENT_ID, event, pRows, rRows, cRows, resv, ['01000000001'], (id) => `ref-${id}`)
+
+    it('이 회차 참석자만, 입장 순서, 참조값과 번호 뒤 4자리만(전체 번호와 토큰 없음)', () => {
+      expect(body.participants.map((p) => [p.ref, p.name, p.last4])).toEqual([
+        ['ref-p1', '홍길동', '0001'],
+        ['ref-p2', '=김철수', '0002'],
+        ['ref-p3', '문지원', '0009'],
+      ])
+      const text = JSON.stringify(body)
+      expect(text).not.toContain('01000000001')
+      expect(text).not.toMatch(/"p1"|"p2"/)
+    })
+
+    it('예약 대비 입장: 예약 외 입장, 미입장(동명이인 구분, 번호 없는 예약은 이름으로)', () => {
+      expect(body.reservationsLoaded).toBe(true)
+      expect(body.participants.map((p) => p.reserved)).toEqual([true, true, false])
+      expect(body.absent).toEqual([
+        { name: '홍길동', last4: '0011' },
+        { name: '번호없음', last4: '' },
+      ])
+    })
+
+    it('기록: 참석자 x 제품의 최신 행만, 모르는 제품 제외, 숨김 메모는 표시와 함께 포함', () => {
+      expect(body.participants[0]!.ratings).toEqual([
+        { productId: 'trofico-4drops', rating: 3, tags: ['과일향', '부드러움'], memo: '좋아요', hidden: false, updatedAt: at('19:10').toISOString() },
+      ])
+      expect(body.participants[1]!.ratings).toMatchObject([{ productId: 'valeri-dark', memo: '숨길 메모', hidden: true }])
+    })
+
+    it('마지막 활동은 입장, 기록, 클릭 중 가장 늦은 시각. 관리자 표시, 재방문, 한 병', () => {
+      expect(body.participants.map((p) => p.lastActiveAt)).toEqual([
+        at('19:40').toISOString(),
+        at('19:30').toISOString(),
+        at('19:24').toISOString(),
+      ])
+      expect(body.participants.map((p) => p.isAdmin)).toEqual([true, false, false])
+      expect(body.participants.map((p) => p.visitNo)).toEqual([2, null, null])
+      expect(body.participants[1]!.homePick).toBe('valeri-dark')
+    })
+
+    it('클릭: 이 회차만 제품별 구매, 카드 저장/공유 수', () => {
+      expect(body.clicks).toEqual({ shop: { 'valeri-dark': 1 }, share: {}, cardSave: 1, cardShare: 0 })
+    })
+
+    it('예약 명단이 없으면 reserved는 null, 미입장 없음', () => {
+      const none = server.buildAdminOverview_(EVENT_ID, event, pRows, rRows, cRows, null, [], (id) => id)
+      expect(none.reservationsLoaded).toBe(false)
+      expect(none.participants.every((p) => p.reserved === null)).toBe(true)
+      expect(none.absent).toEqual([])
+      expect(server.buildAdminOverview_(EVENT_ID, event, pRows, rRows, cRows, [], [], (id) => id).reservationsLoaded).toBe(false)
+    })
   })
 })

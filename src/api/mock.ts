@@ -6,8 +6,9 @@
 //   vp-mock:fail   "network" | "timeout:0.3" | "busy" ...   실패 주입. ":비율"이 없으면 항상
 //   vp-mock:seed   "0"이면 가짜 참석자 시드 끔 (기본 켜짐, db를 새로 만들 때만 적용)
 //   vp-mock:writeLocked "1"이면 쓰기 잠금 상태로 응답
+// - 관리자(2026-12-04.1): 가짜 번호 010-0000-9999로 입장하면 관리자, PIN은 0000 (실서버 값은 Script Properties에만)
 
-import { getEvent, getFlavorTags } from '../content/index.ts'
+import { getEvent, getFlavorTags, listEventIds } from '../content/index.ts'
 import type { FlavorTag, ProductId, Rating, TastingEvent } from '../content/index.ts'
 import { isWriteLocked } from '../lib/lock.ts'
 import { getGroupProductIds, PRODUCT_GROUPS } from '../lib/record.ts'
@@ -43,6 +44,12 @@ const CLICK_TYPES = ['shop', 'share', 'card_save', 'card_share']
 const CARD_CLICK_TYPES = ['card_save', 'card_share']
 const DB_VERSION = 1
 
+/** 목 관리자 번호와 PIN (가짜 값. 실서버는 Code.gs Script Properties ADMIN_PHONES, ADMIN_PIN) */
+export const MOCK_ADMIN_PHONE = '01000009999'
+export const MOCK_ADMIN_PIN = '0000'
+/** 목 관리자 화면에 보일 가짜 이름 (참석자 원문 이름은 저장하지 않으므로 입장 순서로 붙인다) */
+const MOCK_NAMES = ['홍길동', '김철수', '이영희', '박영수', '최순자', '정다운', '한별', '윤하나', '서지혜', '오민재', '강하람', '문지원']
+
 interface MockParticipant {
   id: string
   eventId: string
@@ -52,6 +59,8 @@ interface MockParticipant {
   /** 집에서도 즐기고 싶은 한 병 (Code.gs participants.home_pick). 없으면 null 또는 필드 없음 */
   homePick?: ProductId | null
   createdAt: string
+  /** 관리자 번호로 입장 */
+  admin?: true
 }
 
 interface MockRating extends ResultRow {
@@ -86,6 +95,11 @@ class MockError extends Error {
 
 function fail(code: ApiErrorCode): never {
   throw new MockError(code)
+}
+
+/** 참석자 id → 관리자 화면 참조값 (Code.gs participantRef_처럼 16자리 hex. 목은 id 앞부분) */
+function mockRef(id: string): string {
+  return id.replace(/-/g, '').slice(0, 16)
 }
 
 /** 문자열 해시 (cyrb53). 개발용 식별 비교에만 쓴다 */
@@ -244,6 +258,14 @@ export function createMockServer(options: MockServerOptions): MockServer {
     return id
   }
 
+  /** 관리자 확인: 토큰의 참석자(회차 무관)가 관리자인지, PIN이 맞는지. PIN 실패는 응답 객체 (목은 잠금 없이 남은 횟수 4 고정) */
+  function checkAdmin(db: MockDb, req: Record<string, unknown>): Record<string, unknown> | null {
+    if (!isUuid(req.token)) fail('invalid_token')
+    const token = req.token.toLowerCase()
+    if (!db.participants.some((p) => p.id === token && p.admin)) fail('forbidden')
+    return req.pin === MOCK_ADMIN_PIN ? null : { ok: false, error: 'pin_wrong', remaining: 4 }
+  }
+
   function checkToken(token: unknown): void {
     if (!isUuid(token)) fail('invalid_token')
   }
@@ -280,8 +302,9 @@ export function createMockServer(options: MockServerOptions): MockServer {
       if (!checked.ok) fail('invalid_input')
       if (typeof req.consentSms !== 'boolean') fail('invalid_input')
       const identity = hash(`${checked.value.name}\u0000${checked.value.phone}`)
+      const admin = checked.value.phone === MOCK_ADMIN_PHONE
       const found = db.participants.find((p) => p.eventId === event.eventId && p.identity === identity)
-      if (found) return restore(db, found, event)
+      if (found) return { ...restore(db, found, event), ...(admin ? { admin: true } : {}) }
       if (writeLocked(event)) fail('write_locked')
       // Code.gs와 같은 규칙: 아직 쓰이지 않은 clientToken이면 그대로 id, 형식 오류나 이미 쓰인 값이면 새로 발급
       const clientToken = isUuid(req.clientToken) ? req.clientToken.toLowerCase() : null
@@ -292,8 +315,9 @@ export function createMockServer(options: MockServerOptions): MockServer {
         identity,
         consentSms: req.consentSms,
         createdAt: new Date(clock.now()).toISOString(),
+        ...(admin ? { admin: true as const } : {}),
       })
-      return { ok: true, token: id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [] }
+      return { ok: true, token: id, consentSms: req.consentSms, homePick: null, restored: false, ratings: [], ...(admin ? { admin: true } : {}) }
     },
 
     saveRating(db, req, event) {
@@ -344,6 +368,69 @@ export function createMockServer(options: MockServerOptions): MockServer {
       if (p && typeof req.consentSms === 'boolean') p.consentSms = req.consentSms
       if (p && hasPick) p.homePick = typeof req.homePick === 'string' ? req.homePick : null
       return { ok: true }
+    },
+
+    // Code.gs handleAdminOverview_와 같은 모양. 예약 명단은 목에 없다 (reservationsLoaded false)
+    adminOverview(db, req, event) {
+      const denied = checkAdmin(db, req)
+      if (denied) return denied
+      const people = db.participants
+        .filter((p) => p.eventId === event.eventId)
+        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
+      const participants = people.map((p, i) => {
+        const ratings = db.ratings
+          .filter((r) => r.participantId === p.id && r.eventId === event.eventId && event.order.includes(r.productId))
+          .map((r) => ({ productId: r.productId, rating: r.rating, tags: [...r.tags], memo: r.memo, hidden: r.hidden, updatedAt: r.updatedAt ?? p.createdAt }))
+        const times = [p.createdAt, ...ratings.map((r) => r.updatedAt)]
+        for (const c of db.clicks) if (c.participantId === p.id && c.eventId === event.eventId) times.push(c.createdAt)
+        return {
+          ref: mockRef(p.id),
+          name: MOCK_NAMES[i % MOCK_NAMES.length]!,
+          last4: String(i + 1).padStart(4, '0'),
+          reserved: null,
+          joinedAt: p.createdAt,
+          lastActiveAt: times.sort().at(-1)!,
+          consentSms: p.consentSms,
+          visitNo: 1,
+          homePick: p.homePick ?? null,
+          isAdmin: p.admin === true,
+          ratings,
+        }
+      })
+      const clicks = { shop: {} as Record<string, number>, share: {} as Record<string, number>, cardSave: 0, cardShare: 0 }
+      for (const c of db.clicks) {
+        if (c.eventId !== event.eventId) continue
+        if (c.type === 'shop' || c.type === 'share') clicks[c.type][c.productId] = (clicks[c.type][c.productId] ?? 0) + 1
+        else if (c.type === 'card_save') clicks.cardSave++
+        else if (c.type === 'card_share') clicks.cardShare++
+      }
+      const events = listEventIds()
+        .map((id) => getEvent(id)!)
+        .map((e) => ({ eventId: e.eventId, startsAt: e.startsAt, venue: e.venue.name }))
+        .sort((a, b) => (a.startsAt < b.startsAt ? 1 : -1))
+      return {
+        ok: true,
+        serverVersion: 'mock',
+        now: new Date(clock.now()).toISOString(),
+        event: { eventId: event.eventId, startsAt: event.startsAt, venue: event.venue.name, title: event.title, guests: event.guests, writeLockAt: event.writeLockAt },
+        events,
+        reservationsLoaded: false,
+        participants,
+        absent: [],
+        clicks,
+      }
+    },
+
+    adminSetHidden(db, req, event) {
+      const denied = checkAdmin(db, req)
+      if (denied) return denied
+      if (typeof req.ref !== 'string' || typeof req.hidden !== 'boolean') fail('invalid_input')
+      if (typeof req.productId !== 'string' || !event.order.includes(req.productId)) fail('invalid_input')
+      const p = db.participants.find((x) => x.eventId === event.eventId && mockRef(x.id) === req.ref)
+      const row = p && db.ratings.find((r) => r.participantId === p.id && r.eventId === event.eventId && r.productId === req.productId)
+      if (!row) fail('invalid_input')
+      row.hidden = req.hidden
+      return { ok: true, hidden: req.hidden }
     },
 
     // Code.gs handleLogClick_와 같은 규칙: 카드 클릭은 제품 ID 없음(보내면 invalid_input), 그 밖은 회차 제품 필수
