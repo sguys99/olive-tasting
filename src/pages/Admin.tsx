@@ -200,11 +200,9 @@ function PinForm({ error, checking, onSubmit }: { error: PinError | null; checki
   const [value, setValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const locked = error?.kind === 'locked'
-  // 틀리면 입력을 비우고 다시 입력칸으로 (다음 네 자리를 바로 누르게)
+  // 틀리면 다시 입력칸으로 (보낼 때 비워 두어 다음 네 자리를 바로 누르게)
   useEffect(() => {
-    if (!error) return
-    setValue('')
-    inputRef.current?.focus()
+    if (error) inputRef.current?.focus()
   }, [error])
   const message =
     error?.kind === 'wrong'
@@ -218,7 +216,9 @@ function PinForm({ error, checking, onSubmit }: { error: PinError | null; checki
             : ''
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!checking && !locked && /^\d{4,8}$/.test(value)) onSubmit(value)
+    if (checking || locked || !/^\d{4,8}$/.test(value)) return
+    onSubmit(value)
+    setValue('')
   }
   return (
     <form className="pt-8" onSubmit={submit} noValidate>
