@@ -24,6 +24,8 @@ type Server = {
   syncConsentByPhone_: (table: Table, indexes: number[], value: boolean) => void
   parseAdminPhones_: (text: unknown) => string[]
   startedParticipantCount_: (rows: Row[], events: Record<string, ServerEvent>, now: number) => number
+  recsFromRows_: (rows: Row[], eventId: string) => Record<string, Record<string, unknown[]>>
+  recRows_: (all: Record<string, string>, eventId: string) => Row[]
   checkPin_: (
     state: unknown,
     pin: unknown,
@@ -49,7 +51,7 @@ type AdminBody = {
 }
 
 const server = new Function(
-  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_, parseAdminPhones_, checkPin_, buildAdminOverview_, startedParticipantCount_ }`,
+  `${codeGs}\nreturn { CONFIG, HEADERS, eventRows_, samePhoneRows_, visitNoOf_, syncConsentByPhone_, parseAdminPhones_, checkPin_, buildAdminOverview_, startedParticipantCount_, recsFromRows_, recRows_ }`,
 )() as Server
 
 /** participants 행 (HEADERS 순서). 테스트 데이터는 가짜 값만 */
@@ -246,5 +248,36 @@ describe('deleteAllData 보호 (2026-12-04.2)', () => {
   it('시작 전이면 0(지워도 됨), 시작 뒤면 그 회차 참석자 수(멈춤)', () => {
     expect(server.startedParticipantCount_(rows, server.CONFIG.EVENTS, start - 1)).toBe(0)
     expect(server.startedParticipantCount_(rows, server.CONFIG.EVENTS, start)).toBe(1)
+  })
+})
+
+describe('results 기록 상태 (2026-12-04.3)', () => {
+  const EVENT = '20261208-picb'
+  const rating = (values: Record<string, unknown>): Row => server.HEADERS.ratings!.map((h) => values[h] ?? '')
+  const P1 = '11111111-1111-4111-8111-111111111111'
+  const t1 = new Date('2026-12-08T19:40:00+09:00')
+  const t2 = new Date('2026-12-08T19:45:00+09:00')
+
+  it('시트 행 → 참석자 x 제품의 최신 값 → 시트 행 모양으로 되돌림. 다른 회차, 빈 행, 손상된 값은 빠진다', () => {
+    const rows = [
+      rating({ participant_id: P1, event_id: EVENT, product_id: 'trofico-4drops', rating: 3, tags: '풀향', memo: 'a', hidden: false, updated_at: t1 }),
+      rating({ participant_id: P1, event_id: EVENT, product_id: 'trofico-4drops', rating: 2, tags: '풀향, 쓴맛', memo: "'=맛", hidden: false, updated_at: t2 }),
+      rating({ participant_id: P1, event_id: EVENT, product_id: 'valeri-dark', rating: 1, hidden: true, updated_at: t1 }),
+      rating({ participant_id: P1, event_id: `${EVENT}-2`, product_id: 'valeri-dark', rating: 3, updated_at: t1 }),
+      rating({ event_id: EVENT, product_id: 'valeri-dark', rating: 3, updated_at: t1 }),
+    ]
+    const recs = server.recsFromRows_(rows, EVENT)
+    expect(Object.keys(recs)).toEqual([P1])
+    const all = {
+      [`rec:${EVENT}:${P1}`]: JSON.stringify(recs[P1]),
+      // 이름이 앞부분만 같은 다른 회차, 손상된 값, 다른 종류의 속성은 읽지 않는다
+      [`rec:${EVENT}-2:${P1}`]: JSON.stringify({ 'valeri-dark': [3, '', '', false, t1.getTime()] }),
+      [`rec:${EVENT}:broken`]: '{not json',
+      [`ids:${EVENT}`]: JSON.stringify([P1]),
+    }
+    expect(server.recRows_(all, EVENT)).toEqual([
+      [P1, EVENT, 'trofico-4drops', 2, '풀향, 쓴맛', "'=맛", false, t2],
+      [P1, EVENT, 'valeri-dark', 1, '', '', true, t1],
+    ])
   })
 })
