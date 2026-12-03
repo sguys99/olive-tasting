@@ -325,7 +325,8 @@ function AdminBody({ eventId, data, failed, onRefresh, onToggle, onTarget }: Adm
           </dl>
         ) : null}
         <div className="mt-2 flex min-h-touch items-center justify-between gap-3">
-          <p role="status" className="text-caption text-muted">
+          {/* 30초마다 바뀌므로 알림 영역(role=status)으로 두지 않는다. 실패만 알린다 */}
+          <p className="text-caption text-muted">
             {fillCopy(t.freshAt, { time: `${day}${kstTime(data.now)}` })}
           </p>
           <button type="button" onClick={onRefresh} className="inline-flex min-h-touch items-center text-label text-text link-rule">
@@ -536,9 +537,9 @@ function Memo({ person, productId, productName, text, hidden, withBy, onToggle }
           {hidden ? <span className="text-text">{t.hiddenMark}</span> : null}
         </span>
       ) : null}
+      {/* 글자가 상태를 바꿔 말하므로(숨기기 ↔ 다시 보이기) aria-pressed를 함께 두지 않는다 */}
       <button
         type="button"
-        aria-pressed={hidden}
         onClick={() => onToggle(person, productId, !hidden)}
         className="admin-memo-btn inline-flex min-h-touch items-center text-label text-text link-rule"
       >

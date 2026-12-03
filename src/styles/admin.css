@@ -56,6 +56,13 @@
   transition: color var(--t-fast) var(--ease-light);
 }
 
+/* 누르는 자리: 글자 폭(38~42px)을 좌우 8px씩 넓혀 44px 이상. 사이 16px라 이웃과 겹치지 않는다 */
+.admin-filters button::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--spacing-2));
+}
+
 .admin-filters button:hover,
 .admin-filters button[aria-pressed='true'] {
   color: var(--ink);
@@ -230,9 +237,17 @@ button.admin-row[aria-expanded='true'] .admin-name > span:first-child {
 }
 
 .admin-memo-btn {
+  position: relative;
   grid-row: 1 / span 2;
   grid-column: 2;
   align-self: start;
+}
+
+/* 누르는 자리: "숨기기"(37px)를 왼쪽으로 8px 넓혀 44px 이상. 밑줄은 글자 폭 그대로 */
+.admin-memo-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--spacing-2));
 }
 
 .admin-memo.is-hidden {

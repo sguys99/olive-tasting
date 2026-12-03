@@ -250,9 +250,13 @@
   margin: 0 calc(-1 * var(--gutter));
   padding: 0 var(--gutter);
   border-top: 1px solid var(--line);
-  /* 붙은 지도 아래로 행이 보이게: 지도 높이 = 본문 폭 x 370/460 */
-  scroll-margin-top: calc(var(--safe-t) + min(100vw, var(--page-w)) * 370 / 460 + var(--spacing-3));
   transition: background-color var(--t-fast) var(--ease-light);
+}
+
+/* 붙은 지도 아래로 행이 보이게: 지도 높이 = 본문 폭 x 370/460. 키보드 포커스가 지도 뒤에 숨지 않게 행 안의 버튼, 링크에도 (WCAG 2.4.11) */
+.places-row,
+.places-row :is(a, button) {
+  scroll-margin-top: calc(var(--safe-t) + min(100vw, var(--page-w)) * 370 / 460 + var(--spacing-3));
 }
 
 .places-row:last-child {
