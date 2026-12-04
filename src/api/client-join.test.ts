@@ -5,7 +5,7 @@ import { visibleSaveState } from '../lib/tastingFlow.ts'
 import { createApiClient, RATING_COALESCE_MS, type ResultsOutcome } from './client.ts'
 import { createMockServer, createMockTransport, MOCK_KEYS } from './mock.ts'
 import { QUEUE_STORAGE_KEY } from './queue.ts'
-import { sessionKey, type Session } from './session.ts'
+import { sessionKey, showsAdminTab, type Session } from './session.ts'
 import { createMemoryStorage } from './storage.ts'
 import { createFakeClock, createFakeEnv, deferred, flushPromises, type FakeClock } from './test-helpers.ts'
 import type { ApiFailure, ApiRequest, Transport } from './types.ts'
@@ -598,5 +598,38 @@ describe('화면을 열 때 등록 세션 확인 (verifySession)', () => {
     env.goOnline()
     await flushPromises()
     expect(actions(sent)).toEqual(['results'])
+  })
+})
+
+describe('관리자 기기 표시 (운영 탭을 입장 응답 전에)', () => {
+  const ADMIN = { ...PERSON, phone: '010-0000-9999' }
+
+  it('관리자 응답이면 기기에 남고, 다음 입장은 응답 전에도 탭 표시. 관리자가 아니라는 응답이면 지운다', async () => {
+    const { client, clock, hold, release } = setup()
+    expect(client.isAdminDevice()).toBe(false)
+    hold()
+    client.join(EVENT, ADMIN)
+    // 처음 입장: 응답 전에는 알 수 없다
+    expect(showsAdminTab(client.getSession(EVENT), client.isAdminDevice())).toBe(false)
+    release()
+    await clock.advance(0)
+    expect(client.isAdminDevice()).toBe(true)
+    expect(showsAdminTab(client.getSession(EVENT), client.isAdminDevice())).toBe(true)
+
+    // 나가기 뒤 다른 사람으로 입장: 응답 전에는 탭이 보이고, 응답이 오면 사라진다
+    client.clearSession(EVENT)
+    hold()
+    client.join(EVENT, PERSON)
+    expect(showsAdminTab(client.getSession(EVENT), client.isAdminDevice())).toBe(true)
+    release()
+    await clock.advance(0)
+    expect(client.isAdminDevice()).toBe(false)
+    expect(showsAdminTab(client.getSession(EVENT), client.isAdminDevice())).toBe(false)
+  })
+
+  it('등록 실패 세션에는 기기 표시가 있어도 탭을 보이지 않는다', () => {
+    const failed = { registration: 'failed', admin: undefined } as unknown as Session
+    expect(showsAdminTab(failed, true)).toBe(false)
+    expect(showsAdminTab(null, true)).toBe(false)
   })
 })

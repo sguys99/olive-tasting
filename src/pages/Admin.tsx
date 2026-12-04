@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import { adminOverview, adminSetHidden, type ApiFailure, type Session } from '../api/index.ts'
+import {
+  adminOverview,
+  adminSetHidden,
+  isAdminDevice,
+  showsAdminTab,
+  warmUpServer,
+  type ApiFailure,
+  type Session,
+} from '../api/index.ts'
 import { Arrow } from '../components/Arrow.tsx'
 import { BottomTab } from '../components/BottomTab.tsx'
 import { PageFrame } from '../components/PageFrame.tsx'
@@ -61,7 +69,7 @@ export function Admin() {
   const session = useSession(eventId)
   if (!getEvent(eventId)) return <EventNotFound />
   if (!session) return <Navigate to={eventPath(eventId)} replace />
-  if (!session.admin) return <Navigate to={eventPath(eventId, 'tasting')} replace />
+  if (!showsAdminTab(session, isAdminDevice())) return <Navigate to={eventPath(eventId, 'tasting')} replace />
   return <AdminScreen eventId={eventId} session={session} />
 }
 
@@ -82,10 +90,19 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
   const [checking, setChecking] = useState(false)
 
   const [refreshKey, setRefreshKey] = useState(0)
+  // PIN 확인 응답을 방금 받았으면 폴링 시작 때 같은 조회를 다시 보내지 않는다
+  const justLoaded = useRef(false)
+  // 관리자로 확인된 기기는 입장 응답 전에도 이 화면이 열린다. 서버 조회는 토큰이 등록된 뒤에
+  const registered = session.registration === 'registered'
+
+  // PIN 화면이 열리면 PIN을 입력하는 동안 서버를 미리 깨운다
+  useEffect(() => {
+    if (!readPin()) warmUpServer()
+  }, [])
 
   // 보일 때만 30초마다, 화면이 다시 보이면 바로 한 번. 새로 고침은 refreshKey를 올려 다시 시작한다
   useEffect(() => {
-    if (!pin) return
+    if (!pin || !registered) return
     let stopped = false
     const load = async () => {
       const out = await adminOverview(eventId, target, pin)
@@ -110,7 +127,8 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
     const tick = () => {
       if (document.visibilityState === 'visible') void load()
     }
-    tick()
+    if (justLoaded.current) justLoaded.current = false
+    else tick()
     const timer = window.setInterval(tick, ADMIN_POLL_MS)
     document.addEventListener('visibilitychange', tick)
     return () => {
@@ -118,7 +136,7 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [eventId, target, pin, refreshKey])
+  }, [eventId, target, pin, refreshKey, registered])
 
   const submitPin = async (value: string) => {
     setChecking(true)
@@ -126,6 +144,7 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
     setChecking(false)
     if (out.ok) {
       writePin(value)
+      justLoaded.current = true
       setPin(value)
       setPinError(null)
       setData(out.data)
@@ -160,7 +179,8 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
   if (!pin) {
     return (
       <PageFrame bottomSpace="tab" bottom={tab} topBar={top}>
-        <PinForm error={pinError} checking={checking} onSubmit={submitPin} />
+        {/* 입장 응답 전에는 입력만 받고 확인 버튼은 "확인하는 중"으로 둔다 (등록된 토큰이 있어야 서버가 확인) */}
+        <PinForm error={pinError} checking={checking || !registered} onSubmit={submitPin} />
       </PageFrame>
     )
   }

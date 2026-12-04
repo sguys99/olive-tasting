@@ -23,8 +23,8 @@ import { browserEnv, systemClock, type Clock, type PageEnv } from './env.ts'
 import { createMockTransport } from './mock.ts'
 import { createPoller, type Poller } from './poller.ts'
 import { createSyncQueue, joinKey, profileKey, ratingKey, type BackoffOptions, type SaveStatus, type SyncQueue } from './queue.ts'
-import { loadSession, mergeJoinRecords, removeSession, saveSession, SESSION_PREFIX, type Session } from './session.ts'
-import { getBrowserStorage, type KeyValueStorage } from './storage.ts'
+import { ADMIN_DEVICE_KEY, loadSession, mergeJoinRecords, removeSession, saveSession, SESSION_PREFIX, type Session } from './session.ts'
+import { getBrowserStorage, readText, removeKey, writeText, type KeyValueStorage } from './storage.ts'
 import { createHttpTransport, getApiMode, getApiUrl, type ApiMode } from './transport.ts'
 import type {
   ApiFailure,
@@ -189,6 +189,8 @@ export interface ApiClient {
    * 등록 전 세션이면 invalid_token. 권한(관리자 번호, PIN)은 서버가 확인한다
    */
   adminOverview(sessionEventId: string, targetEventId: string, pin: string): Promise<ApiResult<AdminOverviewData>>
+  /** 이 기기가 관리자로 확인된 적 있는지 (마지막 join 응답 기준). 운영 탭을 응답 전에 보이는 데만 쓴다 (showsAdminTab) */
+  isAdminDevice(): boolean
   /** 관리자 메모 숨김 켜기/끄기 */
   adminSetHidden(
     sessionEventId: string,
@@ -457,6 +459,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const token = data.token
     // 세션이 바뀌었어도(나가기) 보류된 기록은 서버 토큰으로 보낸다
     if (token !== clientToken) queue.retoken(eventId, clientToken, token)
+    // 관리자 확인 결과를 기기에 남긴다 (다음 입장부터 응답 전에 운영 탭을 보인다)
+    if (data.admin === true) writeText(storage, ADMIN_DEVICE_KEY, '1')
+    else removeKey(storage, ADMIN_DEVICE_KEY)
     const s = peekSession(eventId)
     if (!s || s.token !== clientToken) return
     const fromServer: TastingRecords = {}
@@ -868,6 +873,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     verifySession,
     adminOverview,
     adminSetHidden,
+    isAdminDevice: () => readText(storage, ADMIN_DEVICE_KEY) === '1',
     dispose: () => {
       verifyOffline.forEach((off) => off())
       verifyOffline.clear()

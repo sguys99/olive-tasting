@@ -18,6 +18,16 @@ export function getApiMode(url: string = getApiUrl()): ApiMode {
 }
 
 /**
+ * 서버 미리 깨우기: 상태 확인(doGet)을 응답 없이 한 번 보낸다. 쉬던 Apps Script의 첫 실행 지연을
+ * 사용자가 PIN을 입력하는 동안 미리 치르게 한다. 목 API면 아무것도 하지 않는다
+ * no-cors: 응답을 읽지 않으므로 CORS 확인이 필요 없다
+ */
+export function warmUpServer(url: string = getApiUrl()): void {
+  if (!url || typeof fetch === 'undefined') return
+  fetch(url, { mode: 'no-cors', credentials: 'omit' }).catch(() => {})
+}
+
+/**
  * 서버 응답(JSON 객체) → 결과. 형식이 어긋나면 server_error
  * 성공 응답은 ok 필드를 뺀 나머지를 data로 둔다
  */

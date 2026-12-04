@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { isAdminDevice, showsAdminTab } from '../api/index.ts'
 import { copy, getEvent, getProducts, type ProductGroup } from '../content/index.ts'
 import { hasCourse } from '../lib/course.ts'
 import { getResultsTabState, type ResultsTabState } from '../lib/lock.ts'
@@ -46,7 +47,7 @@ export function BottomTab({ eventId, current, resultsUnlocked }: BottomTabProps)
   const products = getProducts(eventId)
   const withCourse = event && products ? hasCourse(event, products) : false
   // 관리자 번호로 입장한 기기에만 5번째 칸 "운영" (decisions.md 2026-12-03 선택 5). 권한은 서버가 토큰 + PIN으로 확인한다
-  const admin = useSession(eventId)?.admin === true
+  const admin = showsAdminTab(useSession(eventId), isAdminDevice())
   const cols = (withCourse ? 4 : 3) + (admin ? 1 : 0)
 
   const cell = (key: TabKey, label: string, sub?: string) => {

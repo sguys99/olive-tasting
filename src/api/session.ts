@@ -66,6 +66,17 @@ export interface Session {
 
 const REGISTRATIONS: readonly Registration[] = ['pending', 'registered', 'failed']
 
+/** 이 기기가 관리자로 확인된 적 있음 ('1'). join 응답마다 갱신. 이름, 번호 없이 표시만 남긴다 */
+export const ADMIN_DEVICE_KEY = 'vp-admin-device'
+
+/**
+ * 운영 탭 표시: 서버가 관리자로 확인한 세션, 또는 관리자로 확인된 적 있는 기기의 등록 중 세션
+ * (join 응답을 기다리지 않고 탭을 보인다. 관리자가 아니라는 응답이 오면 기기 표시가 지워져 사라진다. 권한은 서버가 토큰 + PIN으로 확인)
+ */
+export function showsAdminTab(session: Session | null, adminDevice: boolean): boolean {
+  return session?.admin === true || (adminDevice && session?.registration === 'pending')
+}
+
 export function sessionKey(eventId: string): string {
   return `${SESSION_PREFIX}${eventId}`
 }

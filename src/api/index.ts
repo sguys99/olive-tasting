@@ -43,6 +43,7 @@ export const getPendingProductIds: ApiClient['getPendingProductIds'] = (...args)
 export const verifySession: ApiClient['verifySession'] = (...args) => getApiClient().verifySession(...args)
 export const adminOverview: ApiClient['adminOverview'] = (...args) => getApiClient().adminOverview(...args)
 export const adminSetHidden: ApiClient['adminSetHidden'] = (...args) => getApiClient().adminSetHidden(...args)
+export const isAdminDevice: ApiClient['isAdminDevice'] = () => getApiClient().isAdminDevice()
 
 /** 'mock'이면 목 API (개발 표시용) */
 export function getApiModeInUse(): ApiClient['mode'] {
@@ -76,10 +77,11 @@ export type {
   SaveOutcome,
 } from './client.ts'
 export type { Registration, Session } from './session.ts'
+export { showsAdminTab } from './session.ts'
 export type { SaveState, SaveStatus } from './queue.ts'
 export type { Poller } from './poller.ts'
 export { RESULTS_POLL_MS } from './poller.ts'
-export { getApiMode, getApiUrl, type ApiMode } from './transport.ts'
+export { getApiMode, getApiUrl, warmUpServer, type ApiMode } from './transport.ts'
 export { createMemoryStorage, type KeyValueStorage } from './storage.ts'
 export { MOCK_KEYS, type MockControls } from './mock.ts'
 export { isRetryable } from './types.ts'

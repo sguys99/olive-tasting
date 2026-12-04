@@ -63,6 +63,14 @@ export function readText(storage: KeyValueStorage, key: string): string | null {
   }
 }
 
+export function writeText(storage: KeyValueStorage, key: string, value: string): void {
+  try {
+    storage.setItem(key, value)
+  } catch {
+    // 무시
+  }
+}
+
 export function removeKey(storage: KeyValueStorage, key: string): void {
   try {
     storage.removeItem(key)
