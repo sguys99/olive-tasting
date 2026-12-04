@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<title>대기 표시 3안 비교</title>
+<meta name="description" content="운영 화면 PIN 확인과 새로 고침의 대기 표시 3안 비교">
+<script>
+  (function () {
+    var b = /\/design\/mockups\//.test(location.pathname) ? '../../../public/fonts/' : '../../fonts/';
+    var css = '@font-face{font-family:"Bricolage Grotesque";font-weight:300 500;font-stretch:85% 90%;font-display:swap;src:url(' + b + 'bricolage-grotesque.woff2) format("woff2");unicode-range:U+20-7E,U+A0,U+B0,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}';
+    [300, 400, 500].forEach(function (w) {
+      css += '@font-face{font-family:"Tasting KR";font-weight:' + w + ';font-display:swap;src:url(' + b + 'tasting-kr-' + w + '.woff2) format("woff2")}';
+    });
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+  })();
+</script>
+<style>
+/* 비교 페이지: 캔들라이트 라이트 토큰으로 조용하게. 시안이 주인공 */
+:root {
+  --bg: #f9f1e8; --bg-2: #f0e6d8; --ink: #2c2d08; --text: #3b3a1f; --muted: #5c5a42; --brown: #6d5e5c;
+  --line: #dcd1bf; --line-2: #797d58;
+  --f-ko: "Tasting KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --f-en: "Bricolage Grotesque", "Helvetica Neue", Arial, "Tasting KR", sans-serif;
+  --g: 24px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--f-ko); font-size: 16px; line-height: 1.65; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+h1, h2, p, ul, figure { margin: 0; }
+ul { padding-left: 20px; }
+a { color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 48px var(--g) 64px; }
+.when { font-family: var(--f-en); font-variation-settings: "wdth" 90; font-size: 15px; letter-spacing: .02em; color: var(--brown); }
+h1 { margin-top: 16px; max-width: 640px; font-size: 30px; line-height: 1.3; font-weight: 300; letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
+.lead { margin-top: 20px; max-width: 36em; color: var(--muted); }
+.pick { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 720px; }
+.pick b { font-weight: 500; color: var(--ink); }
+.grid { display: grid; gap: 56px; margin-top: 56px; }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 32px; } }
+.opt h2 { font-size: 22px; font-weight: 400; color: var(--ink); }
+.opt h2 span { font-family: var(--f-en); margin-right: 8px; }
+.opt .intent { margin-top: 8px; color: var(--muted); }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.shots figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.shots figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.opt dl { margin: 20px 0 0; }
+.opt dt { margin-top: 12px; font-size: 14px; color: var(--brown); }
+.opt dd { margin: 2px 0 0; font-size: 15px; }
+.opt .open { display: inline-block; margin-top: 16px; font-size: 15px; text-underline-offset: 5px; }
+.rec { margin-left: 8px; font-size: 13px; color: var(--brown); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="when">2026.12.04 운영 화면 대기 표시</p>
+  <h1>PIN 확인과 새로 고침을 <b>기다리는 2초</b>를 어떻게 보일까</h1>
+  <p class="lead">서버 요청 한 번은 최저 1.5초라 기다림 자체는 없앨 수 없습니다. 세 안은 그 시간 동안 "눌렸고, 받는 중"을 보이는 자리와 방식이 다릅니다. 모두 DESIGN.md 5.14(스피너, 스켈레톤, shimmer 금지, 숨쉬기만 무한 반복) 안에서 만들었습니다. 각 시안은 위쪽 상태 고르기로 PIN 입력, PIN 확인 중, 새로 고침 중을 볼 수 있습니다.</p>
+  <p class="pick"><b>추천: A.</b> 이미 화면 곳곳에서 쓰는 "점 + 글자" 그대로라 새 규칙이 없고, 구현이 가장 작습니다(Admin.tsx 몇 줄). C는 반응이 가장 빠르게 느껴지지만 PIN이 틀리면 화면이 되돌아가는 흐름이 생깁니다.</p>
+
+  <div class="grid">
+    <section class="opt">
+      <h2><span>A</span>점<span class="rec">추천</span></h2>
+      <p class="intent">기다리는 자리마다 5px 숨쉬기 점과 글자. 저장 상태, 결과 로딩과 같은 모양입니다.</p>
+      <div class="shots">
+        <figure><img src="shots/a-1-checking.webp" width="390" height="844" alt="A안 PIN 확인 중: 버튼 안에 점과 확인하는 중"><figcaption>PIN 확인 중</figcaption></figure>
+        <figure><img src="shots/a-2-refresh.webp" width="390" height="844" alt="A안 새로 고침 중: 시각 자리에 점과 불러오는 중"><figcaption>새로 고침 중</figcaption></figure>
+      </div>
+      <dl>
+        <dt>장점</dt><dd>사이트 전체의 대기 표시와 같아 익숙합니다. 규칙 추가 없음, 구현 최소.</dd>
+        <dt>단점</dt><dd>점이 작아 버튼 안에서는 조용합니다. 새로 고침 중에는 갱신 시각이 잠시 가려집니다.</dd>
+      </dl>
+      <a class="open" href="a.html">A 시안 열기</a>
+    </section>
+
+    <section class="opt">
+      <h2><span>B</span>테두리</h2>
+      <p class="intent">점을 더하지 않고, 누른 버튼의 테두리와 새로 고침의 밑줄이 숨쉽니다. 누른 자리 자체가 기다림을 보입니다.</p>
+      <div class="shots">
+        <figure><img src="shots/b-1-checking.webp" width="390" height="844" alt="B안 PIN 확인 중: 버튼 테두리가 숨쉼"><figcaption>PIN 확인 중 (테두리가 숨쉼)</figcaption></figure>
+        <figure><img src="shots/b-2-refresh.webp" width="390" height="844" alt="B안 새로 고침 중: 받는 중 밑줄이 숨쉼"><figcaption>새로 고침 중</figcaption></figure>
+      </div>
+      <dl>
+        <dt>장점</dt><dd>버튼이 커서 움직임이 가장 잘 보입니다. 갱신 시각을 가리지 않습니다.</dd>
+        <dt>단점</dt><dd>숨쉬기를 점이 아닌 선에 쓰는 새 용례라 DESIGN.md 5.14에 한 줄 추가가 필요합니다. 정지 화면(스크린샷)에서는 평소와 구분이 어렵습니다.</dd>
+      </dl>
+      <a class="open" href="b.html">B 시안 열기</a>
+    </section>
+
+    <section class="opt">
+      <h2><span>C</span>먼저 넘어감</h2>
+      <p class="intent">PIN 확인을 누르는 즉시 운영 화면으로 넘어가 머리 자리에서 기다립니다. 결과 화면 첫 로딩과 같은 모양입니다. 새로 고침은 이전 시각을 남긴 채 "새로 받는 중"을 덧붙입니다.</p>
+      <div class="shots">
+        <figure><img src="shots/c-1-checking.webp" width="390" height="844" alt="C안 PIN 확인 중: 운영 화면으로 넘어가 PIN 확인하고 명단 받는 중"><figcaption>PIN 확인 중</figcaption></figure>
+        <figure><img src="shots/c-2-refresh.webp" width="390" height="844" alt="C안 새로 고침 중: 시각 옆에 새로 받는 중"><figcaption>새로 고침 중</figcaption></figure>
+      </div>
+      <dl>
+        <dt>장점</dt><dd>누르자마자 화면이 바뀌어 가장 빠르게 느껴집니다. 새로 고침 중에도 마지막 갱신 시각이 보입니다.</dd>
+        <dt>단점</dt><dd>PIN이 틀리면 PIN 화면으로 되돌아가 오류를 보여 줘야 합니다(한 번 깜빡임). 기다리는 동안 화면이 비어 있습니다. 구현은 A보다 큽니다.</dd>
+      </dl>
+      <a class="open" href="c.html">C 시안 열기</a>
+    </section>
+  </div>
+</div>
+</body>
+</html>
