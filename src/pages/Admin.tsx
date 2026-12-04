@@ -90,6 +90,8 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
   const [checking, setChecking] = useState(false)
 
   const [refreshKey, setRefreshKey] = useState(0)
+  // 새로 고침을 눌러 응답을 기다리는 중 (자동 갱신은 표시를 바꾸지 않는다)
+  const [refreshing, setRefreshing] = useState(false)
   // PIN 확인 응답을 방금 받았으면 폴링 시작 때 같은 조회를 다시 보내지 않는다
   const justLoaded = useRef(false)
   // 관리자로 확인된 기기는 입장 응답 전에도 이 화면이 열린다. 서버 조회는 토큰이 등록된 뒤에
@@ -107,6 +109,7 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
     const load = async () => {
       const out = await adminOverview(eventId, target, pin)
       if (stopped) return
+      setRefreshing(false)
       if (out.ok) {
         setFailed(false)
         setData(out.data)
@@ -192,7 +195,11 @@ function AdminScreen({ eventId, session }: { eventId: string; session: Session }
           eventId={eventId}
           data={data}
           failed={failed}
-          onRefresh={() => setRefreshKey((k) => k + 1)}
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true)
+            setRefreshKey((k) => k + 1)
+          }}
           onToggle={toggleHidden}
           onTarget={(id) => {
             setTarget(id)
@@ -272,8 +279,15 @@ function PinForm({ error, checking, onSubmit }: { error: PinError | null; checki
           {message}
         </p>
       </div>
-      <button type="submit" disabled={locked || checking} className="admin-pin-submit fx-press">
-        {checking ? t.checking : t.submit}
+      <button type="submit" disabled={locked || checking} aria-busy={checking || undefined} className="admin-pin-submit fx-press">
+        {checking ? (
+          <>
+            <span aria-hidden="true" className="size-dot-sm rounded-full bg-current fx-breathe" />
+            {t.checking}
+          </>
+        ) : (
+          t.submit
+        )}
       </button>
       <p className="mt-8 text-caption text-muted">{t.note}</p>
     </form>
@@ -284,12 +298,13 @@ interface AdminBodyProps {
   eventId: string
   data: AdminOverviewData
   failed: boolean
+  refreshing: boolean
   onRefresh: () => void
   onToggle: (person: AdminParticipant, productId: string, hidden: boolean) => void
   onTarget: (eventId: string) => void
 }
 
-function AdminBody({ eventId, data, failed, onRefresh, onToggle, onTarget }: AdminBodyProps) {
+function AdminBody({ eventId, data, failed, refreshing, onRefresh, onToggle, onTarget }: AdminBodyProps) {
   const t = copy.admin
   const products = getProducts(data.event.eventId) ?? []
   const total = products.length || 6
@@ -351,10 +366,21 @@ function AdminBody({ eventId, data, failed, onRefresh, onToggle, onTarget }: Adm
         ) : null}
         <div className="mt-2 flex min-h-touch items-center justify-between gap-3">
           {/* 30초마다 바뀌므로 알림 영역(role=status)으로 두지 않는다. 실패만 알린다 */}
-          <p className="text-caption text-muted">
-            {fillCopy(t.freshAt, { time: `${day}${kstTime(data.now)}` })}
-          </p>
-          <button type="button" onClick={onRefresh} className="inline-flex min-h-touch items-center text-label text-text link-rule">
+          {/* 새로 고침을 누르면 응답까지 시각 자리에 숨쉬기 점 + "불러오는 중" (선택 6 A, DESIGN.md 5.14) */}
+          {refreshing ? (
+            <p className="inline-flex items-center gap-2 text-caption text-muted">
+              <span aria-hidden="true" className="size-dot-sm rounded-full bg-current fx-breathe" />
+              {t.loading}
+            </p>
+          ) : (
+            <p className="text-caption text-muted">{fillCopy(t.freshAt, { time: `${day}${kstTime(data.now)}` })}</p>
+          )}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="inline-flex min-h-touch items-center text-label text-text link-rule disabled:text-dim"
+          >
             {t.refresh}
           </button>
         </div>

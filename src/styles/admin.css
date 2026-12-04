@@ -470,3 +470,9 @@ button.admin-row[aria-expanded='true'] .admin-name > span:first-child {
   color: var(--dim);
   border-color: var(--line-2);
 }
+
+/* 확인 중: 숨쉬기 점 + 글자 (선택 6 A). 막힘(disabled)보다 밝게 두어 진행 중으로 읽히게 */
+.admin-pin-submit[aria-busy='true'] {
+  gap: var(--spacing-2);
+  color: var(--text);
+}
