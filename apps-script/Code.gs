@@ -20,7 +20,7 @@
  * - JSON과 어긋나면 src/api/code-gs.test.ts가 실패한다
  */
 const CONFIG = {
-  VERSION: '2026-12-04.4', // 2026-12-04.3(results 속성 집계)을 되돌림. 동작은 2026-12-04.2와 같다
+  VERSION: '2026-12-04.5', // PIN 실패 횟수를 관리자 번호별로 센다. 그 밖의 동작은 2026-12-04.2와 같다
 
   // 결과 잠금: 'group' = 묶음(oil, balsamic)별 3종 완료 시 그 묶음 열람, 'all' = 6종 모두 완료 시 전체 열람
   RESULT_UNLOCK: 'group',
@@ -791,7 +791,7 @@ function handleLogClick_(req, eventId, event) {
  * 관리자 (2026-12-04.1, plan.md 7-a, decisions.md 12/3)
  * - 관리자 = 입장한 참석자 중 전화번호가 Script Properties ADMIN_PHONES(숫자, 쉼표 구분)에 있는 사람
  * - 관리자 동작은 토큰 + PIN(Script Properties ADMIN_PIN)을 함께 확인한다. 둘 다 저장소에 쓰지 않는다
- * - PIN을 5회 연속 틀리면 10분 동안 모든 PIN 확인을 거부한다 (Script Properties adminPin)
+ * - PIN을 5회 연속 틀리면 그 관리자만 10분 동안 PIN 확인을 거부한다 (Script Properties adminPin:번호, 2026-12-04.5)
  * - 응답에 이름과 전화번호 뒤 4자리를 넣는 유일한 동작이다 (전체 번호는 넣지 않음)
  * - 조회는 잠금 없이 읽기만, 메모 숨김만 쓰기 잠금 안에서 쓴다
  * ======================================================= */
@@ -864,16 +864,17 @@ function requireAdmin_(req, pRows) {
   const expected = String(props.getProperty('ADMIN_PIN') || '').trim();
   if (!phone || adminPhones_().indexOf(phone) < 0 || !PIN_PATTERN.test(expected)) fail_('forbidden');
 
+  const pinKey = ADMIN_PIN_KEY + ':' + phone; // 실패 횟수는 관리자마다 따로 센다
   let state = null;
   try {
-    state = JSON.parse(props.getProperty(ADMIN_PIN_KEY) || 'null');
+    state = JSON.parse(props.getProperty(pinKey) || 'null');
   } catch (ignore) {
     state = null;
   }
   const result = checkPin_(state, req.pin, expected, Date.now());
   // 바뀐 경우만 쓴다 (성공이 이어지면 쓰기 없음)
   if (JSON.stringify(result.state) !== JSON.stringify(state || { fails: 0, until: 0 })) {
-    props.setProperty(ADMIN_PIN_KEY, JSON.stringify(result.state));
+    props.setProperty(pinKey, JSON.stringify(result.state));
   }
   if (result.ok) return null;
   const out = { ok: false, error: result.error };
